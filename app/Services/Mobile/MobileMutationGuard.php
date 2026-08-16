@@ -47,7 +47,8 @@ class MobileMutationGuard
             }
         }
 
-        if ($this->config->shouldBypassProximityForUser($user)) {
+        if ($this->config->shouldBypassProximityForUser($user)
+            || $this->config->allowOutsideHospitalCheckin()) {
             return null;
         }
 

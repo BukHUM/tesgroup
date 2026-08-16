@@ -766,7 +766,7 @@ class _HospitalsState extends State<Hospitals> {
       isPendingBacklogScreen: _isPendingBacklogScreen,
       isScheduledDueScreen: _isScheduledDueScreen,
       loadingMore: _loadingMore,
-      bypassProximity: MobileAppPolicy.bypassProximity(widget.userinfo),
+      bypassProximity: MobileAppPolicy.bypassHospitalProximity(widget.userinfo),
       activeDepartureTransactionId: _activeDepartureTransactionId,
       onStartDeparture: (d) => _actions.startDeparture(
             d,

@@ -157,6 +157,19 @@
     />
 
     <x-settings.toggle-row
+        name="mobile_allow_outside_hospital_checkin"
+        label="อนุญาตให้เช็คอินนอกรัศมีโรงพยาบาล"
+        hint-in-details
+        :checked="$checked('mobile_allow_outside_hospital_checkin')"
+    >
+        <x-slot:details>
+            <p><span class="font-medium text-gray-800">หมายความว่า</span> — ปกติต้องอยู่ในรัศมีเช็คอิน รพ. ถึงจะเช็คอินหน้างานได้</p>
+            <p><span class="font-medium text-gray-800">ปิด (ค่าเริ่มต้น)</span> — บังคับเช็คอินภายในรัศมีที่ตั้งไว้ (เช่น 0.2 กม.)</p>
+            <p><span class="font-medium text-gray-800">เปิด</span> — เช็คอิน / เช็คเอาท์ได้ทุกที่ ไม่บังคับระยะจากโรงพยาบาล (ยังบันทึกพิกัด GPS ตามปกติ)</p>
+        </x-slot:details>
+    </x-settings.toggle-row>
+
+    <x-settings.toggle-row
         name="mobile_show_line_customer_notices"
         label="แจ้งพนักงานในแอปเมื่อส่ง LINE ถึงลูกค้า"
         hint-in-details

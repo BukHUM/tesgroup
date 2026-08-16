@@ -97,6 +97,7 @@ class SettingsMobileController extends Controller
                 'mobile_require_prev_day_tank_on_truck' => ['nullable', 'boolean'],
                 'mobile_allow_cross_route_equipment' => ['nullable', 'boolean'],
                 'mobile_allow_outside_factory_checkin' => ['nullable', 'boolean'],
+                'mobile_allow_outside_hospital_checkin' => ['nullable', 'boolean'],
                 'mobile_show_all_start_work_factories' => ['nullable', 'boolean'],
                 'mobile_checkin_prepare_factory_selector_enabled' => ['nullable', 'boolean'],
                 'mobile_require_employee_before_departure' => ['nullable', 'boolean'],

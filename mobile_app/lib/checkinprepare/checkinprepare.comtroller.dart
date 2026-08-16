@@ -36,6 +36,8 @@ class CheckInPrepareController {
   String facID = '';
   String carID = '';
   String carNo = '';
+  /// ถังที่สแกนก่อนมีรถ — ขึ้นรถอัตโนมัติหลังสแกนรถสำเร็จ
+  final List<String> pendingTankQrsBeforeCar = <String>[];
   bool isNeedCheckIN = true;
   String newscan = '0';
   String factorySourceLabel = '';
@@ -562,15 +564,8 @@ class CheckInPrepareController {
         await _showMessage(ctx, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อน');
         return;
       }
-      if (carID == '') {
-        await _showMessage(
-          ctx,
-          'ทะเบียนรถ',
-          'โปรดสแกนรถที่ปุ่ม «สแกนรถ» ก่อน แล้วค่อยสแกนถังขึ้นรถ',
-        );
-        return;
-      }
-      if (dataBin.group1.isEmpty) {
+      // ไม่บังคับสแกนรถก่อน — สแกนถังก่อนได้ แล้วคิวรอขึ้นรถหลังมีรถ
+      if (dataBin.group1.isEmpty && carID.isNotEmpty) {
         await getDTchange(setState, ctx, facID);
       }
     }
@@ -663,15 +658,7 @@ class CheckInPrepareController {
       await _showMessage(context, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อน');
       return null;
     }
-    if (carID == '') {
-      await _showMessage(
-        context,
-        'ทะเบียนรถ',
-        'โปรดสแกนรถที่ปุ่ม «สแกนรถ» ก่อน แล้วค่อยสแกนถังขึ้นรถ',
-      );
-      return null;
-    }
-    if (dataBin.group1.isEmpty) {
+    if (dataBin.group1.isEmpty && carID.isNotEmpty) {
       await getDTchange(setState, context, facID);
     }
 
@@ -712,13 +699,18 @@ class CheckInPrepareController {
       hint: 'สแกนถังต่อเนื่องได้ — ระบบบันทึกขึ้นรถอัตโนมัติ',
       userinfo: userinfo,
       mockQrProvider: () => MobileTrainingMocks.nextBinOntoCarQr(),
-      processQr: (qr) => saveTankOntoCarSilent(
-        qr,
-        context,
-        setState,
-        latitude: latitude,
-        longitude: longitude,
-      ),
+      processQr: (qr) async {
+        if (carID.isEmpty) {
+          return queueTankUntilCar(qr);
+        }
+        return saveTankOntoCarSilent(
+          qr,
+          context,
+          setState,
+          latitude: latitude,
+          longitude: longitude,
+        );
+      },
     );
   }
 
@@ -913,10 +905,7 @@ class CheckInPrepareController {
 
     if (looksLikeTankPrepareQr(qr)) {
       if (carID.isEmpty) {
-        return ContinuousTankScanItem.fail(
-          qr,
-          'สแกนรถก่อน แล้วค่อยสแกนถังขึ้นรถ',
-        );
+        return queueTankUntilCar(qr);
       }
       return saveTankOntoCarSilent(
         qr,
@@ -927,6 +916,7 @@ class CheckInPrepareController {
       );
     }
 
+    final hadCar = carID.isNotEmpty;
     final checkin = await saveCheckinAutoSilent(
       qr,
       context,
@@ -935,17 +925,27 @@ class CheckInPrepareController {
       longitude: longitude,
     );
     if (checkin.success) {
+      if (!hadCar && carID.isNotEmpty) {
+        final flushed = await flushPendingTanksAfterCar(
+          context,
+          setState,
+          latitude: latitude,
+          longitude: longitude,
+        );
+        if (flushed > 0) {
+          return ContinuousTankScanItem.ok(
+            qr,
+            message: '${checkin.message} · ขึ้นรถอัตโนมัติ $flushed ถัง',
+          );
+        }
+      }
       return checkin;
     }
 
     if (isPrepareQrNotFoundMessage(checkin.message)) {
       if (carID.isEmpty) {
-        return ContinuousTankScanItem.fail(
-          qr,
-          checkin.message.isNotEmpty
-              ? checkin.message
-              : 'ไม่พบรหัส QR ในระบบ',
-        );
+        // อาจเป็นถังที่ prefix ไม่ตรง heuristic — คิวรอรถ
+        return queueTankUntilCar(qr);
       }
       return saveTankOntoCarSilent(
         qr,
@@ -957,6 +957,95 @@ class CheckInPrepareController {
     }
 
     return checkin;
+  }
+
+  /// รับถังไว้ก่อนมีรถ — ขึ้นรถอัตโนมัติหลังสแกนรถ
+  ContinuousTankScanItem queueTankUntilCar(String qrcode) {
+    final qr = qrcode.trim();
+    if (qr.isEmpty) {
+      return ContinuousTankScanItem.fail(qrcode, 'คิวอาร์ว่าง');
+    }
+    if (checkInPrepareBinInCar(this, qr)) {
+      return ContinuousTankScanItem.fail(qr, 'ถังนี้อยู่ในรถแล้ว');
+    }
+    if (pendingTankQrsBeforeCar.contains(qr)) {
+      return ContinuousTankScanItem.fail(qr, 'ถังนี้รอขึ้นรถอยู่แล้ว');
+    }
+    pendingTankQrsBeforeCar.add(qr);
+    unawaited(_scanLog(
+      'queue tank until car qr=$qr pending=${pendingTankQrsBeforeCar.length}',
+    ));
+    unawaited(persistSession());
+    return ContinuousTankScanItem.ok(
+      qr,
+      message: 'รับไว้แล้ว — สแกนรถแล้วจะขึ้นรถอัตโนมัติ',
+    );
+  }
+
+  Future<void> _flushPendingTanksIfCarReady(
+    BuildContext context,
+    void Function(void Function()) setState, {
+    required String latitude,
+    required String longitude,
+    bool announce = true,
+  }) async {
+    if (carID.isEmpty || pendingTankQrsBeforeCar.isEmpty) {
+      return;
+    }
+    final flushed = await flushPendingTanksAfterCar(
+      context,
+      setState,
+      latitude: latitude,
+      longitude: longitude,
+    );
+    if (announce && flushed > 0 && context.mounted) {
+      await _showMessage(
+        context,
+        'สำเร็จ',
+        'บันทึกรถแล้ว · ขึ้นรถอัตโนมัติ $flushed ถังที่รอไว้',
+      );
+    }
+  }
+
+  /// คืนจำนวนถังที่ขึ้นรถสำเร็จจากคิวรอ
+  Future<int> flushPendingTanksAfterCar(
+    BuildContext context,
+    void Function(void Function()) setState, {
+    required String latitude,
+    required String longitude,
+  }) async {
+    if (carID.isEmpty || pendingTankQrsBeforeCar.isEmpty) {
+      return 0;
+    }
+    if (dataBin.group1.isEmpty && facID.isNotEmpty) {
+      await getDTchange(setState, context, facID);
+    }
+    final queued = List<String>.from(pendingTankQrsBeforeCar);
+    pendingTankQrsBeforeCar.clear();
+    var ok = 0;
+    final retry = <String>[];
+    for (final qr in queued) {
+      final item = await saveTankOntoCarSilent(
+        qr,
+        context,
+        setState,
+        latitude: latitude,
+        longitude: longitude,
+      );
+      if (item.success) {
+        ok++;
+      } else if (!checkInPrepareBinInCar(this, qr)) {
+        retry.add(qr);
+      }
+    }
+    if (retry.isNotEmpty) {
+      pendingTankQrsBeforeCar.addAll(retry);
+    }
+    await persistSession();
+    await _scanLog(
+      'flush pending tanks after car ok=$ok retry=${retry.length}',
+    );
+    return ok;
   }
 
   Future<ContinuousTankScanItem> saveCheckinAutoSilent(
@@ -1156,6 +1245,26 @@ class CheckInPrepareController {
     }
 
     if (typeProcess == 'tanktocar') {
+      if (carID.isEmpty) {
+        final queued = queueTankUntilCar(qrcode);
+        final ctx = dialogCtx();
+        if (ctx != null) {
+          await _showMessage(
+            ctx,
+            queued.success ? 'รับถังไว้แล้ว' : 'ไม่สำเร็จ',
+            queued.message.isNotEmpty
+                ? queued.message
+                : (queued.success
+                    ? 'สแกนรถแล้วจะขึ้นรถอัตโนมัติ'
+                    : 'ไม่สามารถรับถังได้'),
+          );
+        }
+        if (queued.success) {
+          setState(() {});
+          await persistSession();
+        }
+        return;
+      }
       sv.apiUrl = 'api/savetanknoscanqrcode';
       param = {
         'id': '',
@@ -1201,6 +1310,12 @@ class CheckInPrepareController {
                 showOutsideFactoryAlert: false,
                 replaceAll: false,
               );
+              await _flushPendingTanksIfCarReady(
+                ctx,
+                setState,
+                latitude: latitude,
+                longitude: longitude,
+              );
               return;
             }
             if (body is Map &&
@@ -1212,6 +1327,13 @@ class CheckInPrepareController {
                 setState,
                 showOutsideFactoryAlert: false,
                 replaceAll: false,
+              );
+              await _flushPendingTanksIfCarReady(
+                ctx,
+                setState,
+                latitude: latitude,
+                longitude: longitude,
+                announce: false,
               );
               final title = 'สแกนไม่สำเร็จ';
               if (typeProcess == 'checkin_equip') {
@@ -1253,6 +1375,12 @@ class CheckInPrepareController {
         await _scanLog(
           'saveDATA applied $typeProcess rows=${datas.length} '
           'types=${datas.map((d) => d.dataType).join(',')}',
+        );
+        await _flushPendingTanksIfCarReady(
+          ctx,
+          setState,
+          latitude: latitude,
+          longitude: longitude,
         );
       }
       if (typeProcess == 'tanktocar') {

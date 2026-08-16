@@ -92,6 +92,24 @@ class MobileMutationGuardHospitalCheckInTest extends TestCase
         $this->assertNull($ok);
     }
 
+    public function test_hospital_checkin_allowed_anywhere_when_outside_hospital_setting_on(): void
+    {
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_allow_outside_hospital_checkin', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_hospital_checkin_radius_km', 'value' => '0.2', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->assertTrue(app(MobileRemoteConfigService::class)->allowOutsideHospitalCheckin());
+
+        $user = $this->makeUser(['mobile_allow_outside_factory_checkin' => null]);
+        $tx = $this->makeTransaction();
+        $guard = app(MobileMutationGuard::class);
+
+        $ok = $guard->validateHospitalCheckIn($user, $tx, 13.0, 100.0);
+        $this->assertNull($ok);
+    }
+
     public function test_hospital_checkin_bypassed_only_in_demo_proximity_mode(): void
     {
         \DB::table('tb_app_settings')->insert([

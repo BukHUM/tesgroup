@@ -115,4 +115,16 @@ void main() {
       expect(MobileAppPolicy.bypassWorkRouteScope(user), isFalse);
     });
   });
+
+  test('parses allow_outside_hospital_checkin flag', () {
+    final cfg = MobileRemoteConfig.fromJson({
+      'config_version': 1,
+      'flags': {
+        'allow_outside_hospital_checkin': true,
+        'hospital_checkin_radius_km': 0.2,
+      },
+    });
+    expect(cfg.flags.allowOutsideHospitalCheckin, isTrue);
+    expect(cfg.flags.hospitalCheckinRadiusKm, 0.2);
+  });
 }

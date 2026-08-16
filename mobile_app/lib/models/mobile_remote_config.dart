@@ -127,6 +127,7 @@ class MobileRemoteConfigFlags {
     required this.bypassGps,
     required this.bypassProximity,
     required this.allowOutsideFactoryCheckin,
+    this.allowOutsideHospitalCheckin = false,
     required this.showAllStartWorkFactories,
     required this.bypassCheckinGate,
     required this.bypassBacklogGate,
@@ -159,6 +160,7 @@ class MobileRemoteConfigFlags {
   final bool bypassGps;
   final bool bypassProximity;
   final bool allowOutsideFactoryCheckin;
+  final bool allowOutsideHospitalCheckin;
   final bool showAllStartWorkFactories;
   final bool bypassCheckinGate;
   final bool bypassBacklogGate;
@@ -192,6 +194,7 @@ class MobileRemoteConfigFlags {
       bypassGps: false,
       bypassProximity: false,
       allowOutsideFactoryCheckin: false,
+      allowOutsideHospitalCheckin: false,
       showAllStartWorkFactories: false,
       bypassCheckinGate: false,
       bypassBacklogGate: false,
@@ -227,6 +230,9 @@ class MobileRemoteConfigFlags {
       allowOutsideFactoryCheckin: _parseBool(
         json['allow_outside_factory_checkin'],
         defaultValue: _parseBool(json['bypass_proximity']),
+      ),
+      allowOutsideHospitalCheckin: _parseBool(
+        json['allow_outside_hospital_checkin'],
       ),
       showAllStartWorkFactories: _parseBool(
         json['show_all_start_work_factories'],
@@ -283,6 +289,7 @@ class MobileRemoteConfigFlags {
         'bypass_gps': bypassGps,
         'bypass_proximity': bypassProximity,
         'allow_outside_factory_checkin': allowOutsideFactoryCheckin,
+        'allow_outside_hospital_checkin': allowOutsideHospitalCheckin,
         'show_all_start_work_factories': showAllStartWorkFactories,
         'bypass_checkin_gate': bypassCheckinGate,
         'bypass_backlog_gate': bypassBacklogGate,

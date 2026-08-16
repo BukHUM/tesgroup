@@ -41,7 +41,7 @@ class CollectionStatusService {
       lat = pos.latitude;
       lng = pos.longitude;
 
-      if (!MobileAppPolicy.bypassProximity(userinfo)) {
+      if (!MobileAppPolicy.bypassHospitalProximity(userinfo)) {
         final proximity = HospitalProximity.evaluateFromPosition(
           position: pos,
           hosLat: hospitalLat,

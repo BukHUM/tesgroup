@@ -62,6 +62,14 @@ class MobileAppPolicy {
     };
   }
 
+  /// ข้ามตรวจระยะ รพ. — demo bypass หรือตั้งค่า「อนุญาตนอกรัศมี รพ.」
+  static bool bypassHospitalProximity([dynamic userinfo]) =>
+      bypassProximity(userinfo) ||
+      MobileConfigService.instance.config.flags.allowOutsideHospitalCheckin;
+
+  static bool allowOutsideHospitalCheckin() =>
+      MobileConfigService.instance.config.flags.allowOutsideHospitalCheckin;
+
   static bool bypassGps([dynamic userinfo]) => _bypassFromConfig('gps', userinfo);
 
   /// พิกัดจำลองตอนอ่าน GPS — bypass หรือโหมด Demo (กัน emulator ค้างหาตำแหน่ง)

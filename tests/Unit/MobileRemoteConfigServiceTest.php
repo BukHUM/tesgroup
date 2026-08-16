@@ -433,6 +433,28 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertFalse($payload['flags']['bypass_proximity']);
         $this->assertTrue($payload['flags']['allow_outside_factory_checkin']);
         $this->assertSame(0.2, $payload['flags']['hospital_checkin_radius_km']);
+        $this->assertArrayHasKey('allow_outside_hospital_checkin', $payload['flags']);
+        $this->assertFalse($payload['flags']['allow_outside_hospital_checkin']);
+    }
+
+    public function test_allow_outside_hospital_checkin_flag_in_payload(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_allow_outside_hospital_checkin', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 43;
+        $user->mobile_training_mode = false;
+        $user->setRelation('roles', new \Illuminate\Database\Eloquent\Collection);
+
+        $this->assertTrue($service->allowOutsideHospitalCheckin());
+        $payload = $service->apiPayload($user, false);
+        $this->assertTrue($payload['flags']['allow_outside_hospital_checkin']);
+        $this->assertFalse($payload['flags']['bypass_proximity']);
     }
 
     public function test_global_allow_outside_factory_when_user_inherits(): void

@@ -194,6 +194,10 @@ class MobileRemoteConfigService
             $this->boolToStored($input['mobile_allow_outside_factory_checkin'] ?? false),
         );
         $this->settings->set(
+            'mobile_allow_outside_hospital_checkin',
+            $this->boolToStored($input['mobile_allow_outside_hospital_checkin'] ?? false),
+        );
+        $this->settings->set(
             'mobile_show_all_start_work_factories',
             $this->boolToStored($input['mobile_show_all_start_work_factories'] ?? false),
         );
@@ -786,6 +790,12 @@ class MobileRemoteConfigService
         return $this->getFloat('mobile_factory_checkin_radius_km', 1.0);
     }
 
+    /** อนุญาตเช็คอิน/เช็คเอาท์หน้างานนอกรัศมีโรงพยาบาล */
+    public function allowOutsideHospitalCheckin(): bool
+    {
+        return $this->getBool('mobile_allow_outside_hospital_checkin', false);
+    }
+
     /**
      * @return array<string, bool>
      */
@@ -910,6 +920,7 @@ class MobileRemoteConfigService
                 'bypass_gps' => $this->shouldBypassGpsForUser($user),
                 'bypass_proximity' => $this->shouldBypassProximityForUser($user),
                 'allow_outside_factory_checkin' => $this->allowOutsideFactoryCheckinForUser($user),
+                'allow_outside_hospital_checkin' => $this->allowOutsideHospitalCheckin(),
                 'show_all_start_work_factories' => $this->shouldShowAllStartWorkFactoriesForUser($user),
                 'bypass_checkin_gate' => $this->shouldBypassCheckinGateForUser($user),
                 'bypass_backlog_gate' => $this->shouldBypassBacklogGateForUser($user),
