@@ -105,7 +105,7 @@
         </div>
 
         <p class="text-center mt-6 text-sm text-gray-500">
-            เวอร์ชัน {{ config('app.version', '1.0.2') }} &copy; {{ now()->year }} TES Group. All rights reserved.
+            เวอร์ชัน {{ config('app.version', '1.0.2') }} ({{ config('app.build', '4') }}) &copy; {{ now()->year }} TES Group. All rights reserved.
         </p>
     </div>
 

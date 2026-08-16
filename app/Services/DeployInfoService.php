@@ -69,6 +69,7 @@ class DeployInfoService
                 ? trim($branch.'@'.$commitShort, '@')
                 : '—',
             'app_version' => (string) config('app.version', '1.0.2'),
+            'app_build' => (string) config('app.build', '4'),
         ];
     }
 

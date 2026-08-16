@@ -183,7 +183,7 @@ class MobileTokenDeviceMeta
     private const KNOWN_BUILDS = [
         '1.0.0' => '1',
         '1.0.1' => '2',
-        '1.0.2' => '3',
+        '1.0.2' => '4',
     ];
 
     public static function normalizeAppVersion(mixed $value, mixed $build = null): ?string
