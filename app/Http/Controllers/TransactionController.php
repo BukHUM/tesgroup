@@ -601,6 +601,8 @@ class TransactionController extends Controller
 
         if ($model instanceof Transaction) {
             TransactionShowParentZoneHydrator::hydrate($model);
+            $weighComplete = \App\Support\FactoryVisitWeighing::completeTransactionIdSet([(int) $model->id]);
+            $model->factory_weighing_complete = isset($weighComplete[(int) $model->id]);
         }
 
         $isArchived = $model instanceof TransactionArchive;

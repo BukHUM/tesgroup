@@ -149,6 +149,29 @@ class TransactionListStatusTest extends TestCase
         $this->assertFalse(TransactionListStatus::isEnRouteToFactory($row));
     }
 
+    public function test_pending_approval_after_factory_weighing_complete(): void
+    {
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->format('Y-m-d'),
+            'departure_started_at' => now()->subHours(3)->toDateTimeString(),
+            'checked_in_at' => now()->subHours(2)->toDateTimeString(),
+            'hospital_checked_out_at' => now()->subHour()->toDateTimeString(),
+            'factory_checked_in_at' => now()->subMinutes(30)->toDateTimeString(),
+            'completed_at' => null,
+            'factory_weighing_complete' => true,
+        ];
+
+        $status = TransactionListStatus::resolve($row);
+        $phase = TransactionListStatus::resolveOperationalPhase($row);
+
+        $this->assertSame('pending_approval', $status['key']);
+        $this->assertSame('รออนุมัติ', $status['label']);
+        $this->assertSame('pending_approval', $phase['key']);
+        $this->assertTrue(TransactionListStatus::isPendingFactoryApproval($row));
+        $this->assertTrue(TransactionListStatus::canFinishAtFactory($row));
+    }
+
     public function test_en_route_cannot_finish_until_factory_checkin(): void
     {
         $row = (object) [

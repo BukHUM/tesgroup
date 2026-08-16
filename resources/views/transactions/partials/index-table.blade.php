@@ -299,7 +299,9 @@
                                         @else
                                             @include('partials.form-return-to')
                                         @endif
-                                        <button type="submit" class="text-green-700 hover:text-green-900 font-medium">รับที่ศูนย์</button>
+                                        <button type="submit" class="text-green-700 hover:text-green-900 font-medium">
+                                            {{ ! empty($transaction->factory_weighing_complete) ? 'อนุมัติ' : 'รับที่ศูนย์' }}
+                                        </button>
                                     </form>
                                 @endif
                                 @if($canDeleteRow)

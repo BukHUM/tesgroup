@@ -8,6 +8,7 @@ use App\Models\Transaction;
 use App\Models\TransactionWorker;
 use App\Models\User;
 use App\Models\WasteType;
+use App\Support\FactoryVisitWeighing;
 use App\Support\TransactionRefNo;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -53,6 +54,10 @@ class TransactionIndexRowHydrator
             $items->pluck('id')->map(fn ($id) => (int) $id)->filter()->values()->all()
         );
 
+        $weighCompleteByTx = FactoryVisitWeighing::completeTransactionIdSet(
+            $items->pluck('id')->map(fn ($id) => (int) $id)->filter()->values()->all()
+        );
+
         foreach ($transactions as $row) {
             $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
             $row->factory = (object) ['full_name' => $row->factory_name ?? null];
@@ -70,6 +75,7 @@ class TransactionIndexRowHydrator
             $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
             $row->route_display_label = $this->resolveRouteDisplayLabel($row, $zonesById);
             $row->cancel_request = $cancelByTx[(int) $row->id] ?? null;
+            $row->factory_weighing_complete = isset($weighCompleteByTx[(int) $row->id]);
         }
     }
 

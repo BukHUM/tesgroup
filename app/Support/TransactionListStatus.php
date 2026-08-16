@@ -60,6 +60,10 @@ final class TransactionListStatus
             return ['key' => 'factory_completed', 'label' => 'เสร็จสิ้น (ศูนย์กำจัด)', 'detail' => null];
         }
 
+        if (self::isPendingFactoryApproval($row)) {
+            return ['key' => 'pending_approval', 'label' => 'รออนุมัติ', 'detail' => null];
+        }
+
         if (self::hasFactoryCheckedIn($row)) {
             return ['key' => 'factory_checked_in', 'label' => 'เช็คอินที่โรงกำจัด', 'detail' => null];
         }
@@ -129,7 +133,7 @@ final class TransactionListStatus
         return self::hasCompleted($row) || self::isDriverWeighComplete($row);
     }
 
-    /** ชั่งทั้งคันเสร็จแล้ว — จาก flag ที่ enrich ใน FAC list */
+    /** ชั่งทั้งคันเสร็จแล้ว — จาก flag ที่ enrich ใน FAC list / หน้ารายการเว็บ */
     public static function isDriverWeighComplete(object $row): bool
     {
         $flag = $row->factory_weighing_complete ?? null;
@@ -138,6 +142,18 @@ final class TransactionListStatus
         }
 
         return false;
+    }
+
+    /**
+     * ชั่งทั้งคันเสร็จแล้วแต่ยังไม่เสร็จสิ้นที่ศูนย์ — รออนุมัติ (ตรงกับหน้ารถปฏิบัติงาน)
+     */
+    public static function isPendingFactoryApproval(object $row): bool
+    {
+        if (self::hasCompleted($row)) {
+            return false;
+        }
+
+        return self::isDriverWeighComplete($row);
     }
 
     public static function hasCheckedIn(object $row): bool
@@ -276,6 +292,14 @@ final class TransactionListStatus
             ];
         }
 
+        if (self::isPendingFactoryApproval($row)) {
+            return [
+                'key' => 'pending_approval',
+                'label' => 'รออนุมัติ',
+                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800',
+            ];
+        }
+
         if (self::hasFactoryCheckedIn($row)) {
             return [
                 'key' => 'factory_checked_in',
@@ -369,6 +393,7 @@ final class TransactionListStatus
             'in_progress', 'arrived' => ['badge' => 'portal-txn-badge--in-progress', 'wrap' => 'portal-txn-card__icon--in-progress', 'icon' => 'fa-clipboard-check'],
             'en_route_factory' => ['badge' => 'portal-txn-badge--en-route', 'wrap' => 'portal-txn-card__icon--en-route', 'icon' => 'fa-road'],
             'factory_checked_in' => ['badge' => 'portal-txn-badge--factory', 'wrap' => 'portal-txn-card__icon--factory', 'icon' => 'fa-industry'],
+            'pending_approval' => ['badge' => 'portal-txn-badge--factory', 'wrap' => 'portal-txn-card__icon--factory', 'icon' => 'fa-clipboard-check'],
             'completed', 'factory_completed' => ['badge' => 'portal-txn-badge--completed', 'wrap' => 'portal-txn-card__icon--completed', 'icon' => 'fa-circle-check'],
             'cancelled' => ['badge' => 'portal-txn-badge--cancelled', 'wrap' => 'portal-txn-card__icon--cancelled', 'icon' => 'fa-ban'],
             default => ['badge' => 'portal-txn-badge--pending', 'wrap' => 'portal-txn-card__icon--pending', 'icon' => 'fa-truck-clock'],
