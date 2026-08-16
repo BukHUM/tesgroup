@@ -175,9 +175,18 @@ class HomeMainMenuColumn extends StatelessWidget {
       compact: true,
       gradientColors: AppGradients.checkout,
       onPressed: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => EndOfDayPage(userinfo: userinfo)),
-        );
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (_) => EndOfDayPage(userinfo: userinfo),
+              ),
+            )
+            .then((Object? res) {
+          // จบวัน/เช็คเอาท์ครบ — ซ่อนเมนู จนกว่าจะสแกนบัตรเข้างานใหม่
+          if (res == true) {
+            onCheckInResult(true);
+          }
+        });
       },
       label: 'ปิดงาน / คืนอุปกรณ์',
       icon: FontAwesomeIcons.doorOpen.data,

@@ -25,6 +25,8 @@ class HosptransectionWeightTable extends StatelessWidget {
   static const Color _rowDivider = AppTheme.gray700;
   static const double _fontSize = 13.0;
   static const double _fontSizeData = 11.0;
+  static const double _rowIconSize = 18.0;
+  static const double _rowIconTap = 28.0;
 
   @override
   Widget build(BuildContext context) {
@@ -50,11 +52,11 @@ class HosptransectionWeightTable extends StatelessWidget {
         width: double.infinity,
         child: Table(
           columnWidths: const {
-            0: FlexColumnWidth(1.6),
+            0: FlexColumnWidth(1.2),
             1: FlexColumnWidth(2.2),
-            2: FlexColumnWidth(1.1),
-            3: FlexColumnWidth(1.1),
-            4: FlexColumnWidth(1.6),
+            2: FlexColumnWidth(1.0),
+            3: FlexColumnWidth(1.0),
+            4: FlexColumnWidth(2.0),
           },
           border: TableBorder(
             horizontalInside: divider,
@@ -64,7 +66,7 @@ class HosptransectionWeightTable extends StatelessWidget {
           children: [
             TableRow(
               children: [
-                _headerCell('ถังขึ้นรถ  #', align: TextAlign.left),
+                _headerCell('ถังขยะ', align: TextAlign.left),
                 _headerCell('คิวอาร์โค้ด', align: TextAlign.left),
                 _headerCell('นน.ถัง', align: TextAlign.right),
                 _headerCell('นน.ขยะ', align: TextAlign.right),
@@ -109,18 +111,22 @@ class HosptransectionWeightTable extends StatelessWidget {
                           data.tankwasteweight,
                           style: AppTheme.prompt(fontSize: _fontSizeData),
                           textAlign: TextAlign.left,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
                         ),
                       ),
                       IconButton(
                         padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 32,
+                          minWidth: _rowIconTap,
+                          minHeight: _rowIconTap,
                         ),
                         icon: const Icon(
                           Icons.delete_forever,
                           color: AppTheme.error,
-                          size: 25,
+                          size: _rowIconSize,
                         ),
                         onPressed: () => onDelete(data),
                       ),
@@ -226,10 +232,16 @@ class HosptransectionWeightTable extends StatelessWidget {
 
   Widget _iconButton(IconData icon, Color color, VoidCallback onPressed) {
     return SizedBox(
-      width: 40,
+      width: _rowIconTap,
+      height: _rowIconTap,
       child: IconButton(
         padding: EdgeInsets.zero,
-        icon: Icon(icon, color: color, size: 25),
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints(
+          minWidth: _rowIconTap,
+          minHeight: _rowIconTap,
+        ),
+        icon: Icon(icon, color: color, size: _rowIconSize),
         onPressed: onPressed,
       ),
     );

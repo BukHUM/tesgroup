@@ -179,13 +179,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       isNeedCheckIN = needCheckIn;
-      if (!needCheckIn) {
-        _checkInGateClearedLocally = true;
-      }
+      _checkInGateClearedLocally = !needCheckIn;
     });
-    if (!needCheckIn) {
-      unawaited(_refreshEmployeeProfileAfterCheckIn());
-    }
+    // หลังเช็คอินหรือจบวัน — ดึง needs_checkin_gate จากเซิร์ฟเวอร์ให้ตรงสถานะ
+    unawaited(_refreshEmployeeProfileAfterCheckIn());
   }
 
   Future<void> _refreshEmployeeProfileAfterCheckIn() async {

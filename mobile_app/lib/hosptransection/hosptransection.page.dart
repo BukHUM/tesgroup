@@ -373,6 +373,8 @@ class _HospTransctionState extends State<HospTransction> {
               const InlineLoadingBanner(message: 'กำลังโหลดรายการ…'),
             if (_session.isSavingNoData)
               const InlineLoadingBanner(message: 'กำลังบันทึก…'),
+            if (_photoUploading)
+              const InlineLoadingBanner(message: 'กำลังอัปโหลดรูป…'),
             HospitalPersonnelStrip(emp: _session.resultTransectionEMP),
             const SizedBox(height: 8),
             HospitalWorkStepper(

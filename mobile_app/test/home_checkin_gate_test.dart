@@ -23,6 +23,53 @@ void main() {
       );
     });
 
+    test('server needs_checkin_gate locks even when demo bypass is on', () {
+      MobileConfigService.instance.replaceConfigForTesting(
+        MobileRemoteConfig(
+          configVersion: 1,
+          flags: const MobileRemoteConfigFlags(
+            demoModeActive: true,
+            maintenanceEnabled: false,
+            requireGps: true,
+            hospitalCheckinRadiusKm: 1,
+            factoryCheckinRadiusKm: 1,
+            checkinStaleHours: 15,
+            checkinGateMode: 'last_active_hours',
+            showEnvironmentBanner: true,
+            bypassGps: true,
+            bypassProximity: true,
+            allowOutsideFactoryCheckin: false,
+            showAllStartWorkFactories: false,
+            bypassCheckinGate: true,
+            bypassBacklogGate: false,
+            bypassScheduledDueGate: false,
+            bypassWorkRouteScope: false,
+            blockTodayWhenBacklogPending: true,
+            blockTodayWhenScheduledDuePending: true,
+            skipHospitalTankQrCheck: false,
+            requireEquipmentReturnBeforeEndDay: false,
+            showCheckinPrepareFactorySelector: true,
+            clientLoggingEnabled: true,
+          ),
+          features: MobileRemoteConfigFeatures.defaults(),
+          messages: MobileRemoteConfigMessages.defaults(),
+          userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+          homeLayout: MobileHomeLayout.defaults(),
+          departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+          signModes: MobileSignModes.defaults(),
+        ),
+      );
+
+      expect(
+        homeNeedsCheckIn({'needs_checkin_gate': 1, 'checkin_diff_hh': '0'}),
+        isTrue,
+      );
+      expect(
+        homeNeedsCheckIn({'needs_checkin_gate': 0, 'checkin_diff_hh': '0'}),
+        isFalse,
+      );
+    });
+
     test('factory ops user skips gate when setting is off', () {
       MobileConfigService.instance.replaceConfigForTesting(
         MobileRemoteConfig(

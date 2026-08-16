@@ -243,20 +243,12 @@ class HospitalsCollectionActions {
       );
       return;
     }
-    // อัปเดตการ์ดทันที — ไม่รอให้กด「ตกลง」ใน dialog / ไม่รอ list จาก cache เก่า
+    // อัปเดตการ์ดทันที — ไม่รอ list จาก cache เก่า (สถานะบนการ์ดพอแล้ว ไม่โชว์ flushbar ซ้ำ)
     if (DriverLocationTrackService.instance.isTrackingTransaction(d.id)) {
       DriverLocationTrackService.instance.stop();
     }
     onStatusChanged(d.id, 'en_route_factory');
     unawaited(refreshList(force: true));
-    if (!context.mounted) return;
-    Services().flushBarAlert(
-      context,
-      result.title ?? 'เช็คเอาท์แล้ว',
-      result.message ?? 'จบงานที่ ${d.hospitalname} แล้ว',
-      8,
-      false,
-    );
   }
 
   void openMaps(HospitalsModel d) {

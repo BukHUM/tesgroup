@@ -15,6 +15,8 @@ class MobileCheckinGateServiceTest extends TestCase
     {
         parent::setUp();
 
+        \App\Support\SchemaCache::reset();
+
         Schema::dropIfExists('tb_checkin');
         Schema::dropIfExists('tb_app_settings');
 
@@ -117,6 +119,75 @@ class MobileCheckinGateServiceTest extends TestCase
 
         $this->assertFalse($gate['needs_checkin']);
         $this->assertSame('2026-07-04', $gate['last_emp_checkin_date']);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_locks_again_after_emp_checkout_even_same_day(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-07-04 16:00:00', 'Asia/Bangkok'));
+
+        Schema::table('tb_checkin', function (Blueprint $table) {
+            $table->string('shift_direction', 10)->nullable();
+        });
+        \App\Support\SchemaCache::reset();
+
+        $this->seedSettings([
+            'mobile_checkin_gate_mode' => 'first_checkin_today',
+            'mobile_checkin_stale_hours' => '15',
+        ]);
+
+        DB::table('tb_checkin')->insert([
+            [
+                'user_id' => 20,
+                'checkin_type' => 'emp',
+                'checkin_datetime' => Carbon::parse('2026-07-04 07:30:00', 'Asia/Bangkok'),
+                'inactive' => 0,
+                'shift_direction' => 'in',
+            ],
+            [
+                'user_id' => 20,
+                'checkin_type' => 'emp',
+                'checkin_datetime' => Carbon::parse('2026-07-04 15:30:00', 'Asia/Bangkok'),
+                'inactive' => 0,
+                'shift_direction' => 'out',
+            ],
+        ]);
+
+        $gate = app(MobileCheckinGateService::class)->evaluateForUser(20);
+
+        $this->assertTrue($gate['needs_checkin']);
+        $this->assertFalse(app(MobileCheckinGateService::class)->hasOpenEmpShift(20));
+
+        Carbon::setTestNow();
+    }
+
+    public function test_open_emp_shift_keeps_menu_unlocked(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-07-04 10:00:00', 'Asia/Bangkok'));
+
+        Schema::table('tb_checkin', function (Blueprint $table) {
+            $table->string('shift_direction', 10)->nullable();
+        });
+        \App\Support\SchemaCache::reset();
+
+        $this->seedSettings([
+            'mobile_checkin_gate_mode' => 'first_checkin_today',
+            'mobile_checkin_stale_hours' => '15',
+        ]);
+
+        DB::table('tb_checkin')->insert([
+            'user_id' => 21,
+            'checkin_type' => 'emp',
+            'checkin_datetime' => Carbon::parse('2026-07-04 07:30:00', 'Asia/Bangkok'),
+            'inactive' => 0,
+            'shift_direction' => 'in',
+        ]);
+
+        $gate = app(MobileCheckinGateService::class)->evaluateForUser(21);
+
+        $this->assertFalse($gate['needs_checkin']);
+        $this->assertTrue(app(MobileCheckinGateService::class)->hasOpenEmpShift(21));
 
         Carbon::setTestNow();
     }

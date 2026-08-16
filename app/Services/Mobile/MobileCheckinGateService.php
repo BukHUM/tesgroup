@@ -42,6 +42,50 @@ class MobileCheckinGateService
     }
 
     /**
+     * พนักงานยังมีกะเข้างานค้าง (เช็คอินแล้วยังไม่เช็คเอาท์วันนี้) หรือไม่
+     */
+    public function hasOpenEmpShift(int $userId): bool
+    {
+        if ($userId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
+            return false;
+        }
+
+        // ไม่มี shift_direction — ไม่แยก in/out ได้ → ใช้โหมดเดิมจาก last check-in เท่านั้น
+        if (! SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
+            return false;
+        }
+
+        $timeCol = CheckinTimeColumns::primary();
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            $timeCol = 'checkin_time';
+        }
+
+        $today = now()->timezone('Asia/Bangkok')->toDateString();
+
+        $hasIn = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->where('checkin_type', 'emp')
+            ->where('user_id', $userId)
+            ->where('shift_direction', 'in')
+            ->whereDate($timeCol, $today)
+            ->exists();
+
+        if (! $hasIn) {
+            return false;
+        }
+
+        $hasOut = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->where('checkin_type', 'emp')
+            ->where('user_id', $userId)
+            ->where('shift_direction', 'out')
+            ->whereDate($timeCol, $today)
+            ->exists();
+
+        return ! $hasOut;
+    }
+
+    /**
      * @return array{
      *     needs_checkin: bool,
      *     checkin_diff_hh: int|null,
@@ -80,6 +124,17 @@ class MobileCheckinGateService
         $bangkok = $lastAt->copy()->timezone('Asia/Bangkok');
         $diffHh = (int) $lastAt->diffInHours(now());
         $lastDate = $bangkok->toDateString();
+
+        // หลังปิดงาน/เช็คเอาท์ครบ — ต้องสแกนบัตร+อุปกรณ์ใหม่ทุกเที่ยว
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')
+            && ! $this->hasOpenEmpShift($userId)) {
+            return [
+                'needs_checkin' => true,
+                'checkin_diff_hh' => $diffHh,
+                'last_emp_checkin_at' => $lastAt->toIso8601String(),
+                'last_emp_checkin_date' => $lastDate,
+            ];
+        }
 
         $needs = match ($this->mode()) {
             self::MODE_FIRST_CHECKIN_TODAY => ! $bangkok->isToday(),

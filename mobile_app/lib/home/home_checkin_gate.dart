@@ -3,18 +3,28 @@ import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// Whether home should show check-in-only menu (from login profile + remote config).
 bool homeNeedsCheckIn(dynamic userinfo) {
-  if (MobileAppPolicy.bypassCheckinGate(userinfo)) {
-    return false;
-  }
-
   // เมนูสแกนบัตรถูกปิด — ไม่ล็อกหน้า Home (กันค้างเมื่อเป็นฝ่ายปฏิบัติการโรง)
   if (!MobileAppPolicy.isMenuEnabled('checkin_prepare')) {
     return false;
   }
 
+  // ฝ่ายโรง / exempt — ไม่ล็อกด้วยเกตพนักงาน
+  if (MobileAppPolicy.isFactoryOpsUser(userinfo) &&
+      !MobileAppPolicy.factoryOpsRequireEmployeeCheckin()) {
+    return false;
+  }
+
   final serverFlag = userinfo?['needs_checkin_gate'];
   if (serverFlag != null) {
-    return _parseBoolish(serverFlag);
+    // หลังปิดงานเซิร์ฟเวอร์บังคับล็อก — demo bypass ข้ามไม่ได้
+    if (_parseBoolish(serverFlag)) {
+      return true;
+    }
+    return false;
+  }
+
+  if (MobileAppPolicy.bypassCheckinGate(userinfo)) {
+    return false;
   }
 
   return _evaluateCheckinGateLocally(userinfo);
@@ -74,6 +84,7 @@ bool resolveCheckInAfterPop(Object? result, bool previousNeedCheckIn) {
 }
 
 /// Profile refresh must not re-lock home after a successful check-in this session.
+/// End-of-day clears local clearance via onCheckInResult(true) before refresh.
 bool resolveCheckInGateFromProfile(
   bool clearedLocally,
   bool profileNeedsCheckIn,
@@ -92,14 +103,14 @@ String homeCheckinGateBannerTitle() =>
 String homeCheckinGateBannerDetail({dynamic userinfo}) {
   final mode = _resolveCheckinGateMode(userinfo);
   if (mode == 'first_checkin_today') {
-    return 'ยังไม่ได้สแกนบัตรวันนี้ — กดปุ่มด้านล่างเพื่อเช็คอินเข้างาน แล้วเมนูอื่นจะแสดง';
+    return 'ยังไม่ได้สแกนบัตรเข้างาน — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง (หลังปิดงานต้องสแกนใหม่ทุกเที่ยว)';
   }
   final threshold = _resolveCheckinStaleHours(userinfo);
   final diff = _parseCheckinDiffHours(userinfo);
   if (diff != null) {
     return 'ไม่ได้สแกนบัตรแล้ว $diff ชม. (เกินกำหนด $threshold ชม.) — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
   }
-  return 'ไม่ได้สแกนบัตรเกินกำหนด $threshold ชม. — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
+  return 'ต้องสแกนบัตรและอุปกรณ์เพื่อเริ่มงานใหม่ — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
 }
 
 /// Hint under the check-in tile when the home menu is gated.
