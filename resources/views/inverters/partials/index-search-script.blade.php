@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function hideResults() {
         results.classList.add('hidden');
         input.setAttribute('aria-expanded', 'false');
+        if (kbNav) kbNav.reset();
     }
 
     function showResults() {
@@ -138,6 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         footer.classList.remove('hidden');
         showResults();
+        if (kbNav) kbNav.reset();
     }
 
     input.addEventListener('input', function (e) {
@@ -156,6 +158,23 @@ document.addEventListener('DOMContentLoaded', function () {
             performSearch(query);
         }
     });
+
+    const kbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+        ? window.tesAttachDropdownKeyboardNav({
+            searchInput: input,
+            dropdown: results,
+            getOptions: function () {
+                return Array.from(content.querySelectorAll('.inverter-search-suggestion'));
+            },
+            isOpen: function () { return !results.classList.contains('hidden'); },
+            onOpen: function () {
+                const q = input.value.trim();
+                if (q.length >= 2) performSearch(q);
+            },
+            onClose: hideResults,
+            activeClass: 'tes-dd-active bg-primary-50 ring-1 ring-inset ring-primary-200',
+        })
+        : null;
 
     input.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {

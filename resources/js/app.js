@@ -57,6 +57,9 @@ window.showAppToast = function showAppToast(options = {}) {
 };
 
 import './admin/shell';
+import { attachDropdownKeyboardNav } from './admin/dropdown-keyboard-nav';
+
+window.tesAttachDropdownKeyboardNav = attachDropdownKeyboardNav;
 
 if (document.getElementById('loginForm')) {
     import('./pages/login');

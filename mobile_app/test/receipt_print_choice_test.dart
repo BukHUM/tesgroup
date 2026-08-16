@@ -1,6 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/printpos/receipt_print_nav.dart';
+import 'package:flutterapp/printpos/thermal_printer_pick_sheet.dart';
+import 'package:flutterapp/printpos/thermal_printer_service.dart';
+
+class _FakePrinterService extends ThermalPrinterService {
+  _FakePrinterService(this.devices);
+
+  final List<BluetoothDevice> devices;
+
+  @override
+  Future<List<BluetoothDevice>> listBondedDevices({
+    bool slipPrintersOnly = true,
+  }) async {
+    return devices;
+  }
+}
 
 void main() {
   testWidgets('confirmPrintSlipChoice offers print and skip', (tester) async {
@@ -46,5 +62,40 @@ void main() {
     await tester.tap(find.text('ไม่พิมพ์สลิป'));
     await tester.pumpAndSettle();
     expect(await future, isFalse);
+  });
+
+  testWidgets('printer pick sheet shows title and empty state', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    late BuildContext captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            captured = context;
+            return const Scaffold(body: SizedBox.shrink());
+          },
+        ),
+      ),
+    );
+
+    final sheetFuture = showThermalPrinterPickAndPrint(
+      captured,
+      thermal: const {'HOS_NAME': 'ทดสอบ'},
+      docno: 'DOC-1',
+      printerService: _FakePrinterService(const []),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('เลือกเครื่องพิมพ์สลิป'), findsOneWidget);
+    expect(find.text('ธุรกรรม: DOC-1'), findsOneWidget);
+    expect(find.textContaining('ไม่พบเครื่องพิมพ์สลิป'), findsOneWidget);
+    expect(find.text('ยกเลิก'), findsOneWidget);
+
+    Navigator.of(captured).pop();
+    await tester.pumpAndSettle();
+    await sheetFuture;
   });
 }

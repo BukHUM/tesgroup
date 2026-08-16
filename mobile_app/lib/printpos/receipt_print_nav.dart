@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/printpos/print_flow_log.dart';
-import 'package:flutterapp/printpos/printreceipt.dart';
+import 'package:flutterapp/printpos/thermal_printer_pick_sheet.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 
@@ -54,7 +54,7 @@ Future<bool> confirmPrintSlipChoice(BuildContext context) async {
   return result == true;
 }
 
-/// เปิดหน้าพิมพ์/พิมพ์ซ้ำสลิปใบเสร็จจากเลขธุรกรรม
+/// โหลดข้อมูลสลิป → เลือกเครื่องพิมพ์ → พิมพ์ทันที (ไม่เปิดหน้าใหม่)
 Future<void> openMobileReceiptPrint(
   BuildContext context, {
   required String docno,
@@ -110,20 +110,17 @@ Future<void> openMobileReceiptPrint(
     );
     if (!context.mounted) return;
 
-    // ปิด loading ก่อน push — อย่า await push ขณะ overlay ค้าง
     loading.hide();
-    printFlowLog('reprint_open_print_page', 'docno=$no');
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PrintReceipt([
-          {
-            'docno': no,
-            ...thermal,
-          },
-        ]),
-      ),
+    printFlowLog('reprint_open_printer_pick', 'docno=$no');
+    await showThermalPrinterPickAndPrint(
+      context,
+      thermal: {
+        'docno': no,
+        ...thermal,
+      },
+      docno: no,
     );
-    printFlowLog('reprint_print_page_closed', 'docno=$no');
+    printFlowLog('reprint_printer_pick_done', 'docno=$no');
   } catch (error, st) {
     printFlowError(
       'reprint_exception',
@@ -134,7 +131,7 @@ Future<void> openMobileReceiptPrint(
       await sv.alertOK(
         context,
         'พิมพ์สลิป',
-        'เปิดหน้าพิมพ์ไม่สำเร็จ — ลองใหม่',
+        'เปิดพิมพ์สลิปไม่สำเร็จ — ลองใหม่',
       );
     }
   } finally {

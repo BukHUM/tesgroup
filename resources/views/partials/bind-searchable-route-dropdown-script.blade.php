@@ -145,6 +145,7 @@
                 resetDropdownStyle(dropdown);
                 restoreDropdownDom(dropdown);
                 suggestions.innerHTML = '';
+                if (kbNav) kbNav.reset();
             }
 
             function escapeHtml(text) {
@@ -200,6 +201,7 @@
                     noResults.className = 'p-8 text-center text-gray-500';
                     noResults.innerHTML = '<div class="text-sm font-semibold mb-2 text-gray-600">ไม่พบสายงาน</div><div class="text-xs text-gray-400">ลองค้นหาด้วยหมายเลขสาย ชื่อจังหวัด หรือภูมิภาค</div>';
                     suggestions.appendChild(noResults);
+                    if (kbNav) kbNav.reset();
                     return;
                 }
 
@@ -226,7 +228,27 @@
                     });
                     suggestions.appendChild(row);
                 });
+                if (kbNav) kbNav.reset();
             }
+
+            const kbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+                ? window.tesAttachDropdownKeyboardNav({
+                    searchInput: searchInput,
+                    dropdown: dropdown,
+                    getOptions: function () {
+                        const sticky = Array.from(dropdown.querySelectorAll('.sticky button, .sticky [data-tes-dd-option]'));
+                        const rows = Array.from(suggestions.querySelectorAll(':scope > .cursor-pointer'));
+                        return sticky.concat(rows);
+                    },
+                    isOpen: function () { return !dropdown.classList.contains('hidden'); },
+                    onOpen: function () {
+                        showDropdown();
+                        renderSuggestions();
+                        floatDropdown(dropdown, searchInput);
+                    },
+                    onClose: hideDropdown,
+                })
+                : null;
 
             searchInput.addEventListener('focus', function () {
                 showDropdown();

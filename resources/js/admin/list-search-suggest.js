@@ -59,13 +59,21 @@ export function registerListSearchSuggest(Alpine) {
         },
 
         onKeydown(e) {
-            if (!this.open) return;
+            if (!this.open) {
+                if (e.key === 'ArrowDown' && (this.query || '').trim().length >= this.minChars) {
+                    e.preventDefault();
+                    this.fetchSuggestions((this.query || '').trim());
+                }
+                return;
+            }
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 this.activeIndex = Math.min(this.activeIndex + 1, this.items.length - 1);
+                this.$nextTick(() => this.scrollActiveIntoView());
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 this.activeIndex = Math.max(this.activeIndex - 1, -1);
+                this.$nextTick(() => this.scrollActiveIntoView());
             } else if (e.key === 'Enter') {
                 if (this.activeIndex >= 0 && this.items[this.activeIndex]) {
                     e.preventDefault();
@@ -73,6 +81,16 @@ export function registerListSearchSuggest(Alpine) {
                 }
             } else if (e.key === 'Escape') {
                 this.close();
+            }
+        },
+
+        scrollActiveIntoView() {
+            const root = this.$refs?.results || this.$el;
+            if (!root || this.activeIndex < 0) return;
+            const el = root.querySelector('[data-suggest-index="' + this.activeIndex + '"]')
+                || root.querySelectorAll('[data-suggest-item]')[this.activeIndex];
+            if (el && typeof el.scrollIntoView === 'function') {
+                el.scrollIntoView({ block: 'nearest' });
             }
         },
 

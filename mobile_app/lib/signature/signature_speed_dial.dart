@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/printpos/receipt_print_nav.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
-/// FAB พิมพ์สลิปหลังลงชื่อครบ — ถามแล้วไปหน้าฉบับย่อโดยตรง
+/// FAB พิมพ์สลิปหลังลงชื่อครบ — ถามแล้วเลือกเครื่องพิมพ์พิมพ์ทันที
 class SignaturePrintSpeedDial extends StatelessWidget {
   const SignaturePrintSpeedDial({
     super.key,

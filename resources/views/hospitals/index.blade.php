@@ -79,7 +79,7 @@
                              x-show="open"
                              x-cloak
                              x-transition.opacity.duration.100ms>
-                            <div id="suggestions-list" class="max-h-60 overflow-x-hidden overflow-y-auto">
+                            <div id="suggestions-list" class="max-h-60 overflow-x-hidden overflow-y-auto" x-ref="results">
                                 <template x-if="loading">
                                     <div class="p-6 text-center text-gray-500">
                                         <div class="w-8 h-8 border-2 border-primary-200 border-t-primary-600 rounded-full animate-spin mx-auto mb-3"></div>
@@ -95,7 +95,9 @@
                                 <template x-for="(item, index) in items" :key="item.url || index">
                                     <button type="button"
                                             class="suggestion-item w-full text-left p-4 hover:bg-blue-50 cursor-pointer border-b border-gray-200 last:border-b-0 transition-colors duration-150"
-                                            :class="{ 'active': activeIndex === index }"
+                                            :class="{ 'bg-primary-100 ring-1 ring-inset ring-primary-300': activeIndex === index }"
+                                            :data-suggest-index="index"
+                                            data-suggest-item
                                             @click="go(item)"
                                             @mouseenter="activeIndex = index">
                                         <div class="flex items-start space-x-3">

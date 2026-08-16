@@ -102,6 +102,7 @@
                 resetDropdownStyle(dropdown);
                 restoreDropdownDom(dropdown);
                 suggestions.innerHTML = '';
+                if (kbNav) kbNav.reset();
             }
 
             function escapeHtml(text) {
@@ -143,6 +144,7 @@
                     noResults.className = 'p-6 text-center text-gray-500 text-sm';
                     noResults.textContent = 'ไม่พบโรงพยาบาล — ลองค้นหาด้วยชื่อบางส่วน';
                     suggestions.appendChild(noResults);
+                    if (kbNav) kbNav.reset();
                     return;
                 }
 
@@ -162,7 +164,27 @@
                     });
                     suggestions.appendChild(row);
                 });
+                if (kbNav) kbNav.reset();
             }
+
+            const kbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+                ? window.tesAttachDropdownKeyboardNav({
+                    searchInput: searchInput,
+                    dropdown: dropdown,
+                    getOptions: function () {
+                        const sticky = Array.from(dropdown.querySelectorAll('.sticky button, .sticky [data-tes-dd-option]'));
+                        const rows = Array.from(suggestions.querySelectorAll(':scope > .cursor-pointer'));
+                        return sticky.concat(rows);
+                    },
+                    isOpen: function () { return !dropdown.classList.contains('hidden'); },
+                    onOpen: function () {
+                        showDropdown();
+                        renderSuggestions();
+                        floatDropdown(dropdown, searchInput);
+                    },
+                    onClose: hideDropdown,
+                })
+                : null;
 
             searchInput.addEventListener('focus', function () {
                 showDropdown();

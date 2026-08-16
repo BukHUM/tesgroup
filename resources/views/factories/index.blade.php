@@ -139,7 +139,7 @@
                              x-show="open"
                              x-cloak
                              x-transition.opacity.duration.100ms>
-                            <div class="max-h-60 overflow-x-hidden overflow-y-auto">
+                            <div class="max-h-60 overflow-x-hidden overflow-y-auto" x-ref="results">
                                 <template x-if="loading">
                                     <div class="p-6 text-center text-gray-500 text-sm">กำลังค้นหา...</div>
                                 </template>
@@ -152,7 +152,9 @@
                                 <template x-for="(item, index) in items" :key="item.url || index">
                                     <button type="button"
                                             class="w-full text-left p-4 hover:bg-blue-50 border-b border-gray-200 last:border-b-0"
-                                            :class="{ 'bg-blue-50': activeIndex === index }"
+                                            :class="{ 'bg-primary-100 ring-1 ring-inset ring-primary-300': activeIndex === index }"
+                                            :data-suggest-index="index"
+                                            data-suggest-item
                                             @click="go(item)"
                                             @mouseenter="activeIndex = index">
                                         <div class="font-medium text-gray-900 truncate" x-text="item.name || item.full_name || item.label"></div>

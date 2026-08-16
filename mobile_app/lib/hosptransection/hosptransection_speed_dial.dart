@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
 /// FAB พิมพ์สลิปหลังลงชื่อครบ — กดแล้วถาม พิมพ์สลิป / ไม่พิมพ์สลิป
-/// แล้วไปหน้าพิมพ์ฉบับย่อโดยตรง (ไม่ผ่านรายการพิมพ์เอกสาร A5)
+/// แล้วเลือกเครื่องพิมพ์พิมพ์ทันที (ไม่เปิดหน้าใหม่)
 class HosptransectionSpeedDial extends StatelessWidget {
   const HosptransectionSpeedDial({
     super.key,

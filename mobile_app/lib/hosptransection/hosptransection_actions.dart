@@ -184,7 +184,7 @@ class HosptransectionActions {
     final shouldPrint = await confirmPrintSlipChoice(context);
     if (!shouldPrint || !context.mounted) return;
 
-    // ไปหน้าพิมพ์สลิปฉบับย่อทันที — ไม่ผ่านหน้ารายการพิมพ์เอกสาร A5
+    // เลือกเครื่องพิมพ์แล้วพิมพ์ทันที — ไม่เปิดหน้า PrintReceipt
     final docno = parameters.refno.trim().isNotEmpty
         ? parameters.refno.trim()
         : parameters.id.trim();

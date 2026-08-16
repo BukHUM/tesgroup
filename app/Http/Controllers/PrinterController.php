@@ -105,26 +105,12 @@ class PrinterController extends Controller
 
     public function printQrPdf(Request $request)
     {
-        $validated = $request->validate([
-            'route_id' => 'required|integer|exists:tb_parent_zone,id',
-            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-        ]);
+        $scope = \App\Support\EquipmentQrPrintScope::parse($request);
+        $routeId = $scope['route_id'];
+        $hospitalId = $scope['hospital_id'];
+        $unassignedOnly = $scope['unassigned_only'];
 
-        $routeId = (int) $validated['route_id'];
-        $hospitalId = isset($validated['hospital_id']) && $validated['hospital_id'] !== ''
-            ? (int) $validated['hospital_id']
-            : null;
-
-        $this->validateRouteAndHospital($routeId, $hospitalId);
-
-        $route = ParentZone::query()->active()->routes()->with('parentZone:id,parent_zone_name')->find($routeId);
-        if (! $route) {
-            return redirect()
-                ->to($this->relativeRoute('printers.index'))
-                ->with('error', 'ไม่พบสายงานที่เลือก');
-        }
-
-        $printers = $this->printerQrPdfExporter->printersForPrint($routeId, $hospitalId);
+        $printers = $this->printerQrPdfExporter->printersForPrint($routeId, $hospitalId, $unassignedOnly);
 
         if ($printers->isEmpty()) {
             return redirect()
@@ -135,17 +121,13 @@ class PrinterController extends Controller
         if ($printers->count() > 500) {
             return redirect()
                 ->to($this->relativeRoute('printers.index'))
-                ->with('error', 'จำนวนปริ๊นเตอร์เกิน 500 รายการ — กรุณาเลือกโรงพยาบาลเพื่อจำกัดขอบเขต');
+                ->with('error', 'จำนวนปริ๊นเตอร์เกิน 500 รายการ — กรุณาเลือกสายงานหรือโรงพยาบาลเพื่อจำกัดขอบเขต');
         }
 
-        $hospitalLabel = 'ทุกโรงพยาบาลในสายงาน';
-        if ($hospitalId) {
-            $hospitalLabel = Hospital::query()->find($hospitalId)?->hospital_name ?? '—';
-        }
-
+        $labels = \App\Support\EquipmentQrPrintScope::labels($scope);
         $meta = [
-            'route_label' => $route->display_label,
-            'hospital_label' => $hospitalLabel,
+            'route_label' => $labels['route_label'],
+            'hospital_label' => $labels['hospital_label'],
             'printed_at' => now()->timezone('Asia/Bangkok')->format('d/m/Y H:i'),
         ];
 

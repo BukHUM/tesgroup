@@ -1,3 +1,4 @@
+import { attachDropdownKeyboardNav } from './dropdown-keyboard-nav';
 import { jsonHeaders } from './csrf';
 
 function getTypeLabel(type) {
@@ -86,6 +87,7 @@ function bindGlobalSearch({ input, results, loading, content, footer, viewAll, o
         }
 
         results.classList.remove('hidden');
+        kbNav?.reset();
     }
 
     function showSearchLoading() {
@@ -106,11 +108,26 @@ function bindGlobalSearch({ input, results, loading, content, footer, viewAll, o
             </div>`;
         footer.classList.add('hidden');
         results.classList.remove('hidden');
+        kbNav?.reset();
     }
 
     function hideSearchResults() {
         results.classList.add('hidden');
+        kbNav?.reset();
     }
+
+    const kbNav = attachDropdownKeyboardNav({
+        searchInput: input,
+        dropdown: results,
+        getOptions: () => Array.from(content.querySelectorAll('a.search-result-item')),
+        isOpen: () => !results.classList.contains('hidden'),
+        onOpen: () => {
+            const q = input.value.trim();
+            if (q.length >= 2) performGlobalSearch(q);
+        },
+        onClose: hideSearchResults,
+        activeClass: 'tes-dd-active bg-primary-50 ring-1 ring-inset ring-primary-200',
+    });
 
     input.addEventListener('input', (e) => {
         const query = e.target.value.trim();
@@ -118,9 +135,9 @@ function bindGlobalSearch({ input, results, loading, content, footer, viewAll, o
         searchTimeout = setTimeout(() => performGlobalSearch(query), 300);
     });
 
+    // Escape is handled by kbNav; keep blur callback.
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            hideSearchResults();
             onEscape?.();
         }
     });

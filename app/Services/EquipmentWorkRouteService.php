@@ -85,6 +85,32 @@ class EquipmentWorkRouteService
     }
 
     /**
+     * Scope for bulk QR PDF print.
+     *
+     * - unassignedOnly → ยังไม่ผูกสายงาน (ไม่มี pivot parentZones)
+     * - hospitalId set → เฉพาะโรงนั้น (ไม่ต้องมีสายงาน)
+     * - routeId set, no hospital → ตามสายงาน
+     * - both null → ทั้งหมดที่มี QR
+     */
+    public function applyQrPrintScope(
+        Builder $query,
+        ?int $routeId,
+        ?int $hospitalId,
+        bool $unassignedOnly = false,
+        ?string $hospitalRelation = 'hospital',
+    ): void {
+        if ($unassignedOnly) {
+            $query->whereDoesntHave('parentZones');
+        } elseif ($routeId !== null && $hospitalId === null) {
+            $this->applyRouteFilter($query, $routeId, $hospitalRelation);
+        }
+
+        if ($hospitalId !== null) {
+            $query->where('hospital_id', $hospitalId);
+        }
+    }
+
+    /**
      * Sync pivot สายงานจากโรงพยาบาลที่ผูกอยู่ (เฉพาะรายการที่ยังไม่มี pivot)
      *
      * @return array{synced: int, skipped: int}

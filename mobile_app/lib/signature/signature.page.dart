@@ -58,6 +58,7 @@ class _SignaturePageState extends State<SignaturePage> {
   @override
   Widget build(BuildContext context) {
     final isCustomerSign = widget.signatueType == 'hos';
+    final isDriverSign = widget.signatueType == 'tes';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -81,7 +82,9 @@ class _SignaturePageState extends State<SignaturePage> {
                   Icon(
                     isCustomerSign
                         ? Icons.local_hospital_outlined
-                        : Icons.business_outlined,
+                        : isDriverSign
+                            ? Icons.local_shipping_outlined
+                            : Icons.business_outlined,
                     size: 28,
                     color: AppTheme.primary600,
                   ),
@@ -99,10 +102,12 @@ class _SignaturePageState extends State<SignaturePage> {
                             height: 1.25,
                           ),
                         ),
-                        if (isCustomerSign) ...[
+                        if (isCustomerSign || isDriverSign) ...[
                           const SizedBox(height: 2),
                           Text(
-                            'ลูกค้า/เจ้าหน้าที่',
+                            isCustomerSign
+                                ? 'ลูกค้า/เจ้าหน้าที่'
+                                : 'พนักงานขับรถ',
                             style: AppTheme.prompt(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -139,43 +144,57 @@ class _SignaturePageState extends State<SignaturePage> {
             const SizedBox(height: 15),
             Container(
               decoration: const BoxDecoration(color: AppTheme.gray800),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                mainAxisSize: MainAxisSize.max,
                 children: <Widget>[
-                  IconButton(
-                    icon: const Icon(Icons.check),
-                    iconSize: 40.0,
-                    color: AppTheme.primary600,
-                    onPressed: () {
-                      if (_controller.isNotEmpty) {
-                        _controller.toPngBytes().then((value) {
-                          if (value != null) {
-                            confirmSaveSignature(value);
-                          }
-                        });
-                      }
-                    },
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        if (_controller.isNotEmpty) {
+                          _controller.toPngBytes().then((value) {
+                            if (value != null) {
+                              confirmSaveSignature(value);
+                            }
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.check_circle_outline, size: 22),
+                      label: Text(
+                        'ตกลง',
+                        style: AppTheme.prompt(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.primary400,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.clear),
-                    iconSize: 40.0,
-                    color: AppTheme.primary600,
-                    onPressed: () {
-                      setState(() => _controller.clear());
-                    },
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        setState(() => _controller.clear());
+                      },
+                      icon: const Icon(Icons.refresh_rounded, size: 22),
+                      label: Text(
+                        'เคลียร์',
+                        style: AppTheme.prompt(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white70,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            // หน้าเซ็นลูกค้า — ไม่โชว์พรีวิวลายเซ็นซ้ำด้านล่าง
-            if (!isCustomerSign)
-              SignaturePreviewList(
-                signatueType: widget.signatueType,
-                dataImageTES: dataImageTES,
-                dataImageHOS: dataImageHOS,
-                dataImageFAC: dataImageFAC,
-              ),
+            // เซ็นทีละบทบาท — ไม่โชว์พรีวิวลายเซ็นซ้ำด้านล่าง
           ],
         ),
         floatingActionButton: SignaturePrintSpeedDial(

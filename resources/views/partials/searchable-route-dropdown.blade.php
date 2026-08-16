@@ -23,7 +23,7 @@
     <div>
         @if($showLabel)
         <label for="{{ $searchId }}" class="{{ $labelClass }}">
-            สายงาน @if($required)<span class="text-red-500">*</span>@endif
+            สายงาน @if($required)<span class="text-red-500">*</span>@else<span class="text-gray-400 font-normal">(ไม่บังคับ)</span>@endif
         </label>
         @endif
         <div class="relative">

@@ -20,7 +20,8 @@
 
             <form id="tank-print-qr-form" class="px-5 py-4 space-y-4" target="_blank" method="GET" action="{{ route('tanks.print-qr-pdf') }}">
                 <p class="text-sm text-gray-600">
-                    เลือกสายงานและโรงพยาบาล (ถ้าไม่เลือกโรงพยาบาล จะพิมพ์ทุกโรงในสายงาน)
+                    สายงานและโรงพยาบาล<strong>ไม่บังคับ</strong> — ไม่เลือก = พิมพ์ทั้งหมด
+                    หรือเลือก “เฉพาะที่ยังไม่ผูกสายงาน” จากรายการสายงาน
                     ไฟล์ PDF ขนาด A4 จัดสติกเกอร์ 4×6 ต่อหน้า เหมาะตัดแปะถังและสแกนจากระยะ 30–50 ซม.
                 </p>
 
@@ -32,7 +33,8 @@
                         'routes' => $parentZoneRoutes,
                         'selectedId' => null,
                         'showRegion' => false,
-                        'required' => true,
+                        'required' => false,
+                        'hint' => 'ไม่เลือก = พิมพ์ทั้งหมด · ในรายการมีตัวเลือก “เฉพาะที่ยังไม่ผูกสายงาน”',
                         'labelClass' => 'block text-sm font-medium text-gray-700 mb-1',
                         'inputClass' => 'w-full h-10 px-3 pr-9 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500',
                     ])
@@ -44,11 +46,10 @@
                     </label>
                     <select id="tank_print_hospital_id"
                             name="hospital_id"
-                            class="w-full h-10 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                            disabled>
-                        <option value="">— เลือกสายงานก่อน —</option>
+                            class="w-full h-10 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">— ไม่ระบุโรงพยาบาล (พิมพ์ทั้งหมด) —</option>
                     </select>
-                    <p id="tank-print-hospital-hint" class="mt-1 text-xs text-amber-700">เลือกสายงานก่อน จึงจะเลือกโรงพยาบาลได้</p>
+                    <p id="tank-print-hospital-hint" class="mt-1 text-xs text-gray-500">ไม่เลือกสายงาน + ไม่เลือกโรงพยาบาล = พิมพ์ทั้งหมด (สูงสุด 500 รายการ)</p>
                 </div>
 
                 <div class="flex flex-wrap gap-2 justify-end border-t border-gray-100 pt-4">
@@ -59,8 +60,7 @@
                     </button>
                     <button type="submit"
                             id="tank-print-qr-submit"
-                            class="inline-flex h-10 items-center px-4 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                            disabled>
+                            class="inline-flex h-10 items-center px-4 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
                         <i class="fas fa-file-pdf mr-2"></i>ดาวน์โหลด PDF
                     </button>
                 </div>

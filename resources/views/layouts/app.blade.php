@@ -275,6 +275,7 @@
     @include('layouts.partials.app-footer')
 
     @include('partials.flash-swal')
+    @include('partials.tes-dropdown-keyboard-nav')
     @stack('scripts')
 </body>
 </html>

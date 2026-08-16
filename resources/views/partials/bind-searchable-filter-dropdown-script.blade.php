@@ -143,6 +143,7 @@
             resetDropdownStyle(dropdown);
             restoreDropdownDom(dropdown);
             suggestions.innerHTML = '';
+            if (kbNav) kbNav.reset();
         }
 
         function emitChange() {
@@ -189,6 +190,7 @@
                 noResults.className = 'p-6 text-center text-gray-500 text-sm';
                 noResults.textContent = emptyText;
                 suggestions.appendChild(noResults);
+                if (kbNav) kbNav.reset();
                 return;
             }
 
@@ -210,7 +212,25 @@
                 });
                 suggestions.appendChild(row);
             });
+            if (kbNav) kbNav.reset();
         }
+
+        const kbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+            ? window.tesAttachDropdownKeyboardNav({
+                searchInput: searchInput,
+                dropdown: dropdown,
+                getOptions: function () {
+                    return Array.from(suggestions.querySelectorAll(':scope > .cursor-pointer'));
+                },
+                isOpen: function () { return !dropdown.classList.contains('hidden'); },
+                onOpen: function () {
+                    showDropdown();
+                    renderSuggestions();
+                    floatDropdown(dropdown, searchInput);
+                },
+                onClose: hideDropdown,
+            })
+            : null;
 
         function setItems(nextItems, options) {
             options = options || {};

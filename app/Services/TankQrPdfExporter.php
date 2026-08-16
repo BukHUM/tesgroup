@@ -9,7 +9,6 @@ use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,18 +30,19 @@ class TankQrPdfExporter
     /**
      * @return Collection<int, TankQrcode>
      */
-    public function tanksForPrint(int $routeId, ?int $hospitalId): Collection
+    public function tanksForPrint(?int $routeId, ?int $hospitalId, bool $unassignedOnly = false): Collection
     {
         $query = TankQrcode::query()
             ->whereNotNull('qrcode')
             ->where('qrcode', '!=', '')
             ->with(['hospital:id,hospital_name,parent_zone_id']);
 
-        if ($hospitalId !== null) {
-            $query->where('hospital_id', $hospitalId);
-        } else {
-            $this->applyRouteFilter($query, $routeId);
-        }
+        app(EquipmentWorkRouteService::class)->applyQrPrintScope(
+            $query,
+            $routeId,
+            $hospitalId,
+            $unassignedOnly,
+        );
 
         return $query->orderBy('tank_code')->limit(self::MAX_TANKS + 1)->get();
     }
@@ -93,11 +93,6 @@ class TankQrPdfExporter
             ->setOption('defaultFont', 'sarabun')
             ->setOption('convert_entities', false)
             ->download($filename);
-    }
-
-    private function applyRouteFilter(Builder $query, int $routeId): void
-    {
-        app(EquipmentWorkRouteService::class)->applyRouteFilter($query, $routeId);
     }
 
     private function companyLogoDataUri(): ?string
