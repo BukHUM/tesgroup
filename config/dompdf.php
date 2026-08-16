@@ -152,7 +152,8 @@ return [
          * the desired content might be different (e.g. screen or projection view of html file).
          * Therefore allow specification of content here.
          */
-        'default_media_type' => 'screen',
+        // 'print' so CSS @page { margin } is applied (screen ignores page margins → flush edges).
+        'default_media_type' => 'print',
 
         /**
          * The default paper size.

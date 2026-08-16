@@ -91,6 +91,7 @@ class CarQrPdfExporter
         ])
             ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'sarabun')
+            ->setOption('defaultMediaType', 'print')
             ->setOption('convert_entities', false)
             ->download($filename);
     }
