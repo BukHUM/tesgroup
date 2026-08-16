@@ -6,7 +6,6 @@ use App\Models\Transaction;
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 
 /**
  * Renders the SAME 58mm thermal receipt layout that the mobile app prints,
@@ -284,14 +283,13 @@ class ThermalReceiptPngService
         }
 
         try {
-            $options = new QROptions([
+            $png = (string) (new QRCode([
                 'outputInterface' => QRGdImagePNG::class,
                 'outputBase64' => false,
                 'scale' => 8,
                 'eccLevel' => EccLevel::L,
                 'quietzoneSize' => 2,
-            ]);
-            $png = (string) (new QRCode($options))->render($link);
+            ]))->render($link);
             if (str_starts_with($png, 'data:')) {
                 $comma = strpos($png, ',');
                 $png = $comma !== false ? (string) base64_decode(substr($png, $comma + 1), true) : '';

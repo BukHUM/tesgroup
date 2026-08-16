@@ -26,6 +26,7 @@
         extract(\App\Support\QrLabelSheetLayout::forPage((int) $pageIndex, $pageItems, (int) $cols, (int) $rows, (float) $qrMm, count($pages)));
     @endphp
     <div class="sheet">
+        <table class="sheet-edge"><tr><td>&nbsp;</td></tr></table>
         @if($hasHeader)
             <div class="sheet-header">
                 <table class="sheet-header-table">
@@ -73,6 +74,7 @@
         @if($showPageNo)
             <div class="page-no">หน้า {{ $pageIndex + 1 }} / {{ count($pages) }}</div>
         @endif
+        <table class="sheet-edge"><tr><td>&nbsp;</td></tr></table>
     </div>
 @endforeach
 </body>

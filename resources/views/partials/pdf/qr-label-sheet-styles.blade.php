@@ -2,8 +2,7 @@
 <style>
     @page {
         size: A4 portrait;
-        /* Must match App\Support\QrLabelSheetLayout margin constants. */
-        margin: 10mm 12mm;
+        margin: 0;
     }
 
     * {
@@ -18,17 +17,38 @@
         padding: 0;
     }
 
+    /*
+     * DomPDF often ignores @page margins for tables/header.
+     * Equal inset on all sides via .sheet padding + explicit edge spacers.
+     */
     .sheet {
         page-break-after: always;
+        padding-left: {{ \App\Support\QrLabelSheetLayout::INSET_MM }}mm;
+        padding-right: {{ \App\Support\QrLabelSheetLayout::INSET_MM }}mm;
     }
 
     .sheet:last-child {
         page-break-after: auto;
     }
 
+    .sheet-edge {
+        width: 100%;
+        height: {{ \App\Support\QrLabelSheetLayout::INSET_MM }}mm;
+        border-collapse: collapse;
+    }
+
+    .sheet-edge td {
+        height: {{ \App\Support\QrLabelSheetLayout::INSET_MM }}mm;
+        padding: 0;
+        margin: 0;
+        border: none;
+        font-size: 1px;
+        line-height: 1px;
+    }
+
     .sheet-header {
         margin: 0 0 2mm;
-        padding: 0 1mm 1.5mm;
+        padding: 0 0 1.5mm;
         border-bottom: 0.3mm solid #d1d5db;
     }
 
@@ -44,7 +64,7 @@
 
     .sheet-header-text {
         width: 68%;
-        padding-right: 3mm;
+        padding-right: 4mm;
     }
 
     .sheet-header-logo {
@@ -54,7 +74,7 @@
     }
 
     .company-logo {
-        max-width: 42mm;
+        max-width: 40mm;
         max-height: 10mm;
         width: auto;
         height: auto;
@@ -130,8 +150,8 @@
         text-align: right;
         font-size: 7pt;
         color: #6b7280;
-        margin: 1mm 0 0;
+        margin: 1.5mm 0 0;
         line-height: 1;
-        height: 3.5mm;
+        height: 4mm;
     }
 </style>
