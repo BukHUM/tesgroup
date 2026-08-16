@@ -44,6 +44,8 @@ class MobileCacheStore {
   static const String legacyHomeStatsV2 = 'home_stats_v2';
   static const String legacyHomeStatsV3 = 'home_stats_v3';
 
+  static const String keyExecutiveOverview = 'home_exec_overview_v1';
+
   Future<CacheEntry?> read(String cacheKey) async {
     final db = await MobileCacheDb.instance.database;
     final rows = await db.query(

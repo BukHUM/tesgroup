@@ -419,9 +419,52 @@ class _HospitalsState extends State<Hospitals> {
   HospitalStatsFilter? get _activeStatsFilter =>
       _isCollectionHub ? _hubListFilter : widget.statsFilter;
 
+  /// Memoized filtered/sorted list — filter+GPS sort ครั้งเดียวต่อชุด input
+  List<HospitalsModel>? _visibleDataMemo;
+  int? _visibleDataMemoToken;
+
+  int get _visibleDataCacheToken => Object.hash(
+        data.length,
+        _dataContentHash(),
+        _serverToday,
+        _activeStatsFilter,
+        _userLat,
+        _userLng,
+        _searchRadiusKm,
+        _todayListBlocked,
+      );
+
+  int _dataContentHash() {
+    var h = 0;
+    for (final d in data) {
+      h = Object.hash(
+        h,
+        d.id,
+        d.status,
+        d.sumwg,
+        d.checkoutReady,
+        d.checkedInAt,
+        d.listGroup,
+      );
+    }
+    return h;
+  }
+
   List<HospitalsModel> get _visibleData {
+    final token = _visibleDataCacheToken;
+    final memo = _visibleDataMemo;
+    if (memo != null && token == _visibleDataMemoToken) {
+      return memo;
+    }
+    final computed = _computeVisibleData();
+    _visibleDataMemo = computed;
+    _visibleDataMemoToken = token;
+    return computed;
+  }
+
+  List<HospitalsModel> _computeVisibleData() {
     if (_todayListBlocked) {
-      return [];
+      return const <HospitalsModel>[];
     }
     var list = applyHospitalStatsFilter(
       data,

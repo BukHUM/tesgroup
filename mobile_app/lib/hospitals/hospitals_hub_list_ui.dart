@@ -424,6 +424,48 @@ class HospitalsHubListUi {
     bool allSelected = false,
     VoidCallback? onSelectAll,
   }) {
+    return <Widget>[
+      ...hubFilteredListHeaderWidgets(
+        filter: filter,
+        statsExpectedCount: statsExpectedCount,
+        statsLoadedCount: statsLoadedCount,
+        selectionMode: selectionMode,
+        selectedCount: selectedCount,
+        allSelected: allSelected,
+        onSelectAll: onSelectAll,
+      ),
+      if (items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.screenPaddingH,
+            AppTheme.gapMd,
+            AppTheme.screenPaddingH,
+            AppTheme.gapXl,
+          ),
+          child: Text(
+            'ไม่มีรายการตามตัวกรองนี้',
+            textAlign: TextAlign.center,
+            style: AppTheme.prompt(
+              fontSize: 15,
+              color: AppTheme.gray600,
+            ),
+          ),
+        )
+      else
+        ...items.map(cardBuilder),
+    ];
+  }
+
+  /// Header / partial-load hint for hub filtered lists (cards built lazily).
+  static List<Widget> hubFilteredListHeaderWidgets({
+    required HospitalStatsFilter filter,
+    int? statsExpectedCount,
+    int? statsLoadedCount,
+    bool selectionMode = false,
+    int selectedCount = 0,
+    bool allSelected = false,
+    VoidCallback? onSelectAll,
+  }) {
     final partial = statsExpectedCount != null &&
         statsLoadedCount != null &&
         statsExpectedCount > 0 &&
@@ -457,25 +499,6 @@ class HospitalsHubListUi {
             style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
           ),
         ),
-      if (items.isEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppTheme.screenPaddingH,
-            AppTheme.gapMd,
-            AppTheme.screenPaddingH,
-            AppTheme.gapXl,
-          ),
-          child: Text(
-            'ไม่มีรายการตามตัวกรองนี้',
-            textAlign: TextAlign.center,
-            style: AppTheme.prompt(
-              fontSize: 15,
-              color: AppTheme.gray600,
-            ),
-          ),
-        )
-      else
-        ...items.map(cardBuilder),
     ];
   }
 

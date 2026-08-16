@@ -64,11 +64,33 @@ class _HomeExecutiveOverviewPanelState extends State<HomeExecutiveOverviewPanel>
   Future<void> _load() async {
     if (!mounted) return;
     final hadData = _data != null;
-    setState(() {
-      _loading = !hadData;
-      _refreshing = hadData;
-      _error = false;
-    });
+    if (!hadData) {
+      final cached = await loadExecutiveOverviewCache(
+        period: _period,
+        startDate: _customStart,
+        endDate: _customEnd,
+      );
+      if (!mounted) return;
+      if (cached != null) {
+        setState(() {
+          _data = cached;
+          _loading = false;
+          _refreshing = true;
+          _error = false;
+        });
+      } else {
+        setState(() {
+          _loading = true;
+          _refreshing = false;
+          _error = false;
+        });
+      }
+    } else {
+      setState(() {
+        _refreshing = true;
+        _error = false;
+      });
+    }
 
     try {
       final snap = await fetchExecutiveOverviewFromServer(
@@ -79,10 +101,10 @@ class _HomeExecutiveOverviewPanelState extends State<HomeExecutiveOverviewPanel>
       );
       if (!mounted) return;
       setState(() {
-        _data = snap;
+        _data = snap ?? _data;
         _loading = false;
         _refreshing = false;
-        _error = snap == null;
+        _error = snap == null && _data == null;
       });
     } catch (_) {
       if (!mounted) return;

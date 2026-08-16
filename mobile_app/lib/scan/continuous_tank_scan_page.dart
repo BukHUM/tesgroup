@@ -80,13 +80,14 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   final Set<String> _seenThisSession = <String>{};
   final Map<String, DateTime> _lastSeenAt = <String, DateTime>{};
 
+  /// Bumps when items / pending / processing change — status bar + mock list only.
+  final ValueNotifier<int> _sessionTick = ValueNotifier<int>(0);
+  final ValueNotifier<_ScanBanner?> _banner = ValueNotifier<_ScanBanner?>(null);
+  final ValueNotifier<Offset?> _focusPoint = ValueNotifier<Offset?>(null);
+
   bool _processing = false;
   bool _closing = false;
-  String? _bannerTitle;
-  String? _bannerMessage;
-  Color? _bannerColor;
   Timer? _bannerTimer;
-  Offset? _focusIndicator;
   Timer? _focusIndicatorTimer;
 
   bool get bypassHardwareScan =>
@@ -109,10 +110,15 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   List<ContinuousTankScanItem> get itemsForTest =>
       List<ContinuousTankScanItem>.unmodifiable(_items);
 
+  void _notifySessionUi() {
+    _sessionTick.value++;
+  }
+
   MobileScannerController get _scanner {
     return _controller ??= MobileScannerController(
       detectionSpeed: DetectionSpeed.unrestricted,
-      detectionTimeoutMs: 0,
+      // Small timeout cuts per-frame CPU while keeping continuous scan feel.
+      detectionTimeoutMs: 250,
       formats: const [BarcodeFormat.qrCode],
       autoZoom: true,
     );
@@ -122,6 +128,9 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   void dispose() {
     _bannerTimer?.cancel();
     _focusIndicatorTimer?.cancel();
+    _sessionTick.dispose();
+    _banner.dispose();
+    _focusPoint.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -134,18 +143,14 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   }) {
     _bannerTimer?.cancel();
     if (!mounted) return;
-    setState(() {
-      _bannerTitle = title;
-      _bannerMessage = message;
-      _bannerColor = background;
-    });
+    _banner.value = _ScanBanner(
+      title: title,
+      message: message,
+      background: background,
+    );
     _bannerTimer = Timer(const Duration(milliseconds: 1800), () {
       if (!mounted) return;
-      setState(() {
-        _bannerTitle = null;
-        _bannerMessage = null;
-        _bannerColor = null;
-      });
+      _banner.value = null;
     });
   }
 
@@ -175,7 +180,7 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
 
     _seenThisSession.add(qr);
     _pending.add(qr);
-    if (mounted) setState(() {});
+    _notifySessionUi();
     await _ensureDrain();
   }
 
@@ -199,11 +204,11 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
 
   Future<void> _drainQueue() async {
     _processing = true;
-    if (mounted) setState(() {});
+    _notifySessionUi();
     try {
       while (_pending.isNotEmpty && mounted && !_closing) {
         final qr = _pending.removeFirst();
-        if (mounted) setState(() {});
+        _notifySessionUi();
         ContinuousTankScanItem item;
         try {
           item = await widget.processQr(qr);
@@ -237,11 +242,11 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
           _seenThisSession.remove(qr);
           _lastSeenAt.remove(qr);
         }
-        if (mounted) setState(() {});
+        _notifySessionUi();
       }
     } finally {
       _processing = false;
-      if (mounted) setState(() {});
+      if (mounted) _notifySessionUi();
     }
   }
 
@@ -335,10 +340,10 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
     }
     if (!mounted) return;
     _focusIndicatorTimer?.cancel();
-    setState(() => _focusIndicator = local);
+    _focusPoint.value = local;
     _focusIndicatorTimer = Timer(const Duration(milliseconds: 700), () {
       if (!mounted) return;
-      setState(() => _focusIndicator = null);
+      _focusPoint.value = null;
     });
   }
 
@@ -355,33 +360,55 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
       },
       child: TesScreenScaffold(
         title: widget.title,
-        onRefresh: () async => setState(() {}),
+        onRefresh: () async => _notifySessionUi(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => unawaited(_finishAndReturn()),
         ),
-        body: Stack(
+        body: Column(
           children: [
-            _buildScannerBody(),
-            if (_bannerTitle != null) _feedbackBanner(),
+            ValueListenableBuilder<int>(
+              valueListenable: _sessionTick,
+              builder: (context, _, __) => _statusBar(),
+            ),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  bypassHardwareScan ? _mockBody() : _cameraBody(),
+                  ValueListenableBuilder<_ScanBanner?>(
+                    valueListenable: _banner,
+                    builder: (context, banner, _) {
+                      if (banner == null) return const SizedBox.shrink();
+                      return _feedbackBanner(banner);
+                    },
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-        bottomNavigationBar: TesBottomBar(
-          child: FilledButton.icon(
-            onPressed: () => unawaited(_finishAndReturn()),
-            icon: const Icon(Icons.check_circle_outline),
-            label: Text(
-              pendingCount > 0
-                  ? '${widget.doneButtonLabel} (รอ $pendingCount)'
-                  : widget.doneButtonLabel,
-            ),
-          ),
+        bottomNavigationBar: ValueListenableBuilder<int>(
+          valueListenable: _sessionTick,
+          builder: (context, _, __) {
+            return TesBottomBar(
+              child: FilledButton.icon(
+                onPressed: () => unawaited(_finishAndReturn()),
+                icon: const Icon(Icons.check_circle_outline),
+                label: Text(
+                  pendingCount > 0
+                      ? '${widget.doneButtonLabel} (รอ $pendingCount)'
+                      : widget.doneButtonLabel,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _feedbackBanner() {
+  Widget _feedbackBanner(_ScanBanner banner) {
     return Positioned(
       left: AppTheme.screenPaddingH,
       right: AppTheme.screenPaddingH,
@@ -389,7 +416,7 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
       child: Material(
         elevation: 6,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        color: _bannerColor ?? AppTheme.primary700,
+        color: banner.background,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Column(
@@ -397,17 +424,17 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _bannerTitle ?? '',
+                banner.title,
                 style: AppTheme.prompt(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
                 ),
               ),
-              if ((_bannerMessage ?? '').isNotEmpty) ...[
+              if (banner.message.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(
-                  _bannerMessage!,
+                  banner.message,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.prompt(color: Colors.white, fontSize: 13),
@@ -417,17 +444,6 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildScannerBody() {
-    return Column(
-      children: [
-        _statusBar(),
-        Expanded(
-          child: bypassHardwareScan ? _mockBody() : _cameraBody(),
-        ),
-      ],
     );
   }
 
@@ -588,7 +604,12 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
               label: const Text('สุ่มถังในระบบ'),
             ),
           const SizedBox(height: 16),
-          Expanded(child: _recentList()),
+          Expanded(
+            child: ValueListenableBuilder<int>(
+              valueListenable: _sessionTick,
+              builder: (context, _, __) => _recentList(),
+            ),
+          ),
         ],
       ),
     );
@@ -651,21 +672,26 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
                 child: const ColoredBox(color: Colors.transparent),
               ),
             ),
-            if (_focusIndicator != null)
-              Positioned(
-                left: _focusIndicator!.dx - 28,
-                top: _focusIndicator!.dy - 28,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white, width: 1.5),
-                      borderRadius: BorderRadius.circular(8),
+            ValueListenableBuilder<Offset?>(
+              valueListenable: _focusPoint,
+              builder: (context, focus, _) {
+                if (focus == null) return const SizedBox.shrink();
+                return Positioned(
+                  left: focus.dx - 28,
+                  top: focus.dy - 28,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.white, width: 1.5),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
+            ),
             Positioned(
               left: 24,
               right: 24,
@@ -713,6 +739,18 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
       },
     );
   }
+}
+
+class _ScanBanner {
+  const _ScanBanner({
+    required this.title,
+    required this.message,
+    required this.background,
+  });
+
+  final String title;
+  final String message;
+  final Color background;
 }
 
 class _ContinuousScanMaskPainter extends CustomPainter {

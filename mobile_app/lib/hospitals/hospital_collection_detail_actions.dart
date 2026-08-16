@@ -59,11 +59,8 @@ class _HospitalCollectionDetailActionsState
   @override
   void initState() {
     super.initState();
-    _refreshProximity();
-    _proximityTimer = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => _refreshProximity(),
-    );
+    _syncProximityTimer();
+    unawaited(_refreshProximity());
   }
 
   @override
@@ -77,24 +74,48 @@ class _HospitalCollectionDetailActionsState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.d.id != widget.d.id ||
         oldWidget.d.status != widget.d.status ||
-        oldWidget.d.checkedInAt != widget.d.checkedInAt) {
-      _refreshProximity();
+        oldWidget.d.checkedInAt != widget.d.checkedInAt ||
+        oldWidget.bypassProximity != widget.bypassProximity) {
+      _syncProximityTimer();
+      unawaited(_refreshProximity());
     }
+  }
+
+  bool get _needsProximityPolling {
+    if (widget.bypassProximity) return false;
+    return phaseFor(widget.d) == HospitalCardActionPhase.enRoute;
+  }
+
+  void _syncProximityTimer() {
+    if (_needsProximityPolling) {
+      _proximityTimer ??= Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => unawaited(_refreshProximity()),
+      );
+      return;
+    }
+    _proximityTimer?.cancel();
+    _proximityTimer = null;
   }
 
   Future<void> _refreshProximity() async {
     final phase = phaseFor(widget.d);
     if (phase != HospitalCardActionPhase.enRoute) {
+      _proximityTimer?.cancel();
+      _proximityTimer = null;
       if (mounted) {
         setState(() {
           _checkingProximity = false;
           _withinCheckInRadius = false;
+          _distanceKm = null;
         });
       }
       return;
     }
 
     if (widget.bypassProximity) {
+      _proximityTimer?.cancel();
+      _proximityTimer = null;
       if (mounted) {
         setState(() {
           _checkingProximity = false;
@@ -103,6 +124,8 @@ class _HospitalCollectionDetailActionsState
       }
       return;
     }
+
+    _syncProximityTimer();
 
     final result = await HospitalProximity.checkWithinKm(
       hosLat: widget.d.hosptlat,

@@ -1,6 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/cache/executive_overview_cache.dart';
+import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/models/executive_overview.dart';
+import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
+
+Future<String> _executiveCacheUserKey() async {
+  final userinfo = await loginLoadCachedUserinfo();
+  return MobileCacheUserKey.fromUserinfo(userinfo);
+}
+
+/// Load cached executive overview immediately (stale-while-revalidate).
+Future<ExecutiveOverviewSnapshot?> loadExecutiveOverviewCache({
+  String period = 'today',
+  String? startDate,
+  String? endDate,
+}) async {
+  final userKey = await _executiveCacheUserKey();
+  return ExecutiveOverviewCache.instance.load(
+    userKey: userKey,
+    period: period,
+    startDate: startDate,
+    endDate: endDate,
+  );
+}
 
 Future<ExecutiveOverviewSnapshot?> fetchExecutiveOverviewFromServer(
   BuildContext context, {
@@ -40,7 +63,15 @@ Future<ExecutiveOverviewSnapshot?> fetchExecutiveOverviewFromServer(
     return null;
   }
 
-  return ExecutiveOverviewSnapshot.fromApiRow(
-    Map<dynamic, dynamic>.from(data.first as Map),
+  final row = Map<String, dynamic>.from(data.first as Map);
+  final snap = ExecutiveOverviewSnapshot.fromApiRow(row);
+  final userKey = await _executiveCacheUserKey();
+  await ExecutiveOverviewCache.instance.save(
+    row,
+    userKey: userKey,
+    period: period,
+    startDate: startDate,
+    endDate: endDate,
   );
+  return snap;
 }

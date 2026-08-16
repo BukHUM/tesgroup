@@ -186,8 +186,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshEmployeeProfileAfterCheckIn() async {
-    await loginRefreshSessionInBackground(context);
-    if (!mounted) return;
+    // _refreshEmployeeProfile already calls loginRefreshSessionInBackground
     await _refreshEmployeeProfile();
   }
 

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +29,9 @@ class UserAvatarImage extends StatefulWidget {
 }
 
 class _UserAvatarImageState extends State<UserAvatarImage> {
+  /// In-memory bytes keyed by profile avatar identity (shared across widgets).
+  static final Map<String, Uint8List> _memoryCache = <String, Uint8List>{};
+
   Uint8List? _bytes;
   bool _failed = false;
   bool _loading = false;
@@ -76,6 +78,19 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
       return;
     }
 
+    final cacheKey = _profileAvatarKey(widget.userinfo);
+    final cached = cacheKey.isEmpty ? null : _memoryCache[cacheKey];
+    if (cached != null && cached.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          _bytes = cached;
+          _loading = false;
+          _failed = false;
+        });
+      }
+      return;
+    }
+
     if (mounted) {
       setState(() {
         _loading = true;
@@ -102,9 +117,16 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
       if (res.statusCode != 200) {
         throw StateError('avatar http ${res.statusCode}');
       }
+      final bytes = res.bodyBytes;
+      if (cacheKey.isNotEmpty && bytes.isNotEmpty) {
+        _memoryCache[cacheKey] = bytes;
+        if (_memoryCache.length > 24) {
+          _memoryCache.remove(_memoryCache.keys.first);
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _bytes = res.bodyBytes;
+        _bytes = bytes;
         _loading = false;
         _failed = false;
       });
