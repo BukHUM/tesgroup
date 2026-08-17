@@ -2,14 +2,14 @@
 
 namespace App\Services\Factory;
 
-use App\Support\SchemaCache;
-
 use App\Models\FactoryVisit;
 use App\Models\Transaction;
 use App\Models\TransactionWorker;
 use App\Models\User;
 use App\Services\TransactionBulkStatusService;
+use App\Support\FactoryOpsIndexTransactions;
 use App\Support\FactoryVisitStatus;
+use App\Support\SchemaCache;
 use App\Support\TransactionListStatus;
 use App\Support\TransactionRefNo;
 use Carbon\Carbon;
@@ -393,19 +393,8 @@ class FactoryTruckOperationsService
      */
     private function queryIndexTransactions(string $viewDate, ?array $routeIds): Collection
     {
-        $query = Transaction::query()
-            ->where('inactive', 0)
-            ->where(function ($q) use ($viewDate) {
-                $q->whereDate('doc_date', $viewDate)
-                    ->orWhere(function ($q2) use ($viewDate) {
-                        $q2->whereNull('completed_at')
-                            ->whereDate('doc_date', '<', $viewDate)
-                            ->where(function ($q3) {
-                                $q3->whereNotNull('hospital_checked_out_at')
-                                    ->orWhereNotNull('factory_checked_in_at');
-                            });
-                    });
-            });
+        $query = Transaction::query();
+        FactoryOpsIndexTransactions::constrainVisibleOnDate($query, $viewDate);
 
         if ($routeIds !== null && $routeIds !== []) {
             $query->whereIn('route_parent_zone_id', $routeIds);

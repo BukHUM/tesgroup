@@ -4,14 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
+use App\Models\MyUser;
+use App\Models\User;
 use App\Services\Factory\FactoryApprovalService;
+use App\Services\Factory\FactoryVisitPresenter;
 use App\Services\Factory\FactoryVisitService;
 use App\Services\Factory\FactoryWeighingService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileFactoryBuiltListCache;
 use App\Services\Mobile\MobileHomeCollectionStatsCache;
 use App\Services\Mobile\MobileMenuGate;
-use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -146,7 +148,7 @@ class MobileFactoryVisitController extends Controller
 
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
-            'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
+            'data' => app(FactoryVisitPresenter::class)->listItem($visit),
             'message' => 'บันทึกชั่งรถมีของแล้ว',
         ]);
     }
@@ -168,7 +170,7 @@ class MobileFactoryVisitController extends Controller
 
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
-            'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
+            'data' => app(FactoryVisitPresenter::class)->listItem($visit),
             'message' => 'บันทึกลงถังแล้ว',
         ]);
     }
@@ -199,7 +201,7 @@ class MobileFactoryVisitController extends Controller
 
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
-            'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
+            'data' => app(FactoryVisitPresenter::class)->listItem($visit),
             'message' => 'บันทึกชั่งรถเปล่าแล้ว — พร้อมอนุมัติ',
         ]);
     }
@@ -385,7 +387,7 @@ class MobileFactoryVisitController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function detailPayload(int $visitId, ?\App\Models\User $viewer, bool $canUseFactoryVisitMenu): array
+    private function detailPayload(int $visitId, ?User $viewer, bool $canUseFactoryVisitMenu): array
     {
         $data = $this->visits->show($visitId, $viewer, $canUseFactoryVisitMenu);
         $data['can_approve'] = $canUseFactoryVisitMenu;
@@ -403,8 +405,8 @@ class MobileFactoryVisitController extends Controller
     }
 
     /**
-     * Sanctum auth is {@see \App\Models\MyUser} — resolve to {@see \App\Models\User} before workRouteIds().
-     * Admin / demo bypass → null (ไม่กรองสายงาน).
+     * Sanctum auth is {@see MyUser} — resolve to {@see User} before workRouteIds().
+     * ให้ตรงหน้าเว็บ factory-visits (ไม่ bypass สายงานเพราะ Demo Mode)
      *
      * @return list<int>|null
      */
@@ -412,14 +414,6 @@ class MobileFactoryVisitController extends Controller
     {
         $user = MobileAuthUserResolver::toUser($request->user());
         if ($user === null) {
-            return null;
-        }
-
-        if ($user->bypassesMobileEmployeeScope()) {
-            return null;
-        }
-
-        if (app(MobileRemoteConfigService::class)->shouldBypassWorkRouteScopeForUser($user)) {
             return null;
         }
 

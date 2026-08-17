@@ -6,11 +6,15 @@ use App\Models\FactoryVisit;
 use App\Models\FactoryVisitTransaction;
 use App\Models\Transaction;
 use App\Models\User;
-use App\Support\AuditLogRecorder;
-use App\Support\FactoryVisitStatus;
-use App\Support\TransactionListStatus;
 use App\Services\TransactionCollectionStatusService;
+use App\Services\TransactionEditHistoryService;
+use App\Support\AuditLogRecorder;
+use App\Support\FactoryOpsIndexTransactions;
+use App\Support\FactoryVisitStatus;
+use App\Support\SchemaCache;
+use App\Support\TransactionListStatus;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -75,7 +79,7 @@ class FactoryVisitService
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\FactoryVisit>|\Illuminate\Database\Query\Builder  $query
+     * @param  Builder<FactoryVisit>|\Illuminate\Database\Query\Builder  $query
      */
     public function constrainListToDateOrBacklog($query, string $date): void
     {
@@ -86,6 +90,31 @@ class FactoryVisitService
                 $q->whereDate('visit_date', $date)
                     ->orWhereDate('visit_date', '<', $date);
             });
+
+        $this->constrainListToVisibleTransactions($query, $date);
+    }
+
+    /**
+     * ไม่โชว์รอบค้างที่หน้าเว็บตัดไปแล้ว (รายการขนส่งเสร็จ/inactive/ถูกลบ)
+     *
+     * @param  Builder<FactoryVisit>|\Illuminate\Database\Query\Builder  $query
+     */
+    private function constrainListToVisibleTransactions($query, string $date): void
+    {
+        if (
+            ! SchemaCache::hasTable('tb_transaction')
+            || ! SchemaCache::hasTable('tb_factory_visit_transaction')
+        ) {
+            return;
+        }
+
+        $query->whereExists(function ($sub) use ($date): void {
+            $sub->selectRaw('1')
+                ->from('tb_factory_visit_transaction as fvt')
+                ->join('tb_transaction as t', 't.id', '=', 'fvt.transaction_id')
+                ->whereColumn('fvt.factory_visit_id', 'tb_factory_visit.id');
+            FactoryOpsIndexTransactions::constrainVisibleOnDate($sub, $date, 't');
+        });
     }
 
     /**
@@ -167,7 +196,7 @@ class FactoryVisitService
             ->refreshVisitTotals($visit)
             ->save();
 
-        app(\App\Services\TransactionEditHistoryService::class)->recordFactoryCargoEdit(
+        app(TransactionEditHistoryService::class)->recordFactoryCargoEdit(
             $tx,
             $before,
             $after,
@@ -230,7 +259,7 @@ class FactoryVisitService
         }
         $tx->save();
 
-        app(\App\Services\TransactionEditHistoryService::class)->recordFactoryWeightEditRequest(
+        app(TransactionEditHistoryService::class)->recordFactoryWeightEditRequest(
             $tx,
             $note,
             $userId,

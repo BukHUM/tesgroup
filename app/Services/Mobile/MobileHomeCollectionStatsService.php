@@ -5,6 +5,7 @@ namespace App\Services\Mobile;
 use App\Models\Dashboard;
 use App\Models\User;
 use App\Services\CollectionCancelRequestService;
+use App\Support\FactoryOpsIndexTransactions;
 use App\Support\FactoryVisitStatus;
 use App\Support\SchemaCache;
 use App\Support\TransactionBacklogScope;
@@ -190,6 +191,7 @@ class MobileHomeCollectionStatsService
         if (
             ! SchemaCache::hasTable('tb_factory_visit')
             || ! SchemaCache::hasTable('tb_factory_visit_transaction')
+            || ! SchemaCache::hasTable('tb_transaction')
         ) {
             return $empty;
         }
@@ -199,19 +201,24 @@ class MobileHomeCollectionStatsService
             FactoryVisitStatus::PENDING_APPROVAL,
         ];
 
-        $visitsQ = DB::table('tb_factory_visit')
-            ->where('inactive', 0)
-            ->whereDate('visit_date', '<=', $today)
-            ->whereIn('status', $pendingStatuses);
-        $this->applyFactoryVisitScope($visitsQ, $user, $scope);
-        $visits = (int) $visitsQ->count();
+        $visitsQ = DB::table('tb_factory_visit as fv')
+            ->join('tb_factory_visit_transaction as fvt', 'fvt.factory_visit_id', '=', 'fv.id')
+            ->join('tb_transaction as t', 't.id', '=', 'fvt.transaction_id')
+            ->where('fv.inactive', 0)
+            ->whereDate('fv.visit_date', '<=', $today)
+            ->whereIn('fv.status', $pendingStatuses);
+        FactoryOpsIndexTransactions::constrainVisibleOnDate($visitsQ, $today, 't');
+        $this->applyFactoryVisitScope($visitsQ, $user, $scope, 'fv');
+        $visits = (int) $visitsQ->distinct()->count('fv.id');
 
         $txQ = DB::table('tb_factory_visit_transaction as fvt')
             ->join('tb_factory_visit as fv', 'fv.id', '=', 'fvt.factory_visit_id')
+            ->join('tb_transaction as t', 't.id', '=', 'fvt.transaction_id')
             ->where('fv.inactive', 0)
             ->whereDate('fv.visit_date', '<=', $today)
             ->whereIn('fv.status', $pendingStatuses)
             ->where('fvt.approval_status', FactoryVisitStatus::APPROVAL_PENDING);
+        FactoryOpsIndexTransactions::constrainVisibleOnDate($txQ, $today, 't');
         $this->applyFactoryVisitScope($txQ, $user, $scope, 'fv');
         $transactions = (int) $txQ->count();
 
