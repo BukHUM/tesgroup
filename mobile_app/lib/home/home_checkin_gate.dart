@@ -14,13 +14,17 @@ bool homeNeedsCheckIn(dynamic userinfo) {
     return false;
   }
 
+  final tripGate = MobileAppPolicy.requiresTripCheckinGate(userinfo);
   final serverFlag = userinfo?['needs_checkin_gate'];
   if (serverFlag != null) {
-    // หลังปิดงานเซิร์ฟเวอร์บังคับล็อก — demo bypass ข้ามไม่ได้
-    if (_parseBoolish(serverFlag)) {
+    // บังคับล็อกหลังปิดงาน — เฉพาะพนักงานขับรถ/เก็บขน (server + demo bypass ข้ามไม่ได้)
+    if (_parseBoolish(serverFlag) && tripGate) {
       return true;
     }
-    return false;
+    if (!_parseBoolish(serverFlag)) {
+      return false;
+    }
+    // ตำแหน่งอื่น: server อาจส่ง needs=1 จากประวัติเช็คอิน — ใช้ bypass/โหมดเดิมต่อ
   }
 
   if (MobileAppPolicy.bypassCheckinGate(userinfo)) {
@@ -103,7 +107,10 @@ String homeCheckinGateBannerTitle() =>
 String homeCheckinGateBannerDetail({dynamic userinfo}) {
   final mode = _resolveCheckinGateMode(userinfo);
   if (mode == 'first_checkin_today') {
-    return 'ยังไม่ได้สแกนบัตรเข้างาน — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง (หลังปิดงานต้องสแกนใหม่ทุกเที่ยว)';
+    if (MobileAppPolicy.requiresTripCheckinGate(userinfo)) {
+      return 'ยังไม่ได้สแกนบัตรเข้างาน — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง (หลังปิดงานต้องสแกนใหม่ทุกเที่ยว)';
+    }
+    return 'ยังไม่ได้สแกนบัตรเข้างาน — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
   }
   final threshold = _resolveCheckinStaleHours(userinfo);
   final diff = _parseCheckinDiffHours(userinfo);

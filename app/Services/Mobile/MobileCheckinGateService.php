@@ -2,10 +2,10 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
+use App\Models\User;
 use App\Services\AppSettingService;
 use App\Support\CheckinTimeColumns;
+use App\Support\SchemaCache;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -39,6 +39,36 @@ class MobileCheckinGateService
         $staleMax = (int) config('mobile.limits.mobile_checkin_stale_hours.max', 168);
 
         return max($staleMin, min($staleMax, $stale));
+    }
+
+    /**
+     * บังคับสแกนบัตร+อุปกรณ์ใหม่ทุกเที่ยวหลังปิดงาน — เฉพาะพนักงานขับรถ/เก็บขน (101, 501)
+     */
+    public function requiresTripCheckinGate(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        if (app(MobileFactoryOpsUserPolicy::class)->shouldExemptFromEmployeeCheckinGate($user)) {
+            return false;
+        }
+
+        $fieldIds = config('user_work_routes.required_department_ids', ['101', '501']);
+        if (! is_array($fieldIds) || $fieldIds === []) {
+            return false;
+        }
+
+        return array_intersect($user->departmentIds(), $fieldIds) !== [];
+    }
+
+    public function userRequiresTripCheckinGate(int $userId): bool
+    {
+        if ($userId < 1 || ! SchemaCache::hasTable('tb_user')) {
+            return false;
+        }
+
+        return $this->requiresTripCheckinGate(User::query()->find($userId));
     }
 
     /**
@@ -93,7 +123,16 @@ class MobileCheckinGateService
      *     last_emp_checkin_date: string|null
      * }
      */
-    public function evaluateForUser(int $userId): array
+    /**
+     * @param  bool|null  $enforceTripRelock  null = ดูจากแผนกผู้ใช้; true/false = บังคับ (เทส)
+     * @return array{
+     *     needs_checkin: bool,
+     *     checkin_diff_hh: int|null,
+     *     last_emp_checkin_at: string|null,
+     *     last_emp_checkin_date: string|null
+     * }
+     */
+    public function evaluateForUser(int $userId, ?bool $enforceTripRelock = null): array
     {
         if ($userId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return [
@@ -125,8 +164,11 @@ class MobileCheckinGateService
         $diffHh = (int) $lastAt->diffInHours(now());
         $lastDate = $bangkok->toDateString();
 
-        // หลังปิดงาน/เช็คเอาท์ครบ — ต้องสแกนบัตร+อุปกรณ์ใหม่ทุกเที่ยว
-        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')
+        $tripRelock = $enforceTripRelock ?? $this->userRequiresTripCheckinGate($userId);
+
+        // พนักงานขับรถ/เก็บขนหลังปิดงาน/เช็คเอาท์ครบ — ต้องสแกนบัตร+อุปกรณ์ใหม่ทุกเที่ยว
+        if ($tripRelock
+            && SchemaCache::hasColumn('tb_checkin', 'shift_direction')
             && ! $this->hasOpenEmpShift($userId)) {
             return [
                 'needs_checkin' => true,

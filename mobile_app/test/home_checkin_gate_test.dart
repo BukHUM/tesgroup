@@ -17,9 +17,23 @@ void main() {
         homeNeedsCheckIn({'needs_checkin_gate': 0, 'checkin_diff_hh': '99'}),
         isFalse,
       );
+      // พนักงานขับรถ/เก็บขน — server บังคับล็อก
       expect(
-        homeNeedsCheckIn({'needs_checkin_gate': 1, 'checkin_diff_hh': '0'}),
+        homeNeedsCheckIn({
+          'needs_checkin_gate': 1,
+          'requires_trip_checkin_gate': 1,
+          'checkin_diff_hh': '0',
+        }),
         isTrue,
+      );
+      // ตำแหน่งอื่น — ไม่บังคับล็อกจาก server flag อย่างเดียว
+      expect(
+        homeNeedsCheckIn({
+          'needs_checkin_gate': 1,
+          'requires_trip_checkin_gate': 0,
+          'checkin_diff_hh': '0',
+        }),
+        isFalse,
       );
     });
 
@@ -61,8 +75,21 @@ void main() {
       );
 
       expect(
-        homeNeedsCheckIn({'needs_checkin_gate': 1, 'checkin_diff_hh': '0'}),
+        homeNeedsCheckIn({
+          'needs_checkin_gate': 1,
+          'requires_trip_checkin_gate': 1,
+          'checkin_diff_hh': '0',
+        }),
         isTrue,
+      );
+      // Admin / ตำแหน่งอื่นใน Demo — ไม่บังคับล็อกหลังคืนอุปกรณ์
+      expect(
+        homeNeedsCheckIn({
+          'needs_checkin_gate': 1,
+          'requires_trip_checkin_gate': 0,
+          'checkin_diff_hh': '0',
+        }),
+        isFalse,
       );
       expect(
         homeNeedsCheckIn({'needs_checkin_gate': 0, 'checkin_diff_hh': '0'}),

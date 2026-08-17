@@ -154,10 +154,15 @@ class MobileCheckinGateServiceTest extends TestCase
             ],
         ]);
 
-        $gate = app(MobileCheckinGateService::class)->evaluateForUser(20);
+        // พนักงานขับรถ/เก็บขน — บังคับล็อกหลังเช็คเอาท์
+        $gate = app(MobileCheckinGateService::class)->evaluateForUser(20, true);
 
         $this->assertTrue($gate['needs_checkin']);
         $this->assertFalse(app(MobileCheckinGateService::class)->hasOpenEmpShift(20));
+
+        // ตำแหน่งอื่น — ไม่บังคับล็อกทุกเที่ยว (โหมด first_checkin_today ยังปลดล็อกถ้ารายการเช็คอินวันนี้มีอยู่)
+        $adminGate = app(MobileCheckinGateService::class)->evaluateForUser(20, false);
+        $this->assertFalse($adminGate['needs_checkin']);
 
         Carbon::setTestNow();
     }

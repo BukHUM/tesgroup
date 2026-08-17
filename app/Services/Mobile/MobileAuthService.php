@@ -399,6 +399,7 @@ class MobileAuthService
         $gate = app(MobileCheckinGateService::class)->evaluateForUser((int) $gateUser->id);
         $gateService = app(MobileCheckinGateService::class);
         $factoryOpsPolicy = app(MobileFactoryOpsUserPolicy::class);
+        $requiresTripGate = $gateService->requiresTripCheckinGate($gateUser);
         if ($factoryOpsPolicy->shouldExemptFromEmployeeCheckinGate($gateUser)) {
             $gate['needs_checkin'] = false;
         }
@@ -410,6 +411,7 @@ class MobileAuthService
             $row->last_emp_checkin_date = $gate['last_emp_checkin_date'];
             $row->checkin_stale_hours = $gateService->staleHours();
             $row->checkin_gate_mode = $gateService->mode();
+            $row->requires_trip_checkin_gate = $requiresTripGate ? 1 : 0;
             $row->is_factory_ops_user = $factoryOpsPolicy->isFactoryOpsUser($gateUser) ? 1 : 0;
             $row->mobile_super_user = $super ? 1 : 0;
             $full = trim((string) ($row->full_name ?? ''));

@@ -105,6 +105,10 @@ class MobileAppPolicy {
     return s == '1' || s == 'true' || s == 'yes';
   }
 
+  /// พนักงานขับรถ / พนักงานเก็บขน — บังคับสแกนบัตรใหม่ทุกเที่ยวหลังปิดงาน
+  static bool requiresTripCheckinGate([dynamic userinfo]) =>
+      _parseBoolish(userinfo?['requires_trip_checkin_gate']);
+
   static bool isFactoryOpsUser(dynamic userinfo) =>
       _parseBoolish(userinfo?['is_factory_ops_user']);
 

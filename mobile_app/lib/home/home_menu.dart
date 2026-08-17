@@ -182,8 +182,9 @@ class HomeMainMenuColumn extends StatelessWidget {
               ),
             )
             .then((Object? res) {
-          // จบวัน/เช็คเอาท์ครบ — ซ่อนเมนู จนกว่าจะสแกนบัตรเข้างานใหม่
-          if (res == true) {
+          // จบวัน — ล็อกเมนูใหม่เฉพาะพนักงานขับรถ/เก็บขน
+          if (res == true &&
+              MobileAppPolicy.requiresTripCheckinGate(userinfo)) {
             onCheckInResult(true);
           }
         });
