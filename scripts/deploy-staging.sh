@@ -110,8 +110,12 @@ sudo -u "${WWW_USER}" php artisan migrate --force
 echo "Clearing caches..."
 sudo -u "${WWW_USER}" php artisan optimize:clear
 
-# Filament assets (idempotent)
+# Filament + Livewire frontend assets (idempotent)
+# Livewire ต้อง publish เป็นไฟล์จริงใต้ public/vendor/livewire —
+# aaPanel/nginx มักจับ *.js เป็น static แล้วคืน 404 ให้ /livewire/livewire.js (dynamic route)
+# ทำให้ CMS (/cms) หน้าขาว — ดู docs/CORPORATE_WEB_DEVELOPMENT.md § CMS หน้าขาว
 sudo -u "${WWW_USER}" php artisan filament:upgrade --no-interaction 2>/dev/null || true
+sudo -u "${WWW_USER}" php artisan livewire:publish --assets --no-interaction 2>/dev/null || true
 
 # Build assets (เปิดเมื่อ build บน server)
 # fix_ownership "${APP_DIR}/node_modules" 2>/dev/null || true

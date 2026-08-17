@@ -216,6 +216,28 @@ server {
 
 `APP_URL` ยังชี้ WTMS — อย่าเปลี่ยนเป็น `www`
 
+### CMS หน้าขาว / `livewire.js` 404
+
+อาการ: เปิด `/cms` แล้วได้หน้าขาว คอนโซลขึ้น `Failed to load resource: … livewire.js … 404`
+
+สาเหตุ: Livewire เสิร์ฟ JS ผ่าน route `/livewire/livewire.js` แต่ aaPanel/nginx มักมี location จับ `*.js` เป็น static — ไฟล์ไม่มีบนดิสก์จึงได้ 404 เบราว์เซอร์ไม่รันสคริปต์
+
+แก้ฝั่งแอป (ทำใน deploy แล้ว):
+
+```bash
+php artisan livewire:publish --assets
+# ไฟล์อยู่ที่ public/vendor/livewire/ — HTML จะชี้ /vendor/livewire/livewire.js
+```
+
+แก้ฝั่ง nginx (ทางเลือก — ให้ dynamic Livewire ผ่าน Laravel):
+
+```nginx
+# วางก่อน location ที่จับนามสกุล .js/.css
+location ^~ /livewire/ {
+    try_files $uri /index.php?$query_string;
+}
+```
+
 ---
 
 ## 10. ประวัติ
@@ -225,3 +247,4 @@ server {
 | 2026-07-31 | สร้างเอกสารพัฒนาหลัก — รองรับ PUBLIC_PREFIX + DOMAIN, ชี้แผนเดิม |
 | 2026-07-31 | C1–C3: config/routes/migrations, Filament CRUD + settings, Blade public, feature tests |
 | 2026-07-31 | CMS backend ปรับให้สอดคล้อง WTMS: permissions/audit/actors, dashboard, publish gate, nav |
+| 2026-08-17 | บันทึกอาการ CMS หน้าขาวจาก livewire.js 404 + วิธี publish assets / nginx `^~ /livewire/` |
