@@ -77,17 +77,17 @@ void main() {
     };
   }
 
-  test('buildBytes prefers preview PNG and skips printer Thai fonts', () async {
+  test('buildBytes uses Sarabun rasters not printer Thai code pages', () async {
     final bytes = await ThermalReceiptTicket.buildBytes(
       samplePayload(previewPng: samplePreviewPngBase64()),
     );
 
     expect(bytes, isNotEmpty);
     expect(bytes.contains(0x56), isTrue); // cut GS V
+    // Preview PNG is ignored — slip is built from Sarabun line bitmaps.
     expect(hasSeq(bytes, const [0x1B, 0x74, 255]), isFalse);
     expect(hasSeq(bytes, const [0x1B, 0x74, 96]), isFalse);
-    expect(hasSeq(bytes, const [0x1B, 0x4D, 0x00]), isFalse);
-    expect(rasterCount(bytes), greaterThanOrEqualTo(2)); // prime + slip strips
+    expect(rasterCount(bytes), greaterThanOrEqualTo(4));
 
     expect(bytes[0], 0x00);
     expect(bytes[1], 0x00);
@@ -104,11 +104,8 @@ void main() {
     expect(feedsBeforeCut, greaterThanOrEqualTo(4));
   });
 
-  test('buildBytes scales wide preview down to 384px paper', () async {
-    final bytes = await ThermalReceiptTicket.buildBytes(
-      samplePayload(previewPng: samplePreviewPngBase64(width: 576, height: 80)),
-    );
-    // First real raster after prime: widthBytes = 384/8 = 48
+  test('buildBytes rasters are paper-width (384px / 48 bytes)', () async {
+    final bytes = await ThermalReceiptTicket.buildBytes(samplePayload());
     var foundPaperWidth = false;
     for (var i = 0; i < bytes.length - 7; i++) {
       if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
@@ -122,18 +119,15 @@ void main() {
     expect(foundPaperWidth, isTrue);
   });
 
-  test('buildBytes falls back to printer fonts without preview PNG', () async {
+  test('buildBytes works without preview PNG', () async {
     final bytes = await ThermalReceiptTicket.buildBytes(samplePayload());
 
     expect(bytes, isNotEmpty);
-    expect(hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
-    expect(hasSeq(bytes, const [0x1B, 0x74, 96]), isTrue);
-    expect(hasSeq(bytes, const [0x1B, 0x4D, 0x00]), isTrue);
-    expect(hasSeq(bytes, const [0x1B, 0x4D, 0x01]), isTrue);
-    expect(rasterCount(bytes), greaterThanOrEqualTo(2));
+    expect(hasSeq(bytes, const [0x1B, 0x74, 255]), isFalse);
+    expect(rasterCount(bytes), greaterThanOrEqualTo(4));
   });
 
-  test('buildBytes bag mode legacy fallback still works', () async {
+  test('buildBytes bag mode still works', () async {
     final bytes = await ThermalReceiptTicket.buildBytes({
       ...samplePayload(),
       'IS_BAG_MODE': 'Y',
@@ -152,10 +146,10 @@ void main() {
     });
 
     expect(bytes, isNotEmpty);
-    expect(hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
+    expect(rasterCount(bytes), greaterThanOrEqualTo(3));
   });
 
-  test('buildBytes summary variant skips per-tank QR lines', () async {
+  test('buildBytes summary variant is shorter than full', () async {
     final full = await ThermalReceiptTicket.buildBytes({
       ...samplePayload(),
       'RECEIPT_VARIANT': 'full',
@@ -198,8 +192,7 @@ void main() {
     });
 
     expect(full.length, greaterThan(summary.length));
-    expect(hasSeq(full, const [0x1B, 0x74, 255]), isTrue);
-    expect(hasSeq(summary, const [0x1B, 0x74, 255]), isTrue);
+    expect(rasterCount(full), greaterThan(rasterCount(summary)));
   });
 
   test('Thai line image is light with dark text (not a black blot)', () async {

@@ -186,7 +186,8 @@ class ThermalEscPosBuilder {
       image = img.copyResize(
         image,
         width: maxWidth,
-        interpolation: img.Interpolation.linear,
+        // Average reduces soft gray fringes vs linear when downscaling slips.
+        interpolation: img.Interpolation.average,
       );
     }
 

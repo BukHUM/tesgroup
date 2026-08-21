@@ -17,19 +17,19 @@ class ThermalColumnCell {
   final TextAlign align;
 }
 
-/// Renders Thai text as a bitmap (Noto Sans Thai).
-///
-/// Used for photo watermarks / preview helpers — **not** the on-site thermal
-/// slip (that path uses printer Font A/B + Thai code pages).
+/// Renders thermal slip text as bitmaps with **TH Sarabun New**
+/// (same face as web thermal PNG / server slips).
 class ThermalThaiLineImage {
   ThermalThaiLineImage._();
 
-  static const fontFamily = 'NotoSansThaiThermalPrint';
-  static const assetPath = 'images/fonts/NotoSansThai-Regular.ttf';
+  static const fontFamily = 'THSarabunNewThermalPrint';
+  static const assetPath = 'images/fonts/THSarabunNew.ttf';
   static const paperWidthPx = 384;
 
-  /// Baseline size used by bag table headers (จำนวนถุง / น้ำหนักรวม).
-  static const double bodyFontSize = 20;
+  /// Body size — Sarabun reads smaller than Noto at the same pt.
+  static const double bodyFontSize = 26;
+
+  static const double titleFontSize = 32;
 
   static bool _fontReady = false;
 
@@ -47,6 +47,7 @@ class ThermalThaiLineImage {
     double fontSize = bodyFontSize,
     int maxWidth = paperWidthPx,
     int align = 0,
+    FontWeight fontWeight = FontWeight.w600,
   }) async {
     await ensureFontLoaded();
     final line = text.isEmpty ? ' ' : text;
@@ -63,6 +64,7 @@ class ThermalThaiLineImage {
       maxWidth: maxWidth,
       textAlign: textAlign,
       maxLines: 6,
+      fontWeight: fontWeight,
     );
   }
 
@@ -71,6 +73,7 @@ class ThermalThaiLineImage {
     List<ThermalColumnCell> columns, {
     double fontSize = bodyFontSize,
     int maxWidth = paperWidthPx,
+    FontWeight fontWeight = FontWeight.w600,
   }) async {
     await ensureFontLoaded();
     if (columns.isEmpty) {
@@ -85,6 +88,7 @@ class ThermalThaiLineImage {
         fontSize: fontSize,
         textAlign: col.align,
         maxLines: 1,
+        fontWeight: fontWeight,
       )..layout(ui.ParagraphConstraints(width: col.widthPx.toDouble()));
       if (paragraph.height > maxHeight) maxHeight = paragraph.height;
       cells.add((cell: col, paragraph: paragraph));
@@ -110,9 +114,10 @@ class ThermalThaiLineImage {
     String value, {
     double fontSize = bodyFontSize,
     int maxWidth = paperWidthPx,
+    FontWeight fontWeight = FontWeight.w600,
   }) async {
     await ensureFontLoaded();
-    final valueWidth = (maxWidth * 0.28).round().clamp(72, 120);
+    final valueWidth = (maxWidth * 0.32).round().clamp(80, 140);
     final labelWidth = maxWidth - valueWidth;
     return renderColumns(
       [
@@ -125,6 +130,7 @@ class ThermalThaiLineImage {
       ],
       fontSize: fontSize,
       maxWidth: maxWidth,
+      fontWeight: fontWeight,
     );
   }
 
@@ -134,19 +140,23 @@ class ThermalThaiLineImage {
     required int maxWidth,
     required TextAlign textAlign,
     required int maxLines,
+    required FontWeight fontWeight,
   }) async {
     final paragraph = _buildParagraph(
       line,
       fontSize: fontSize,
       textAlign: textAlign,
       maxLines: maxLines,
+      fontWeight: fontWeight,
     )..layout(ui.ParagraphConstraints(width: maxWidth.toDouble()));
 
     final height = paragraph.height.ceil().clamp(1, 400);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.drawColor(const Color(0xFFFFFFFF), BlendMode.src);
+    // Fake-bold: second draw offset 1px — matches server thermal stroke.
     canvas.drawParagraph(paragraph, Offset.zero);
+    canvas.drawParagraph(paragraph, const Offset(1, 0));
     return _pictureToImage(recorder, maxWidth, height);
   }
 
@@ -155,12 +165,13 @@ class ThermalThaiLineImage {
     required double fontSize,
     required TextAlign textAlign,
     required int maxLines,
+    required FontWeight fontWeight,
   }) {
     final builder = ui.ParagraphBuilder(
       ui.ParagraphStyle(
         fontFamily: fontFamily,
         fontSize: fontSize,
-        height: 1.15,
+        height: 1.12,
         textAlign: textAlign,
         maxLines: maxLines,
         ellipsis: '…',
@@ -171,7 +182,7 @@ class ThermalThaiLineImage {
           color: const Color(0xFF000000),
           fontFamily: fontFamily,
           fontSize: fontSize,
-          fontWeight: FontWeight.w400,
+          fontWeight: fontWeight,
         ),
       )
       ..addText(line);

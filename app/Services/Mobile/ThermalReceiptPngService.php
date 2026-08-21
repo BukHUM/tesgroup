@@ -28,13 +28,13 @@ class ThermalReceiptPngService
     /** Draw into a generously tall canvas, then crop to real content height. */
     private const MAX_H = 5000;
 
-    private const SIZE_HEADER = 30;
+    private const SIZE_HEADER = 32;
 
-    private const SIZE_BODY = 26;
+    private const SIZE_BODY = 28;
 
-    private const SIZE_TABLE = 23;
+    private const SIZE_TABLE = 25;
 
-    private const SIZE_SMALL = 22;
+    private const SIZE_SMALL = 24;
 
     private string $font;
 
@@ -67,8 +67,9 @@ class ThermalReceiptPngService
 
         imagealphablending($im, true);
         $white = imagecolorallocate($im, 255, 255, 255);
-        $ink = imagecolorallocate($im, 20, 20, 24);
-        $muted = imagecolorallocate($im, 120, 120, 126);
+        // Pure black + darker muted — soft gray AA edges print faint on thermal.
+        $ink = imagecolorallocate($im, 0, 0, 0);
+        $muted = imagecolorallocate($im, 48, 48, 48);
         imagefilledrectangle($im, 0, 0, self::W, self::MAX_H, $white);
 
         $y = 36;
@@ -177,7 +178,7 @@ class ThermalReceiptPngService
     private function drawBagTable(\GdImage $im, int $y, int $ink, int $muted, array $rows, string $fallbackBag): int
     {
         $rightEdge = self::W - self::PAD_X;
-        $this->text($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, 'จำนวนถุง');
+        $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, 'จำนวนถุง');
         $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, 'น้ำหนักรวม');
         $y += self::SIZE_TABLE + 12;
         $y = $this->singleDivider($im, $y, $muted) + 8;
@@ -190,13 +191,13 @@ class ThermalReceiptPngService
             }
             $combined = (float) ($row['TANK_WASTE_WEIGHT'] ?? 0);
             $total += $combined;
-            $this->text($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, $bag);
+            $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, $bag);
             $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, $this->fnnum($combined));
             $y += self::SIZE_TABLE + 12;
         }
 
         $y = $this->singleDivider($im, $y, $muted) + 8;
-        $this->text($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'รวมน้ำหนักถุงติดเชื้อ');
+        $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'รวมน้ำหนักถุงติดเชื้อ');
         $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, $this->fnnum($total));
 
         return $y + self::SIZE_BODY + 10;
@@ -221,11 +222,11 @@ class ThermalReceiptPngService
             $bag = (string) count($rows);
         }
 
-        $this->text($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'จำนวนถุง');
+        $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'จำนวนถุง');
         $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, $bag);
         $y += self::SIZE_BODY + 10;
         $y = $this->singleDivider($im, $y, $muted) + 8;
-        $this->text($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'รวมน้ำหนักถุงติดเชื้อ');
+        $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'รวมน้ำหนักถุงติดเชื้อ');
         $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, $this->fnnum($total));
 
         return $y + self::SIZE_BODY + 10;
@@ -246,7 +247,7 @@ class ThermalReceiptPngService
             $sumCombined += (float) ($row['TANK_WASTE_WEIGHT'] ?? 0);
         }
 
-        $this->text($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'จำนวนถังที่ชั่ง');
+        $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'จำนวนถังที่ชั่ง');
         $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, (string) count($rows));
         $y += self::SIZE_BODY + 10;
         $y = $this->singleDivider($im, $y, $muted) + 8;
@@ -256,7 +257,7 @@ class ThermalReceiptPngService
             ['รวมน้ำหนักมูลฝอย', $sumWaste],
             ['รวมน้ำหนักถัง+มูลฝอย', $sumCombined],
         ] as [$label, $value]) {
-            $this->text($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, $label);
+            $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, $label);
             $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, $this->fnnum($value));
             $y += self::SIZE_BODY + 8;
         }
@@ -275,7 +276,7 @@ class ThermalReceiptPngService
         $wasteR = self::PAD_X + (int) round($inner * (168 + 72 + 72) / 384);
         $totalR = self::PAD_X + $inner;
 
-        $this->text($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, '# คิวอาร์โค้ด');
+        $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, '# คิวอาร์โค้ด');
         $this->right($im, self::SIZE_TABLE, $tankR, $y + self::SIZE_TABLE, $ink, 'ถัง');
         $this->right($im, self::SIZE_TABLE, $wasteR, $y + self::SIZE_TABLE, $ink, 'มูลฝอย');
         $this->right($im, self::SIZE_TABLE, $totalR, $y + self::SIZE_TABLE, $ink, 'รวม');
@@ -296,7 +297,7 @@ class ThermalReceiptPngService
             $sumCombined += $combined;
 
             $label = $this->clip($seq.'. '.$qr, 20);
-            $this->text($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, $label);
+            $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, $label);
             $this->right($im, self::SIZE_TABLE, $tankR, $y + self::SIZE_TABLE, $ink, $this->fnnum($tank));
             $this->right($im, self::SIZE_TABLE, $wasteR, $y + self::SIZE_TABLE, $ink, $this->fnnum($waste));
             $this->right($im, self::SIZE_TABLE, $totalR, $y + self::SIZE_TABLE, $ink, $this->fnnum($combined));
@@ -310,7 +311,7 @@ class ThermalReceiptPngService
             ['รวมน้ำหนักมูลฝอย', $sumWaste],
             ['รวมน้ำหนักถัง+มูลฝอย', $sumCombined],
         ] as [$label, $value]) {
-            $this->text($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, $label);
+            $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, $label);
             $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, $this->fnnum($value));
             $y += self::SIZE_BODY + 8;
         }
@@ -396,7 +397,7 @@ class ThermalReceiptPngService
     /** Draw a left line at cursor $y (top) and return the advanced cursor. */
     private function left(\GdImage $im, int $size, int $y, int $color, string $text): int
     {
-        $this->text($im, $size, self::PAD_X, $y + $size, $color, $text);
+        $this->strokeText($im, $size, self::PAD_X, $y + $size, $color, $text);
 
         return $y + $size + 10;
     }
@@ -405,7 +406,7 @@ class ThermalReceiptPngService
     {
         $w = $this->textWidth($size, $text);
         $x = (int) round((self::W - $w) / 2);
-        $this->text($im, $size, $x, $y + $size, $color, $text);
+        $this->strokeText($im, $size, $x, $y + $size, $color, $text);
 
         return $y + $size + 10;
     }
@@ -414,8 +415,7 @@ class ThermalReceiptPngService
     {
         $w = $this->textWidth($size, $text);
         $x = (int) round((self::W - $w) / 2);
-        $this->text($im, $size, $x, $y + $size, $color, $text);
-        $this->text($im, $size, $x + 1, $y + $size, $color, $text);
+        $this->strokeText($im, $size, $x, $y + $size, $color, $text);
 
         return $y + $size + 10;
     }
@@ -423,7 +423,14 @@ class ThermalReceiptPngService
     private function right(\GdImage $im, int $size, int $rightEdge, int $yBaseline, int $color, string $text): void
     {
         $w = $this->textWidth($size, $text);
-        $this->text($im, $size, $rightEdge - $w, $yBaseline, $color, $text);
+        $this->strokeText($im, $size, $rightEdge - $w, $yBaseline, $color, $text);
+    }
+
+    /** Fake-bold for thermal — TTF once looks thin after 576→384 downscale. */
+    private function strokeText(\GdImage $im, int $size, int $x, int $yBaseline, int $color, string $text): void
+    {
+        $this->text($im, $size, $x, $yBaseline, $color, $text);
+        $this->text($im, $size, $x + 1, $yBaseline, $color, $text);
     }
 
     private function textWidth(int $size, string $text): int
