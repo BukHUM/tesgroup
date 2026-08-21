@@ -130,18 +130,21 @@ class MobileEndDayCheckoutService
             $inQuery->where('c.update_by', $driverUserId);
         }
 
+        $inSelect = array_values(array_filter([
+            'c.id',
+            'c.checkin_type',
+            SchemaCache::hasColumn('tb_checkin', 'data_type') ? 'c.data_type' : null,
+            SchemaCache::hasColumn('tb_checkin', 'equipment_kind') ? 'c.equipment_kind' : null,
+            'c.user_id',
+            SchemaCache::hasColumn('tb_checkin', 'factory_id') ? 'c.factory_id' : null,
+            SchemaCache::hasColumn('tb_checkin', 'note') ? 'c.note' : null,
+            "c.{$timeCol} as shift_at",
+        ]));
+
         $inRows = $inQuery
             ->orderBy("c.{$timeCol}")
             ->orderBy('c.id')
-            ->get(array_values(array_filter([
-                'c.id',
-                'c.checkin_type',
-                SchemaCache::hasColumn('tb_checkin', 'data_type') ? 'c.data_type' : null,
-                SchemaCache::hasColumn('tb_checkin', 'equipment_kind') ? 'c.equipment_kind' : null,
-                'c.user_id',
-                SchemaCache::hasColumn('tb_checkin', 'factory_id') ? 'c.factory_id' : null,
-                SchemaCache::hasColumn('tb_checkin', 'note') ? 'c.note' : null,
-            ])));
+            ->get($inSelect);
 
         $guard = app(MobileEquipmentScanGuard::class);
         $groupedIn = [];
@@ -168,6 +171,7 @@ class MobileEndDayCheckoutService
                 'factory_id' => isset($row->factory_id) ? (int) $row->factory_id : null,
                 'note' => $row->note !== null ? (string) $row->note : null,
                 'equipment_kind' => $equipKind,
+                'in_at' => (string) ($row->shift_at ?? ''),
             ];
         }
 
@@ -183,13 +187,19 @@ class MobileEndDayCheckoutService
             $outQuery->where('c.shift_direction', 'out');
         }
 
-        $outSelect = ['c.checkin_type', 'c.user_id', 'c.note'];
+        $outSelect = [
+            'c.checkin_type',
+            'c.user_id',
+            'c.note',
+            "c.{$timeCol} as shift_at",
+        ];
         if (SchemaCache::hasColumn('tb_checkin', 'equipment_kind')) {
             $outSelect[] = 'c.equipment_kind';
         }
 
-        $outKeys = [];
-        foreach ($outQuery->get($outSelect) as $row) {
+        // เที่ยว 2 วันเดียวกัน: in → out → in ใหม่ — นับ pending เมื่อ in ล่าสุดอยู่หลัง out ล่าสุด
+        $latestOutAt = [];
+        foreach ($outQuery->orderBy("c.{$timeCol}")->orderBy('c.id')->get($outSelect) as $row) {
             $type = (string) ($row->checkin_type ?? '');
             $uid = (int) ($row->user_id ?? 0);
             if ($uid < 1 || $type === '') {
@@ -202,11 +212,27 @@ class MobileEndDayCheckoutService
                 )
                 : null;
             $key = $equipKind !== null ? "{$type}_{$equipKind}_{$uid}" : "{$type}_{$uid}";
-            $outKeys[$key] = true;
+            $latestOutAt[$key] = (string) ($row->shift_at ?? '');
         }
 
         return collect($groupedIn)
-            ->filter(fn ($entity, $key) => ! isset($outKeys[$key]))
+            ->filter(function (array $entity, string $key) use ($latestOutAt) {
+                if (! isset($latestOutAt[$key])) {
+                    return true;
+                }
+                $inAt = (string) ($entity['in_at'] ?? '');
+                $outAt = (string) $latestOutAt[$key];
+                if ($inAt === '' || $outAt === '') {
+                    return $inAt !== '';
+                }
+
+                return strcmp($inAt, $outAt) > 0;
+            })
+            ->map(function (array $entity) {
+                unset($entity['in_at']);
+
+                return $entity;
+            })
             ->values();
     }
 

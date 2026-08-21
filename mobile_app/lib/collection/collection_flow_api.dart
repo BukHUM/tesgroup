@@ -54,6 +54,22 @@ class CollectionFlowApi {
     return _sv.postEnvelope(payload, null);
   }
 
+  /// โหมดลายเซ็น: ตรวจ PIN ก่อนเปิดแผ่นเซ็น (ยังไม่ปิดงานยืนยัน)
+  Future<MobileApiEnvelope> verifyPinForSignature(
+    int transactionId,
+    String pin, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    _sv.apiUrl = _txnPath(transactionId, 'customer-confirm/verify-pin-for-signature');
+    final payload = <String, dynamic>{'pin': pin};
+    if (latitude != null && longitude != null) {
+      payload['lat'] = latitude.toString();
+      payload['lng'] = longitude.toString();
+    }
+    return _sv.postEnvelope(payload, null);
+  }
+
   Future<MobileApiEnvelope> confirmCustomerAuto(int transactionId) async {
     _sv.apiUrl = _txnPath(transactionId, 'customer-confirm/auto');
     return _sv.postEnvelope({}, null);

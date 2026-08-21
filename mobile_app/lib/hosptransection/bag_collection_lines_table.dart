@@ -62,9 +62,10 @@ class BagCollectionLinesTable extends StatelessWidget {
         children: [
           Table(
             columnWidths: const {
-              0: FlexColumnWidth(2.4),
-              1: FlexColumnWidth(1.4),
-              2: FixedColumnWidth(44),
+              0: FlexColumnWidth(0.9),
+              1: FlexColumnWidth(2.2),
+              2: FlexColumnWidth(1.3),
+              3: FixedColumnWidth(44),
             },
             border: TableBorder(
               horizontalInside: divider,
@@ -74,6 +75,7 @@ class BagCollectionLinesTable extends StatelessWidget {
             children: [
               TableRow(
                 children: [
+                  _headerCell('รหัส', align: TextAlign.left),
                   _headerCell('รายการ', align: TextAlign.left),
                   _headerCell('น้ำหนักรวม', align: TextAlign.right),
                   const SizedBox.shrink(),
@@ -82,6 +84,21 @@ class BagCollectionLinesTable extends StatelessWidget {
               for (var i = 0; i < lines.length; i++)
                 TableRow(
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 4,
+                        horizontal: 4,
+                      ),
+                      child: Text(
+                        TransactionCollectionMode.bagCodeDisplay,
+                        textAlign: TextAlign.left,
+                        style: AppTheme.prompt(
+                          fontSize: dataFontSize,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: 4,

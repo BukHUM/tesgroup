@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Services\LineCollectionNotificationService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Mobile\TransactionCollectionPhotoService;
+use App\Support\SchemaCache;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -71,6 +72,7 @@ class HospitalCustomerConfirmPinTest extends TestCase
             $table->unsignedBigInteger('transaction_id');
             $table->string('pin_hash', 255)->nullable();
             $table->timestamp('pin_expires_at')->nullable();
+            $table->timestamp('signature_pin_verified_at')->nullable();
             $table->timestamp('confirmed_at')->nullable();
             $table->string('confirmed_via', 32)->nullable();
             $table->string('confirmed_by_line_user_id', 64)->nullable();
@@ -87,6 +89,8 @@ class HospitalCustomerConfirmPinTest extends TestCase
             $table->string('sign_name')->nullable();
             $table->timestamps();
         });
+
+        SchemaCache::reset();
     }
 
     public function test_confirm_with_hospital_pin_succeeds(): void
@@ -311,5 +315,93 @@ class HospitalCustomerConfirmPinTest extends TestCase
         $this->assertTrue($service->isReadyForHospitalCheckout(
             (new \App\Models\Transaction)->forceFill(['id' => $txnId, 'inactive' => 0, 'tankcar' => 'N'])
         ));
+    }
+
+    public function test_verify_pin_for_signature_does_not_confirm(): void
+    {
+        DB::table('tb_app_settings')->where('key', 'mobile_sign_mode_customer')->update([
+            'value' => 'signature',
+            'updated_at' => now(),
+        ]);
+
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Sign Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('654321'),
+            'customer_sign_mode' => 'signature',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = new \App\Models\Transaction;
+        $txn->forceFill(['id' => $txnId, 'hospital_id' => $hospitalId, 'inactive' => 0]);
+        $txn->exists = true;
+
+        $photos = Mockery::mock(TransactionCollectionPhotoService::class);
+        $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
+        $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $service = app(TransactionCustomerConfirmationService::class);
+        $result = $service->verifyPinForSignature($txn, '654321');
+
+        $this->assertTrue($result['ok']);
+        $this->assertNull(DB::table('tb_transaction')->where('id', $txnId)->value('customer_confirmed_at'));
+        $this->assertNotNull(
+            DB::table('tb_transaction_customer_confirmation')->where('transaction_id', $txnId)->value('signature_pin_verified_at')
+        );
+        $this->assertTrue($service->hasRecentSignaturePinVerification($txnId));
+    }
+
+    public function test_mark_confirmed_from_signature_requires_pin(): void
+    {
+        DB::table('tb_app_settings')->where('key', 'mobile_sign_mode_customer')->update([
+            'value' => 'signature',
+            'updated_at' => now(),
+        ]);
+
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Sign Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('654321'),
+            'customer_sign_mode' => 'signature',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = new \App\Models\Transaction;
+        $txn->forceFill(['id' => $txnId, 'hospital_id' => $hospitalId, 'inactive' => 0]);
+        $txn->exists = true;
+
+        $service = app(TransactionCustomerConfirmationService::class);
+        $blocked = $service->markConfirmedFromSignature($txn, 1);
+        $this->assertFalse($blocked['ok']);
+        $this->assertStringContainsString('PIN', $blocked['message']);
+
+        $photos = Mockery::mock(TransactionCollectionPhotoService::class);
+        $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
+        $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $service = app(TransactionCustomerConfirmationService::class);
+        $this->assertTrue($service->verifyPinForSignature($txn, '654321')['ok']);
+        $ok = $service->markConfirmedFromSignature($txn, 1);
+        $this->assertTrue($ok['ok']);
+        $this->assertNotNull(DB::table('tb_transaction')->where('id', $txnId)->value('customer_confirmed_at'));
+        $this->assertNull(
+            DB::table('tb_transaction_customer_confirmation')->where('transaction_id', $txnId)->value('signature_pin_verified_at')
+        );
     }
 }

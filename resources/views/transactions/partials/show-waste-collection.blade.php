@@ -66,6 +66,7 @@
             <table class="w-full text-sm">
                 <thead class="bg-rose-50/80">
                     <tr>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">รหัส</th>
                         <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">รายการ</th>
                         <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide">จำนวนถุง</th>
                         <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide">น้ำหนักรวม (กก.)</th>
@@ -73,6 +74,7 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     <tr class="hover:bg-rose-50/40">
+                        <td class="px-4 py-3 font-mono text-xs text-gray-800">{{ \App\Support\TransactionCollectionMode::BAG_CODE_DISPLAY }}</td>
                         <td class="px-4 py-3 font-medium text-gray-900">{{ \App\Support\TransactionCollectionMode::BAG_DISPLAY_LABEL }}</td>
                         <td class="px-4 py-3 text-right tabular-nums text-gray-900">{{ $bagCount }}</td>
                         <td class="px-4 py-3 text-right tabular-nums font-bold text-rose-800">{{ number_format($sumTotalWeight, 2) }}</td>
@@ -86,7 +88,7 @@
                 <thead class="bg-rose-50/80">
                     <tr>
                         <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">ลำดับ</th>
-                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">รหัสถัง / QR</th>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">รหัส</th>
                         <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide">น้ำหนักถัง</th>
                         <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide">น้ำหนักขยะ</th>
                         <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide">น้ำหนักรวม</th>

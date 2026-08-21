@@ -15,6 +15,7 @@ class TransactionCustomerConfirmation extends Model
         'pin_expires_at',
         'pin_ready_latitude',
         'pin_ready_longitude',
+        'signature_pin_verified_at',
         'confirmed_at',
         'confirmed_via',
         'confirmed_latitude',
@@ -26,6 +27,7 @@ class TransactionCustomerConfirmation extends Model
 
     protected $casts = [
         'pin_expires_at' => 'datetime',
+        'signature_pin_verified_at' => 'datetime',
         'confirmed_at' => 'datetime',
         'equipment_on_truck_at' => 'datetime',
     ];

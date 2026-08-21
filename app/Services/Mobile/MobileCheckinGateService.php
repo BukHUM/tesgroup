@@ -92,27 +92,34 @@ class MobileCheckinGateService
 
         $today = now()->timezone('Asia/Bangkok')->toDateString();
 
-        $hasIn = DB::table('tb_checkin')
+        // เที่ยวถัดไปวันเดียวกัน: เช็คอิน → เช็คเอาท์ → เช็คอินใหม่
+        // ต้องเทียบเวลาล่าสุด ไม่ใช่แค่มี out วันนี้แล้วถือว่าปิดกะ
+        $latestIn = DB::table('tb_checkin')
             ->where('inactive', 0)
             ->where('checkin_type', 'emp')
             ->where('user_id', $userId)
             ->where('shift_direction', 'in')
             ->whereDate($timeCol, $today)
-            ->exists();
+            ->max($timeCol);
 
-        if (! $hasIn) {
+        if ($latestIn === null) {
             return false;
         }
 
-        $hasOut = DB::table('tb_checkin')
+        $latestOut = DB::table('tb_checkin')
             ->where('inactive', 0)
             ->where('checkin_type', 'emp')
             ->where('user_id', $userId)
             ->where('shift_direction', 'out')
             ->whereDate($timeCol, $today)
-            ->exists();
+            ->max($timeCol);
 
-        return ! $hasOut;
+        if ($latestOut === null) {
+            return true;
+        }
+
+        return Carbon::parse((string) $latestIn)
+            ->greaterThan(Carbon::parse((string) $latestOut));
     }
 
     /**

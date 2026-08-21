@@ -88,6 +88,8 @@ void main() {
     expect(find.byIcon(Icons.delete_forever), findsNWidgets(2));
     expect(find.text('รายการ'), findsOneWidget);
     expect(find.text('น้ำหนักรวม'), findsOneWidget);
+    expect(find.text('รหัส'), findsOneWidget);
+    expect(find.text('000'), findsNWidgets(2));
   });
 
   testWidgets('BagWeighPage confirms into table without separate save button', (

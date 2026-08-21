@@ -6,6 +6,8 @@ class TransactionCollectionMode {
   static const bagDisplayLabel = 'ถุงติดเชื้อ';
   /// ป้ายแสดงบน UI หน้าชั่ง/ตารางรอบ (ขยะโยน)
   static const bagUiLabel = 'ขยะโยน';
+  /// คอลัมน์รหัสในตารางสรุป — ถุงไม่มี QR จึงแสดงค่านี้
+  static const bagCodeDisplay = '000';
 
   static String normalize(String? tankcar) {
     final v = (tankcar ?? '').trim().toUpperCase();

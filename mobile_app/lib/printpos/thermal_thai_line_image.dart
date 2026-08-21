@@ -17,10 +17,10 @@ class ThermalColumnCell {
   final TextAlign align;
 }
 
-/// Renders one receipt line as a bitmap for ESC/POS raster print.
+/// Renders Thai text as a bitmap (Noto Sans Thai).
 ///
-/// Uses **Noto Sans Thai Regular** — size matched to bag-table labels
-/// (`จำนวนถุง` / `น้ำหนักรวม`) so body text is readable but not oversized.
+/// Used for photo watermarks / preview helpers — **not** the on-site thermal
+/// slip (that path uses printer Font A/B + Thai code pages).
 class ThermalThaiLineImage {
   ThermalThaiLineImage._();
 

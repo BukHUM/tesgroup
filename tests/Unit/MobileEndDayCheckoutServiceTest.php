@@ -20,6 +20,8 @@ class MobileEndDayCheckoutServiceTest extends TestCase
         Schema::dropIfExists('tb_car');
         Schema::dropIfExists('tb_app_settings');
 
+        \App\Support\SchemaCache::reset();
+
         Schema::create('tb_checkin', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id');
@@ -145,5 +147,88 @@ class MobileEndDayCheckoutServiceTest extends TestCase
         $this->assertSame('checkin', $car->last_mobile_scan_status);
         $this->assertEqualsWithDelta(13.81, (float) $car->last_mobile_latitude, 0.001);
         $this->assertSame('ปทุมธานี', $car->last_mobile_location);
+    }
+
+    public function test_pending_includes_entities_rechecked_in_after_same_day_checkout(): void
+    {
+        $driverId = 100;
+        $carId = 26;
+
+        DB::table('tb_checkin')->where('update_by', $driverId)->delete();
+
+        $morning = now()->setTime(7, 30);
+        $noonOut = now()->setTime(12, 0);
+        $afternoonIn = now()->setTime(13, 30);
+
+        DB::table('tb_checkin')->insert([
+            [
+                'user_id' => $driverId,
+                'checkin_type' => 'emp',
+                'shift_direction' => 'in',
+                'update_by' => $driverId,
+                'inactive' => 0,
+                'checkin_datetime' => $morning,
+                'created_at' => $morning,
+                'updated_at' => $morning,
+            ],
+            [
+                'user_id' => $carId,
+                'checkin_type' => 'car',
+                'shift_direction' => 'in',
+                'update_by' => $driverId,
+                'inactive' => 0,
+                'checkin_datetime' => $morning,
+                'created_at' => $morning,
+                'updated_at' => $morning,
+            ],
+            [
+                'user_id' => $driverId,
+                'checkin_type' => 'emp',
+                'shift_direction' => 'out',
+                'update_by' => $driverId,
+                'inactive' => 0,
+                'checkin_datetime' => $noonOut,
+                'created_at' => $noonOut,
+                'updated_at' => $noonOut,
+            ],
+            [
+                'user_id' => $carId,
+                'checkin_type' => 'car',
+                'shift_direction' => 'out',
+                'update_by' => $driverId,
+                'inactive' => 0,
+                'checkin_datetime' => $noonOut,
+                'created_at' => $noonOut,
+                'updated_at' => $noonOut,
+            ],
+            [
+                'user_id' => $driverId,
+                'checkin_type' => 'emp',
+                'shift_direction' => 'in',
+                'update_by' => $driverId,
+                'inactive' => 0,
+                'checkin_datetime' => $afternoonIn,
+                'created_at' => $afternoonIn,
+                'updated_at' => $afternoonIn,
+            ],
+            [
+                'user_id' => $carId,
+                'checkin_type' => 'car',
+                'shift_direction' => 'in',
+                'update_by' => $driverId,
+                'inactive' => 0,
+                'checkin_datetime' => $afternoonIn,
+                'created_at' => $afternoonIn,
+                'updated_at' => $afternoonIn,
+            ],
+        ]);
+
+        $pending = app(MobileEndDayCheckoutService::class)->pendingShiftEntities($driverId);
+        $types = $pending->pluck('checkin_type')->sort()->values()->all();
+
+        $this->assertSame(['car', 'emp'], $types);
+        $this->assertTrue(
+            $pending->contains(fn (array $row) => $row['checkin_type'] === 'car' && (int) $row['user_id'] === $carId)
+        );
     }
 }

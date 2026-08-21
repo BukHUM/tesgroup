@@ -41,6 +41,9 @@ class MobileTransactionSignatureService
             if ($this->signModes->customerModeForHospital($transaction->hospital) !== MobileSignModeService::MODE_SIGNATURE) {
                 return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งให้ลูกค้าลงลายเซ็น'];
             }
+            if (! $this->customerConfirmation->hasRecentSignaturePinVerification((int) $transaction->id)) {
+                return ['ok' => false, 'message' => 'ต้องให้ลูกค้าใส่ PIN ก่อนลงลายเซ็น'];
+            }
         }
 
         if ($signType === 'tes' && $this->signModes->tesMode() !== MobileSignModeService::MODE_SIGNATURE) {

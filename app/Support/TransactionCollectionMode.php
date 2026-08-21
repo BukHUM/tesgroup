@@ -12,6 +12,9 @@ final class TransactionCollectionMode
     /** ป้ายแสดงบนแอปหน้าชั่งถุง (ขยะโยน) */
     public const BAG_UI_LABEL = 'ขยะโยน';
 
+    /** คอลัมน์รหัสในตารางสรุป — ถุงไม่มี QR จึงแสดงค่านี้ */
+    public const BAG_CODE_DISPLAY = '000';
+
     public static function isBagOnly(?string $tankcar): bool
     {
         return strtoupper(trim((string) $tankcar)) === 'N';

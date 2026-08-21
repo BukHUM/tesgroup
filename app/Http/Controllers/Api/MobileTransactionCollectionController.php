@@ -172,6 +172,39 @@ class MobileTransactionCollectionController extends Controller
         ]);
     }
 
+    public function verifyPinForSignature(Request $request, int $transactionId): JsonResponse
+    {
+        $request->validate([
+            'pin' => 'required|string|size:6',
+        ]);
+
+        $transaction = $this->findTransaction($transactionId);
+        if ($transaction === null) {
+            return $this->notFound();
+        }
+
+        $coords = GeoMaps::fromInput($request->all());
+        $result = $this->confirmation->verifyPinForSignature(
+            $transaction,
+            (string) $request->input('pin'),
+            $coords !== null ? $coords['lat'] : null,
+            $coords !== null ? $coords['lng'] : null,
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'message' => (string) ($result['message'] ?? ''),
+            ]);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'message' => (string) ($result['message'] ?? 'PIN ถูกต้อง'),
+            'data' => ['status' => $this->confirmation->statusForTransaction($transactionId)],
+        ]);
+    }
+
     public function confirmAuto(Request $request, int $transactionId): JsonResponse
     {
         $transaction = $this->findTransaction($transactionId);

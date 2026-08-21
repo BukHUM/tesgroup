@@ -13,6 +13,7 @@ class MobileFieldOperationsRoutesTest extends TestCase
 
         $this->assertContains('api/mobile/transaction/{transactionId}/photos', $uris);
         $this->assertContains('api/mobile/transaction/{transactionId}/customer-confirm', $uris);
+        $this->assertContains('api/mobile/transaction/{transactionId}/customer-confirm/verify-pin-for-signature', $uris);
         $this->assertContains('api/checkin/checkout', $uris);
     }
 

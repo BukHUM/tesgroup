@@ -10,15 +10,26 @@ import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
+/// How the PIN page is used in the customer confirmation flow.
+enum CustomerConfirmPurpose {
+  /// โหมด PIN — ยืนยันปิดงานด้วย PIN
+  completeWithPin,
+
+  /// โหมดลายเซ็น — ใส่ PIN ก่อนเปิดแผ่นเซ็น (ยังไม่ปิดงาน)
+  unlockSignature,
+}
+
 class CustomerConfirmPage extends StatefulWidget {
   const CustomerConfirmPage({
     super.key,
     required this.parameters,
     required this.transactionId,
+    this.purpose = CustomerConfirmPurpose.completeWithPin,
   });
 
   final HospitalsModel parameters;
   final int transactionId;
+  final CustomerConfirmPurpose purpose;
 
   @override
   State<CustomerConfirmPage> createState() => _CustomerConfirmPageState();
@@ -31,6 +42,9 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
   bool _confirmed = false;
   bool _waitingPortal = false;
   Timer? _pollTimer;
+
+  bool get _unlockSignature =>
+      widget.purpose == CustomerConfirmPurpose.unlockSignature;
 
   @override
   void dispose() {
@@ -56,15 +70,29 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
       } catch (_) {
         // ยืนยันได้แม้ไม่มี GPS
       }
-      final envelope = await _api.confirmPin(
-        widget.transactionId,
-        pin,
-        latitude: lat,
-        longitude: lng,
-      );
+
+      final envelope = _unlockSignature
+          ? await _api.verifyPinForSignature(
+              widget.transactionId,
+              pin,
+              latitude: lat,
+              longitude: lng,
+            )
+          : await _api.confirmPin(
+              widget.transactionId,
+              pin,
+              latitude: lat,
+              longitude: lng,
+            );
       if (!mounted) return;
       if (!envelope.success) {
         await Services().alertOK(context, 'ยืนยันไม่สำเร็จ', envelope.userMessage);
+        return;
+      }
+      if (_unlockSignature) {
+        if (mounted) {
+          Navigator.of(context).pop(true);
+        }
         return;
       }
       await _onConfirmed();
@@ -82,7 +110,7 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
   }
 
   Future<void> _startWaitingPortal() async {
-    if (_waitingPortal) return;
+    if (_waitingPortal || _unlockSignature) return;
     setState(() => _waitingPortal = true);
 
     final ok = await showDialog<bool>(
@@ -156,7 +184,7 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
   @override
   Widget build(BuildContext context) {
     return TesScreenScaffold(
-      title: 'ลูกค้ายืนยัน PIN',
+      title: _unlockSignature ? 'ลูกค้าใส่ PIN ก่อนเซ็นต์' : 'ลูกค้ายืนยัน PIN',
       onRefresh: () async {
         if (_waitingPortal) {
           await _pollPortalConfirm();
@@ -183,10 +211,17 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
                 border: Border.all(color: AppTheme.warning),
               ),
               child: Text(
-                'ลูกค้าอยู่หน้างาน: ให้กรอก PIN 6 หลักด้านล่าง\n'
-                'ลูกค้าไม่อยู่หน้างาน: กดปุ่มด้านล่าง — ลูกค้ายืนยันผ่านพอร์ทัล/LINE ได้',
+                _unlockSignature
+                    ? 'ยื่นเครื่องให้ลูกค้าใส่ PIN 6 หลัก\n'
+                        'เมื่อถูกต้องแล้วจะเปิดหน้าลงลายเซ็น — พนักงานอย่าเซ็นแทนลูกค้า'
+                    : 'ลูกค้าอยู่หน้างาน: ให้กรอก PIN 6 หลักด้านล่าง\n'
+                        'ลูกค้าไม่อยู่หน้างาน: กดปุ่มด้านล่าง — ลูกค้ายืนยันผ่านพอร์ทัล/LINE ได้',
                 textAlign: TextAlign.center,
-                style: AppTheme.prompt(fontSize: 13, color: AppTheme.warningDark, height: 1.45),
+                style: AppTheme.prompt(
+                  fontSize: 13,
+                  color: AppTheme.warningDark,
+                  height: 1.45,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -211,9 +246,11 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),
               ],
-              decoration: const InputDecoration(
-                labelText: 'ลูกค้ากรอก PIN (อยู่หน้างาน)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _unlockSignature
+                    ? 'ลูกค้ากรอก PIN'
+                    : 'ลูกค้ากรอก PIN (อยู่หน้างาน)',
+                border: const OutlineInputBorder(),
               ),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 24, letterSpacing: 8),
@@ -221,21 +258,25 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
             ),
             const SizedBox(height: 16),
             TesGradientActionButton(
-              label: 'ยืนยัน (ลูกค้าอยู่หน้างาน)',
+              label: _unlockSignature
+                  ? 'ถัดไป — ลงลายเซ็น'
+                  : 'ยืนยัน (ลูกค้าอยู่หน้างาน)',
               onPressed: _submitPin,
               enabled: !_loading && !_confirmed && !_waitingPortal,
               gradientColors: AppGradients.arrived,
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _startWaitingPortal,
-              icon: const Icon(Icons.language_outlined),
-              label: const Text('ลูกค้าไม่อยู่หน้างาน — รอยืนยันผ่านพอร์ทัล'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                foregroundColor: AppTheme.primary700,
+            if (!_unlockSignature) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _startWaitingPortal,
+                icon: const Icon(Icons.language_outlined),
+                label: const Text('ลูกค้าไม่อยู่หน้างาน — รอยืนยันผ่านพอร์ทัล'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  foregroundColor: AppTheme.primary700,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

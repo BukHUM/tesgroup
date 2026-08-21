@@ -52,7 +52,37 @@ void main() {
     expect(find.text('40.00'), findsNWidgets(2));
     expect(find.textContaining('01-0000000'), findsNothing);
     expect(find.textContaining('รวม 2 รายการ'), findsOneWidget);
+    expect(find.text('รหัส'), findsNWidgets(2));
+    expect(find.text('000'), findsNWidgets(4));
     expect(find.text('รายการ'), findsNWidgets(2));
     expect(find.text('น้ำหนักรวม'), findsNWidgets(2));
+  });
+
+  testWidgets('tank weight table uses รหัส header for QR column', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HosptransectionWeightTable(
+            parameters: HospitalsModel(tankcar: 'Y'),
+            datas: [
+              HospTransectionModel(
+                qrcode: '01-0000003',
+                tankweight: '10.00',
+                wasteweight: '5.00',
+                tankwasteweight: '15.00',
+                seq: '1',
+                moveto: 'car',
+              ),
+            ],
+            onDelete: (_) {},
+            onChangeTankToCar: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('รหัส'), findsOneWidget);
+    expect(find.text('01-0000003'), findsOneWidget);
+    expect(find.text('คิวอาร์โค้ด'), findsNothing);
   });
 }

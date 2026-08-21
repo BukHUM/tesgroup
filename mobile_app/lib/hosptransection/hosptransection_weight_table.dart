@@ -67,7 +67,7 @@ class HosptransectionWeightTable extends StatelessWidget {
             TableRow(
               children: [
                 _headerCell('ถังขยะ', align: TextAlign.left),
-                _headerCell('คิวอาร์โค้ด', align: TextAlign.left),
+                _headerCell('รหัส', align: TextAlign.left),
                 _headerCell('นน.ถัง', align: TextAlign.right),
                 _headerCell('นน.ขยะ', align: TextAlign.right),
                 _headerCell('นน.ถัง+ขยะ', align: TextAlign.left),

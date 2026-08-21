@@ -49,5 +49,6 @@ class TransactionCollectionModeTest extends TestCase
         $this->assertSame(1, TransactionCollectionMode::bagCountFromLabel(TransactionCollectionMode::BAG_VIRTUAL_QRCODE));
         $this->assertSame(0, TransactionCollectionMode::bagCountFromLabel('01-1234567'));
         $this->assertTrue(TransactionCollectionMode::isBagDetailQrcode('ขยะโยน'));
+        $this->assertSame('000', TransactionCollectionMode::BAG_CODE_DISPLAY);
     }
 }

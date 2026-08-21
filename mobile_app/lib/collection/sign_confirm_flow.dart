@@ -39,6 +39,19 @@ class SignConfirmFlow {
     }
 
     if (mode == MobileSignModes.modeSignature) {
+      final pinOk = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => CustomerConfirmPage(
+            parameters: parameters,
+            transactionId: transactionId,
+            purpose: CustomerConfirmPurpose.unlockSignature,
+          ),
+        ),
+      );
+      if (pinOk != true || !context.mounted) {
+        return false;
+      }
+
       final value = await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => SignaturePage(

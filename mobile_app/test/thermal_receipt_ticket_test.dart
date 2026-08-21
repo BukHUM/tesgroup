@@ -6,7 +6,21 @@ import 'package:flutterapp/printpos/thermal_thai_line_image.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('buildBytes returns non-empty ESC/POS with cut command', () async {
+  bool _hasSeq(List<int> bytes, List<int> needle) {
+    for (var i = 0; i <= bytes.length - needle.length; i++) {
+      var ok = true;
+      for (var j = 0; j < needle.length; j++) {
+        if (bytes[i + j] != needle[j]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  test('buildBytes uses printer Font A/B + Thai code pages', () async {
     final bytes = await ThermalReceiptTicket.buildBytes({
       'HOS_NAME': 'โรงพยาบาลทดสอบ',
       'DOC_DATE': '07/07/2026',
@@ -37,7 +51,15 @@ void main() {
 
     expect(bytes, isNotEmpty);
     expect(bytes.contains(0x56), isTrue); // cut GS V
-    // Thai lines + logo should include GS v 0 raster
+
+    // Legacy thai_1 / thai_2
+    expect(_hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
+    expect(_hasSeq(bytes, const [0x1B, 0x74, 96]), isTrue);
+    // Font A / Font B
+    expect(_hasSeq(bytes, const [0x1B, 0x4D, 0x00]), isTrue);
+    expect(_hasSeq(bytes, const [0x1B, 0x4D, 0x01]), isTrue);
+
+    // Logo / QR still use GS v 0 raster (not ESC *)
     var foundRaster = false;
     var foundEscStar = false;
     for (var i = 0; i < bytes.length - 2; i++) {
@@ -49,7 +71,6 @@ void main() {
       }
     }
     expect(foundRaster, isTrue);
-    // ESC * bit-image prints as Chinese garbage on many 58mm printers
     expect(foundEscStar, isFalse);
   });
 
@@ -86,6 +107,7 @@ void main() {
     });
 
     expect(bytes, isNotEmpty);
+    expect(_hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
   });
 
   test('Thai line image is light with dark text (not a black blot)', () async {
@@ -129,7 +151,6 @@ void main() {
 
     expect(image.height, lessThanOrEqualTo(40));
 
-    // Last column (รวม): ink should sit on the right half of that cell.
     final totalLeft = qrW + tankW + wasteW;
     var leftHalf = 0;
     var rightHalf = 0;
@@ -166,8 +187,6 @@ void main() {
         rightInk++;
       }
     }
-    // Label (left) + value (right) both have ink; value cell is narrower but
-    // must still have ink on the right half of the paper.
     expect(leftInk, greaterThan(0));
     expect(rightInk, greaterThan(0));
   });
@@ -210,13 +229,14 @@ void main() {
     );
     expect(asLatin.contains('QR'), isFalse);
 
+    // prime + logo (if asset loads) + QR — at least prime + QR
     var rasterCount = 0;
     for (var i = 0; i < bytes.length - 2; i++) {
       if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
         rasterCount++;
       }
     }
-    expect(rasterCount, greaterThanOrEqualTo(3));
+    expect(rasterCount, greaterThanOrEqualTo(2));
   });
 
   test('buildBytes wakes printer before ESC @ so a lone @ is not printed', () async {
@@ -258,11 +278,9 @@ void main() {
     expect(bytes[2], 0x0A);
     expect(bytes[3], 0x1B);
     expect(bytes[4], 0x40);
-    // Two settle feeds after init before any raster.
     expect(bytes[5], 0x0A);
     expect(bytes[6], 0x0A);
 
-    // Several line feeds before GS V cut so the QR clears the blade.
     final cutAt = bytes.lastIndexOf(0x56);
     expect(cutAt, greaterThan(0));
     final feedsBeforeCut = bytes

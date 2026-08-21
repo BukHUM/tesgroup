@@ -223,6 +223,77 @@ class TransactionCustomerConfirmationService
     }
 
     /**
+     * โหมดลายเซ็น: ตรวจ PIN โรงพยาบาลก่อนเปิดแผ่นเซ็น — ยังไม่ปิดงานยืนยัน
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function verifyPinForSignature(
+        Transaction $transaction,
+        string $pin,
+        ?float $latitude = null,
+        ?float $longitude = null,
+    ): array {
+        if ($this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction)) !== MobileSignModeService::MODE_SIGNATURE) {
+            return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งให้ลูกค้าลงลายเซ็น'];
+        }
+
+        $rateKey = 'customer-sign-pin:'.$transaction->id.':'.request()->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            return ['ok' => false, 'message' => 'ลองผิดเกินจำนวนที่กำหนด กรุณารอสักครู่'];
+        }
+
+        if (! $this->photos->hasRequiredPhotos((int) $transaction->id)) {
+            return ['ok' => false, 'message' => 'ยังไม่มีรูปหลักฐานครบ'];
+        }
+
+        $confirmation = $this->findOrCreate((int) $transaction->id);
+        if ($confirmation->isConfirmed()) {
+            return ['ok' => true, 'message' => 'ยืนยันแล้วก่อนหน้า'];
+        }
+
+        $hospital = $this->hospitalForTransaction($transaction);
+        if ($hospital === null || ! $hospital->hasCustomerConfirmPin()) {
+            return [
+                'ok' => false,
+                'message' => 'โรงพยาบาลยังไม่ได้ตั้ง PIN ลูกค้า — ติดต่อเจ้าหน้าที่ตั้งค่า PIN ก่อนใช้โหมดลายเซ็น',
+            ];
+        }
+
+        if (! Hash::check($pin, (string) $hospital->customer_confirm_pin_hash)) {
+            RateLimiter::hit($rateKey, 900);
+
+            return ['ok' => false, 'message' => 'PIN ไม่ถูกต้อง'];
+        }
+
+        if (SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'signature_pin_verified_at')) {
+            $confirmation->signature_pin_verified_at = now();
+            $confirmation->save();
+        }
+
+        $this->recordPinReadyLocation($transaction, $latitude, $longitude);
+        RateLimiter::clear($rateKey);
+
+        return ['ok' => true, 'message' => 'PIN ถูกต้อง — ให้ลูกค้าลงลายเซ็นได้'];
+    }
+
+    public function hasRecentSignaturePinVerification(int $transactionId, int $withinMinutes = 15): bool
+    {
+        if (! SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'signature_pin_verified_at')) {
+            return false;
+        }
+
+        $confirmation = TransactionCustomerConfirmation::query()
+            ->where('transaction_id', $transactionId)
+            ->first();
+
+        if ($confirmation === null || $confirmation->signature_pin_verified_at === null) {
+            return false;
+        }
+
+        return $confirmation->signature_pin_verified_at->greaterThan(now()->subMinutes($withinMinutes));
+    }
+
+    /**
      * @return array{ok: bool, message: string}
      */
     public function confirmAuto(Transaction $transaction, int $userId, ?float $latitude = null, ?float $longitude = null): array
@@ -247,7 +318,21 @@ class TransactionCustomerConfirmationService
             return ['ok' => true, 'message' => ''];
         }
 
-        return $this->markConfirmed($transaction, 'signature', null, $userId);
+        if (! $this->hasRecentSignaturePinVerification((int) $transaction->id)) {
+            return [
+                'ok' => false,
+                'message' => 'ต้องให้ลูกค้าใส่ PIN ก่อนลงลายเซ็น',
+            ];
+        }
+
+        $result = $this->markConfirmed($transaction, 'signature', null, $userId);
+        if (($result['ok'] ?? false) && SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'signature_pin_verified_at')) {
+            TransactionCustomerConfirmation::query()
+                ->where('transaction_id', (int) $transaction->id)
+                ->update(['signature_pin_verified_at' => null]);
+        }
+
+        return $result;
     }
 
     /**
