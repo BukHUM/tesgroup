@@ -401,7 +401,6 @@ class _HospitalCollectionDetailActionsState
             const SizedBox(height: AppTheme.gapSm),
           HospitalCollectionActionButton(
             label: 'พิมพ์สลิปซ้ำ',
-            subtitle: 'ใบเสร็จ Bluetooth / แชร์ PDF',
             icon: HospitalCollectionActionIcons.reprint,
             gradientColors: AppGradients.scanQr,
             enabled: ui.enableReprint,

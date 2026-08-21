@@ -101,7 +101,7 @@ class ReportsHubService
                 'category_key' => 'weight',
                 'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ (ตช.)',
                 'short_title' => 'เอกสาร ตช.',
-                'description' => 'พิมพ์ ตช.01–05 จากรายการเก็บขน — ยืนยันด้วย PIN/ระบบแทนลายเซ็น',
+                'description' => 'พิมพ์ ตช.01–05 จากรายการเก็บขน (A5) — ลายเซ็นจากมือถือ',
                 'href' => route('reports.tor-chor'),
                 'icon' => 'fa-file-medical',
                 'accent' => 'sky',

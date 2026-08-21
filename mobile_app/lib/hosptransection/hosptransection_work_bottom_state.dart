@@ -2,8 +2,8 @@ import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 
 /// สถานะปุ่มล่างหน้างานชั่ง
-/// - โหมดถัง: ชั่ง → รูป (1–5) → ยืนยันลูกค้า → ยืนยัน TES
-/// - โหมดเก็บถุง (tankcar=N): รูปได้ก่อนชั่ง / ไม่สแกน QR ถัง — PIN ไม่บังคับ
+/// - โหมดถัง: ชั่ง → รูป (1–5) → ยืนยันลูกค้า / TES (ลำดับใดก็ได้) → เช็คเอาท์เมื่อครบทั้งคู่
+/// - โหมดเก็บถุง (tankcar=N): รูปได้ก่อนชั่ง / ไม่สแกน QR ถัง — PIN ไม่บังคับก่อนเช็คเอาท์
 class HosptransectionWorkBottomState {
   const HosptransectionWorkBottomState({
     required this.weighedTankCount,
@@ -33,11 +33,12 @@ class HosptransectionWorkBottomState {
 
   bool get pinComplete => MobileSignModePolicy.customerStepComplete(emp);
 
-  /// เก็บถุง — ไม่บังคับยืนยันลูกค้าก่อนเช็คเอาท์/TES
+  /// เก็บถุง — ไม่บังคับยืนยันลูกค้าก่อนเช็คเอาท์
   bool get customerConfirmRequired => !isBagOnly;
 
   bool get tesSignComplete => MobileSignModePolicy.tesStepComplete(emp);
 
+  /// ล็อกชั่ง/รูปหลัง TES ลงชื่อแล้ว (กันแก้รายการต่อ)
   bool get workflowLocked => tesSignComplete;
 
   bool get canWeigh => !workflowLocked && signCount <= 1;
@@ -49,16 +50,14 @@ class HosptransectionWorkBottomState {
     return hasWeighed;
   }
 
-  bool get canPin =>
-      hasWeighed && photosComplete && !pinComplete && !workflowLocked;
+  /// ลูกค้ายืนยันได้หลังรูปครบ — ไม่ต้องรอ TES (ลำดับใครก่อนก็ได้)
+  bool get canPin => hasWeighed && photosComplete && !pinComplete;
 
+  /// TES ลงชื่อได้หลังรูปครบ — ไม่ต้องรอลูกค้า (ลำดับใครก่อนก็ได้)
   bool get canTesSign =>
-      hasWeighed &&
-      photosComplete &&
-      (!customerConfirmRequired || pinComplete) &&
-      !tesSignComplete;
+      hasWeighed && photosComplete && !tesSignComplete;
 
-  /// พร้อมเช็คเอาท์จากมุมมองหน้างาน (ต้องลงชื่อ TES ด้วย)
+  /// พร้อมเช็คเอาท์จากมุมมองหน้างาน (ต้องลงชื่อ TES ด้วย; ถังต้องมียืนยันลูกค้า)
   bool get readyForCheckout =>
       hasWeighed &&
       photosComplete &&
@@ -101,7 +100,6 @@ class HosptransectionWorkBottomState {
   String get tesSubtitle {
     if (!hasWeighed) return 'ชั่งก่อน';
     if (!photosComplete) return 'ถ่ายรูปก่อน';
-    if (customerConfirmRequired && !pinComplete) return 'ลูกค้าก่อน';
     return 'TES';
   }
 }

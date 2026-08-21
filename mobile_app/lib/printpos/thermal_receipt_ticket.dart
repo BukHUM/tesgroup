@@ -87,13 +87,13 @@ class ThermalReceiptTicket {
 
     ticket.textAscii('--------------------------------');
     ticket.feed();
-    await _printCenter(
-      ticket,
-      'รายการเก็บขน',
-      fontSize: ThermalThaiLineImage.titleFontSize,
-    );
     final isSummary =
         _str(data['RECEIPT_VARIANT']).toLowerCase() == 'summary';
+    await _printCenter(
+      ticket,
+      isSummary ? 'น้ำหนักเก็บขน' : 'รายการเก็บขน',
+      fontSize: ThermalThaiLineImage.titleFontSize,
+    );
     await _printCenter(ticket, isSummary ? 'ฉบับย่อ' : 'ฉบับเต็ม');
 
     final isBagMode = _str(data['IS_BAG_MODE']).toUpperCase() == 'Y';
@@ -328,12 +328,15 @@ class ThermalReceiptTicket {
     );
   }
 
-  /// Dark text path — high threshold + stroke dilate (phase-1 intensity).
+  /// Text path — 1-bit harden only (no stroke dilate; avoids stacked glyphs).
   static Future<void> _printSarabunBitmap(
     ThermalEscPosBuilder ticket,
     img.Image raw,
   ) async {
-    final prepared = ThermalSlipBitmap.prepareForThermal(raw);
+    final prepared = ThermalSlipBitmap.prepareForThermal(
+      raw,
+      thickenStrokes: false,
+    );
     ticket.image(prepared, darkThreshold: textDarkThreshold);
   }
 

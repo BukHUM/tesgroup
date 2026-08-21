@@ -102,7 +102,10 @@ class ThermalReceiptPngService
         }
 
         $y = $this->singleDivider($im, $y + 4, $muted) + 12;
-        $y = $this->boldCenter($im, self::SIZE_BODY, $y, $ink, 'รายการเก็บขน') + 4;
+        $sectionTitle = $variant === MobileReceiptThermalService::VARIANT_SUMMARY
+            ? 'น้ำหนักเก็บขน'
+            : 'รายการเก็บขน';
+        $y = $this->boldCenter($im, self::SIZE_BODY, $y, $ink, $sectionTitle) + 4;
         $variantLabel = $variant === MobileReceiptThermalService::VARIANT_SUMMARY
             ? 'ฉบับย่อ'
             : 'ฉบับเต็ม';

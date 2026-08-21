@@ -56,7 +56,7 @@ Future<ThermalPrintChoice> confirmPrintSlipVariant(BuildContext context) async {
               ),
               const SizedBox(height: 16),
               Text(
-                'พิมพ์สลิปให้ลูกค้า?',
+                'พิมพ์สลิปให้ลูกค้า',
                 textAlign: TextAlign.center,
                 style: AppTheme.prompt(
                   fontSize: 18,
@@ -77,7 +77,7 @@ Future<ThermalPrintChoice> confirmPrintSlipVariant(BuildContext context) async {
               const SizedBox(height: 16),
               _SlipVariantCard(
                 title: 'ฉบับย่อ',
-                subtitle: 'รวมน้ำหนักทั้งหมด · กระดาษสั้น',
+                subtitle: 'รวมน้ำหนักทั้งหมด',
                 icon: Icons.receipt_long_outlined,
                 primary: true,
                 onTap: () => Navigator.pop(ctx, ThermalPrintChoice.summary),

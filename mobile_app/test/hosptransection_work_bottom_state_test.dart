@@ -105,7 +105,7 @@ void main() {
     expect(state.readyForCheckout, isTrue);
   });
 
-  test('tank mode still requires customer PIN before TES', () {
+  test('tank mode allows TES or customer in either order after photos', () {
     final emp = ResultTransectionEMP()
       ..photosComplete = true
       ..customerConfirmed = false
@@ -118,8 +118,31 @@ void main() {
     );
 
     expect(state.customerConfirmRequired, isTrue);
-    expect(state.canTesSign, isFalse);
+    expect(state.canPin, isTrue);
+    expect(state.canTesSign, isTrue);
     expect(state.readyForCheckout, isFalse);
-    expect(state.tesSubtitle, 'ลูกค้าก่อน');
+    expect(state.tesSubtitle, 'TES');
+    expect(state.tesSubtitle, isNot(contains('ลูกค้าก่อน')));
+  });
+
+  test('tank mode customer can still confirm after TES signed first', () {
+    final emp = ResultTransectionEMP()
+      ..photosComplete = true
+      ..customerConfirmed = false
+      ..tessign = 'Y';
+    final state = HosptransectionWorkBottomState(
+      weighedTankCount: 2,
+      emp: emp,
+      signCount: 1,
+      isBagOnly: false,
+    );
+
+    expect(state.canTesSign, isFalse);
+    expect(state.canPin, isTrue);
+    expect(state.readyForCheckout, isFalse);
+
+    emp.customerConfirmed = true;
+    emp.hossign = 'Y';
+    expect(state.readyForCheckout, isTrue);
   });
 }

@@ -12,14 +12,15 @@ import 'package:image/image.dart' as img;
 class ThermalSlipBitmap {
   ThermalSlipBitmap._();
 
-  /// Gray at or below this becomes black (higher = darker / thicker look).
-  static const defaultLuminanceThreshold = 200;
+  /// Gray at or below this becomes black.
+  /// ~185: darker than 170 (faint) but without dilate/fake-bold (stacked glyphs).
+  static const defaultLuminanceThreshold = 185;
 
   static img.Image prepareForThermal(
     img.Image src, {
     int paperWidth = ThermalEscPosBuilder.paperWidthPx,
     int luminanceThreshold = defaultLuminanceThreshold,
-    bool thickenStrokes = true,
+    bool thickenStrokes = false,
   }) {
     var image = src;
     if (image.width != paperWidth) {

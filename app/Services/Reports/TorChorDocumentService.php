@@ -6,60 +6,56 @@ use App\Models\FactoryVisit;
 use App\Models\Transaction;
 use App\Models\TransactionArchive;
 use App\Models\TransactionCustomerConfirmation;
+use App\Models\TransactionSign;
 use App\Models\User;
+use App\Services\Mobile\MobileSignModeService;
 use App\Support\SchemaCache;
+use App\Support\TransactionSignatureImage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdfWrapper;
 use Carbon\Carbon;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * เอกสาร ตช.01–05 และใบตรวจรับน้ำหนักรายถัง — ข้อมูลชุดเดียวหลายสำเนา (ฉบับละ 1 หน้า)
+ * เอกสาร ตช.01–05 และใบตรวจรับน้ำหนักรายถัง — ข้อมูลชุดเดียวหลายสำเนา (ฉบับละ 1 หน้า A5 แนวนอน)
  *
- * ไม่ใช้ลายเซ็นภาพ: แสดงหลักฐานยืนยันดิจิทัล (ชื่อ + ช่องทาง + วันเวลา)
- * ไม่พิมพ์ตัวเลข PIN จริง (ความปลอดภัย)
+ * แสดงลายเซ็นจากมือถือ (tb_transaction_sign) เมื่อมีรูปจริง
  */
 class TorChorDocumentService
 {
     /**
-     * @var array<string, array{title: string, copy_note: string, code: string, accent: string}>
+     * @var array<string, array{title: string, copy_note: string, code: string}>
      */
     public const DOC_META = [
         'doc011' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.01/1',
-            'copy_note' => 'ต้นฉบับสำหรับโรงพยาบาล (สีฟ้า)',
+            'copy_note' => 'ต้นฉบับสำหรับโรงพยาบาล(สีฟ้า)',
             'code' => 'ตช.01/1',
-            'accent' => 'accent-blue',
         ],
         'doc012' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.01/2',
             'copy_note' => 'สำเนาส่งกลับโรงพยาบาล',
             'code' => 'ตช.01/2',
-            'accent' => 'accent-plain',
         ],
         'doc02' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.02',
-            'copy_note' => 'สำหรับผู้ส่งมูลฝอยติดเชื้อเก็บเป็นหลักฐาน (สีเหลือง)',
+            'copy_note' => 'สำหรับผู้ส่งมูลฝอยติดเชื้อเก็บเป็นหลักฐาน(สีเหลือง)',
             'code' => 'ตช.02',
-            'accent' => 'accent-yellow',
         ],
         'doc03' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.03',
-            'copy_note' => 'สำหรับผู้กำจัดมูลฝอยติดเชื้อเก็บเป็นหลักฐาน (สีชมพู)',
+            'copy_note' => 'สำหรับผู้กำจัดมูลฝอยติดเชื้อเก็บเป็นหลักฐาน(สีชมพู)',
             'code' => 'ตช.03',
-            'accent' => 'accent-pink',
         ],
         'doc04' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.04',
             'copy_note' => 'ส่งองค์กรปกครองส่วนท้องถิ่นที่โรงพยาบาลตั้งอยู่',
             'code' => 'ตช.04',
-            'accent' => 'accent-green',
         ],
         'doc05' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.05',
             'copy_note' => 'ส่งองค์กรปกครองส่วนท้องถิ่นที่สถานที่กำจัดมูลฝอยติดเชื้อตั้งอยู่',
             'code' => 'ตช.05',
-            'accent' => 'accent-teal',
         ],
     ];
 
@@ -183,6 +179,7 @@ class TorChorDocumentService
             'factory_name' => $tx->factory?->full_name ?? $tx->factory?->shot_name ?? '—',
             'factory_address' => $tx->factory?->address ?? '',
             'factory_phone' => $tx->factory?->phone ?? '',
+            'factory_fax' => $tx->factory?->fax ?? '',
             'car_no' => $tx->car?->car_no ?? '—',
             'driver_name' => $tx->driver?->full_name ?? $tx->driver?->uname ?? '—',
             'driver_phone' => $tx->driver?->phone ?? '',
@@ -193,31 +190,23 @@ class TorChorDocumentService
             'waste_weight' => $wasteWeight,
             'total_weight' => $totalWeight > 0 ? $totalWeight : $wasteWeight,
             'details' => $details,
-            // Digital confirmation (แทนลายเซ็น) — ไม่มี PIN ดิบ
             'hos_confirm_name' => $hosName ?: '—',
-            'hos_confirm_method' => $confirm['method_label'],
-            'hos_confirm_at' => $confirm['at_label'],
+            'hos_sign_src' => $this->signatureDataUri($signHos),
             'tes_confirm_name' => $tesName ?: '—',
-            'tes_confirm_method' => 'ยืนยันในระบบ (พนักงานเก็บขน)',
-            'tes_confirm_at' => $tx->time_out
-                ? $this->formatTime($tx->time_out).($tx->doc_date ? ' '.$this->formatDate($tx->doc_date) : '')
-                : ($confirm['at_label'] !== '—' ? $confirm['at_label'] : '—'),
+            'tes_sign_src' => $this->signatureDataUri($signTes),
             'fac_confirm_name' => $facName ?: '—',
-            'fac_confirm_method' => $visit && $visit->approved_at
-                ? 'อนุมัติในระบบ (ศูนย์กำจัด)'
-                : 'รอรับมอบที่ศูนย์',
+            'fac_sign_src' => $this->signatureDataUri($signFac),
             'fac_confirm_at' => $visit && $visit->approved_at
-                ? Carbon::parse($visit->approved_at)->format('d/m/Y H:i')
+                ? Carbon::parse($visit->approved_at)->format('d/m/Y')
                 : '—',
             'visit' => $visit,
-            'visit_net' => $visit ? round((float) ($visit->net_weight_kg ?? 0), 2) : $wasteWeight,
+            'visit_net' => $visit ? round((float) ($visit->net_weight_kg ?? 0), 2) : null,
             'visit_date' => $visit && $visit->approved_at
                 ? Carbon::parse($visit->approved_at)->format('d/m/Y')
                 : ($visit && $visit->visit_date ? Carbon::parse($visit->visit_date)->format('d/m/Y') : ''),
-            'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด'),
+            'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเต็มส์ จำกัด'),
             'company_phone' => config('app.company_phone', '02-817-5950-2'),
             'company_address' => $companyAddress,
-            'logoSrc' => $this->logoDataUri(),
             'fontRegular' => $this->fontPathRegular(),
             'fontBold' => $this->fontPathBold(),
         ];
@@ -284,11 +273,25 @@ class TorChorDocumentService
     private function makePdf(array $payload): DomPdfWrapper
     {
         return Pdf::loadView('reports.tor-chor.document', $payload)
-            ->setPaper('a4', 'portrait')
+            ->setPaper('a5', 'landscape')
             ->setOption('defaultFont', 'thsarabun')
             ->setOption('convert_entities', false)
             ->setOption('isRemoteEnabled', false)
             ->setOption('isHtml5ParserEnabled', true);
+    }
+
+    private function signatureDataUri(?TransactionSign $sign): ?string
+    {
+        if ($sign === null) {
+            return null;
+        }
+
+        $raw = trim((string) ($sign->sign_image ?? ''));
+        if ($raw === '' || $raw === MobileSignModeService::AUTO_SIGN_IMAGE_PLACEHOLDER) {
+            return null;
+        }
+
+        return TransactionSignatureImage::toDataUri($raw);
     }
 
     /**
@@ -383,16 +386,6 @@ class TorChorDocumentService
         return $this->fontPathRegular();
     }
 
-    private function logoDataUri(): ?string
-    {
-        $path = public_path('logo-removebg-preview.png');
-        if (! is_readable($path)) {
-            return null;
-        }
-
-        return 'data:image/png;base64,'.base64_encode((string) file_get_contents($path));
-    }
-
     private function findFactoryVisit(Transaction $tx): ?FactoryVisit
     {
         if (! SchemaCache::hasTable('tb_factory_visit') || ! SchemaCache::hasTable('tb_factory_visit_transaction')) {
@@ -420,15 +413,6 @@ class TorChorDocumentService
             return Carbon::parse($s)->format('H:i');
         } catch (\Throwable) {
             return $s;
-        }
-    }
-
-    private function formatDate(mixed $value): string
-    {
-        try {
-            return Carbon::parse($value)->format('d/m/Y');
-        } catch (\Throwable) {
-            return '—';
         }
     }
 

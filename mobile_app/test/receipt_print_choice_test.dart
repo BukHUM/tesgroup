@@ -37,10 +37,12 @@ void main() {
     final future = confirmPrintSlipVariant(captured);
     await tester.pumpAndSettle();
 
-    expect(find.text('พิมพ์สลิปให้ลูกค้า?'), findsOneWidget);
+    expect(find.text('พิมพ์สลิปให้ลูกค้า'), findsOneWidget);
     expect(find.text('ฉบับย่อ'), findsOneWidget);
     expect(find.text('ฉบับเต็ม'), findsOneWidget);
     expect(find.text('ไม่พิมพ์สลิป'), findsOneWidget);
+    expect(find.text('รวมน้ำหนักทั้งหมด'), findsOneWidget);
+    expect(find.textContaining('กระดาษสั้น'), findsNothing);
 
     await tester.tap(find.text('ฉบับย่อ'));
     await tester.pumpAndSettle();

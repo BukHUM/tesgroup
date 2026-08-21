@@ -27,9 +27,9 @@ class ThermalThaiLineImage {
   static const paperWidthPx = 384;
 
   /// Body size — Sarabun reads smaller than Noto at the same pt.
-  static const double bodyFontSize = 26;
+  static const double bodyFontSize = 28;
 
-  static const double titleFontSize = 32;
+  static const double titleFontSize = 34;
 
   static bool _fontReady = false;
 
@@ -154,9 +154,8 @@ class ThermalThaiLineImage {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.drawColor(const Color(0xFFFFFFFF), BlendMode.src);
-    // Fake-bold: second draw offset 1px — matches server thermal stroke.
+    // Single draw — double-offset fake-bold made Thai glyphs look stacked.
     canvas.drawParagraph(paragraph, Offset.zero);
-    canvas.drawParagraph(paragraph, const Offset(1, 0));
     return _pictureToImage(recorder, maxWidth, height);
   }
 

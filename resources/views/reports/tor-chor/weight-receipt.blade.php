@@ -42,11 +42,7 @@
 <body>
     <table class="header-table">
         <tr>
-            <td style="width:50%">
-                @if(!empty($logoSrc))
-                    <img class="logo" src="{{ $logoSrc }}" alt="TES Group">
-                @endif
-            </td>
+            <td style="width:50%"></td>
             <td style="text-align:right;font-weight:bold">เลขที่ {{ $doc_no }}</td>
         </tr>
     </table>
@@ -114,16 +110,20 @@
     <table class="sig">
         <tr>
             <td>
+                @if(!empty($hos_sign_src))
+                    <img class="sign" src="{{ $hos_sign_src }}" alt="ลายเซ็น รพ."><br>
+                @endif
                 <strong>{{ $hos_confirm_name }}</strong><br>
-                <span style="font-size:11pt">{{ $hos_confirm_method }} · {{ $hos_confirm_at }}</span><br>
                 เจ้าหน้าที่โรงพยาบาลที่ส่งมอบ<br>
-                (ยืนยันในระบบ — ไม่ใช้ลายเซ็น)
+                (ลายเซ็น)
             </td>
             <td>
+                @if(!empty($tes_sign_src))
+                    <img class="sign" src="{{ $tes_sign_src }}" alt="ลายเซ็น TES"><br>
+                @endif
                 <strong>{{ $tes_confirm_name }}</strong><br>
-                <span style="font-size:11pt">{{ $tes_confirm_method }} · {{ $tes_confirm_at }}</span><br>
                 เจ้าหน้าที่บริษัทฯ ที่รับมอบ<br>
-                (ยืนยันในระบบ — ไม่ใช้ลายเซ็น)
+                (ลายเซ็นต์)
             </td>
         </tr>
     </table>

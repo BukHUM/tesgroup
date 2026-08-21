@@ -173,7 +173,7 @@ String checkoutSubtitleFor(HospitalsModel d) {
   if (d.checkoutHint.trim().isNotEmpty) {
     return d.checkoutHint.trim();
   }
-  return 'ชั่ง + รูป + ลูกค้า + ลงชื่อ TES ก่อนเช็คเอาท์';
+  return 'ชั่ง + รูป + ลูกค้าและ TES (ลำดับใดก็ได้) ก่อนเช็คเอาท์';
 }
 
 HospitalCollectionActionUi buildHospitalCollectionActionUi({

@@ -52,20 +52,68 @@ class TorChorDocumentServiceTest extends TestCase
 
         $payload = $service->buildPayload($tx, 'doc011');
         $this->assertSame('ตช.01/1', $payload['meta']['code']);
+        $this->assertSame('ต้นฉบับสำหรับโรงพยาบาล(สีฟ้า)', $payload['meta']['copy_note']);
+        $this->assertArrayNotHasKey('accent', $payload['meta']);
+        $this->assertArrayNotHasKey('logoSrc', $payload);
         $this->assertCount(1, $payload['pages']);
         $this->assertEqualsWithDelta(50.0, (float) $payload['waste_weight'], 0.01);
         $this->assertEqualsWithDelta(64.0, (float) $payload['total_weight'], 0.01);
         $this->assertNotEmpty($payload['fontRegular']);
         $this->assertFileExists($payload['fontRegular']);
         $this->assertSame($payload['fontRegular'], $payload['fontBold'], 'Bold ต้องเป็น TH Sarabun New ชุดเดียวกับ regular');
-        $this->assertArrayHasKey('hos_confirm_method', $payload);
-        $this->assertArrayHasKey('tes_confirm_method', $payload);
-        $this->assertArrayHasKey('fac_confirm_method', $payload);
+        $this->assertArrayHasKey('hos_sign_src', $payload);
+        $this->assertArrayHasKey('tes_sign_src', $payload);
+        $this->assertArrayHasKey('fac_sign_src', $payload);
+        $this->assertNull($payload['hos_sign_src']);
         $this->assertStringContainsString('เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ', $payload['meta']['title']);
+        $this->assertStringContainsString('บริษัท', (string) $payload['company_name']);
+        $this->assertStringNotContainsString('ห้างหุ้นส่วนจำกัด', (string) $payload['company_name']);
 
         $response = $service->downloadPdf($tx, 'doc011');
         $this->assertSame(200, $response->getStatusCode());
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
+    }
+
+    public function test_payload_includes_mobile_signature_images(): void
+    {
+        // 1x1 PNG
+        $png = base64_encode(hex2bin(
+            '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489'
+            .'0000000a49444154789a63000100000500010d0a2db40000000049454e44ae426082'
+        ));
+
+        DB::table('tb_transaction_sign')->insert([
+            [
+                'transaction_id' => 55,
+                'sign_type' => 'hos',
+                'sign_name' => 'เจ้าหน้าที่รพ.',
+                'sign_image' => $png,
+                'seq' => 1,
+                'inactive' => 0,
+            ],
+            [
+                'transaction_id' => 55,
+                'sign_type' => 'tes',
+                'sign_name' => 'พนักงาน TES',
+                'sign_image' => $png,
+                'seq' => 2,
+                'inactive' => 0,
+            ],
+        ]);
+
+        $service = new TorChorDocumentService;
+        $tx = $service->resolveTransaction(55);
+        $this->assertNotNull($tx);
+
+        $payload = $service->buildPayload($tx, 'doc011');
+        $this->assertSame('เจ้าหน้าที่รพ.', $payload['hos_confirm_name']);
+        $this->assertSame('พนักงาน TES', $payload['tes_confirm_name']);
+        $this->assertNotNull($payload['hos_sign_src']);
+        $this->assertNotNull($payload['tes_sign_src']);
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $payload['hos_sign_src']);
+
+        $response = $service->downloadPdf($tx, 'doc011');
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     public function test_download_all_six_copies(): void
