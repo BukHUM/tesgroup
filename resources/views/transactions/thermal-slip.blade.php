@@ -73,18 +73,12 @@
         background: #fff !important;
         margin: 0 !important;
         padding: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
     }
 
-    /* ซ่อนทุกอย่างในหน้า แล้วโชว์เฉพาะสลิป */
-    body * {
-        visibility: hidden !important;
-    }
-
-    .tes-thermal-slip-preview,
-    .tes-thermal-slip-preview * {
-        visibility: visible !important;
-    }
-
+    /* ซ่อน chrome / layout ด้วย display เพื่อไม่ให้กินความสูงจนขึ้นหน้าเปล่า */
     .tes-sidebar,
     #sidebar,
     #sidebarBackdrop,
@@ -93,26 +87,32 @@
     .tes-header,
     aside,
     nav,
+    footer,
     .tes-thermal-slip-chrome {
         display: none !important;
     }
 
     .tes-main-content,
     #mainContent,
-    .tes-thermal-slip-page,
-    .p-6 {
+    .tes-thermal-slip-page {
+        display: block !important;
         margin: 0 !important;
         padding: 0 !important;
         max-width: none !important;
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
         background: #fff !important;
         box-shadow: none !important;
         border: none !important;
     }
 
+    /* จัดสลิปกึ่งกลางหน้ากระดาษ */
     .tes-thermal-slip-preview {
-        position: absolute !important;
-        left: 0 !important;
+        position: fixed !important;
+        left: 50% !important;
         top: 0 !important;
+        transform: translateX(-50%) !important;
         width: 58mm !important;
         max-width: 58mm !important;
         margin: 0 !important;
@@ -121,6 +121,7 @@
         box-shadow: none !important;
         overflow: visible !important;
         background: #fff !important;
+        border-radius: 0 !important;
     }
 
     .tes-thermal-slip-preview img,
@@ -129,7 +130,9 @@
         width: 58mm !important;
         max-width: 58mm !important;
         height: auto !important;
-        margin: 0 !important;
+        margin: 0 auto !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
     }
 }
 </style>
