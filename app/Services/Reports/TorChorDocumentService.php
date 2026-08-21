@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Models\FactoryVisit;
+use App\Models\HospitalContract;
 use App\Models\Transaction;
 use App\Models\TransactionArchive;
 use App\Models\TransactionCustomerConfirmation;
@@ -17,7 +18,7 @@ use Carbon\Carbon;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * เอกสาร ตช.01–05 และใบตรวจรับน้ำหนักรายถัง — ข้อมูลชุดเดียวหลายสำเนา (ฉบับละ 1 หน้า A5 แนวนอน)
+ * เอกสาร ตช.01–05 (A5 แนวนอน) และใบตรวจรับน้ำหนัก (A5 แนวนอน)
  *
  * แสดงลายเซ็นจากมือถือ (tb_transaction_sign) เมื่อมีรูปจริง
  */
@@ -162,6 +163,16 @@ class TorChorDocumentService
         }
 
         $companyAddress = config('app.company_address', '');
+        $contract = $this->resolveContract($tx);
+        $driverName = $tx->driver?->full_name ?? $tx->driver?->uname ?? '';
+        $staffSlots = [
+            1 => $driverName,
+            2 => $workers[0] ?? '',
+            3 => $workers[1] ?? '',
+            4 => $workers[2] ?? '',
+            5 => $workers[3] ?? '',
+            6 => $workers[4] ?? '',
+        ];
 
         return [
             'pages' => $pages,
@@ -181,10 +192,14 @@ class TorChorDocumentService
             'factory_phone' => $tx->factory?->phone ?? '',
             'factory_fax' => $tx->factory?->fax ?? '',
             'car_no' => $tx->car?->car_no ?? '—',
-            'driver_name' => $tx->driver?->full_name ?? $tx->driver?->uname ?? '—',
+            'driver_name' => $driverName !== '' ? $driverName : '—',
             'driver_phone' => $tx->driver?->phone ?? '',
             'workers' => $workers,
             'workers_phone' => $workersPhone,
+            'staff_slots' => $staffSlots,
+            'contract_no' => $contract['contract_no'],
+            'contract_date' => $contract['contract_date'],
+            'detail_count' => $details->count(),
             'waste_name' => $tx->wasteType?->waste_name ?? 'มูลฝอยติดเชื้อ',
             'tank_weight' => $tankWeight,
             'waste_weight' => $wasteWeight,
@@ -258,9 +273,12 @@ class TorChorDocumentService
     {
         $payload = $this->buildPayload($tx, 'doc011');
         $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
-            ->setPaper('a4', 'portrait')
+            ->setPaper('a5', 'landscape')
             ->setOption('defaultFont', 'thsarabun')
-            ->setOption('convert_entities', false);
+            ->setOption('convert_entities', false)
+            ->setOption('isPhpEnabled', true)
+            ->setOption('isRemoteEnabled', false)
+            ->setOption('isHtml5ParserEnabled', true);
 
         $filename = sprintf('weight-receipt-%s.pdf', $payload['doc_no']);
 
@@ -425,6 +443,66 @@ class TorChorDocumentService
         } catch (\Throwable) {
             return $s;
         }
+    }
+
+    /**
+     * @return array{contract_no: string, contract_date: string}
+     */
+    private function resolveContract(Transaction $tx): array
+    {
+        $empty = ['contract_no' => '', 'contract_date' => ''];
+
+        if (! SchemaCache::hasTable('tb_hospital_contract')) {
+            $start = $tx->hospital?->contract_start_date;
+            if ($start) {
+                return [
+                    'contract_no' => '',
+                    'contract_date' => Carbon::parse($start)->format('d/m/Y'),
+                ];
+            }
+
+            return $empty;
+        }
+
+        $contractId = (int) ($tx->contract_id ?? 0);
+        if ($contractId <= 0) {
+            $contractId = (int) ($tx->tn_contract_id ?? 0);
+        }
+        if ($contractId <= 0) {
+            $contractId = (int) ($tx->hospital?->contract_id ?? 0);
+        }
+
+        $contract = null;
+        if ($contractId > 0) {
+            $contract = HospitalContract::query()
+                ->where('id', $contractId)
+                ->where('inactive', 0)
+                ->first();
+        }
+
+        if (! $contract && $tx->hospital_id) {
+            $contract = HospitalContract::query()
+                ->where('hospital_id', $tx->hospital_id)
+                ->where('inactive', 0)
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if (! $contract) {
+            $start = $tx->hospital?->contract_start_date;
+
+            return [
+                'contract_no' => '',
+                'contract_date' => $start ? Carbon::parse($start)->format('d/m/Y') : '',
+            ];
+        }
+
+        return [
+            'contract_no' => trim((string) ($contract->contract_no ?? '')),
+            'contract_date' => $contract->start_date
+                ? Carbon::parse($contract->start_date)->format('d/m/Y')
+                : '',
+        ];
     }
 
     /**

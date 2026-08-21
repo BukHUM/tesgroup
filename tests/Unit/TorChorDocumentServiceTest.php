@@ -74,6 +74,41 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
     }
 
+    public function test_weight_receipt_pdf_is_a5_landscape_and_matches_sample_fields(): void
+    {
+        $service = new TorChorDocumentService;
+        $tx = $service->resolveTransaction(55);
+        $this->assertNotNull($tx);
+
+        $payload = $service->buildPayload($tx, 'doc011');
+        $this->assertArrayHasKey('staff_slots', $payload);
+        $this->assertCount(6, $payload['staff_slots']);
+        $this->assertArrayHasKey('contract_no', $payload);
+        $this->assertArrayHasKey('contract_date', $payload);
+        $this->assertSame(1, (int) $payload['detail_count']);
+
+        $blade = file_get_contents(resource_path('views/reports/tor-chor/weight-receipt.blade.php'));
+        $this->assertNotFalse($blade);
+        $this->assertStringContainsString('size: A5 landscape', $blade);
+        $this->assertStringContainsString('เจ้าหน้าที่บริษัทฯ ผู้รับผิดชอบ', $blade);
+        $this->assertStringContainsString('ตามสัญญาจ้างเลขที่', $blade);
+        $this->assertStringContainsString('คงเหลือน้ำหนักมูลฝอยติดเชื้อสุทธิ', $blade);
+        $this->assertStringContainsString('เวลาเข้าโรงพยาบาล', $blade);
+
+        $response = $service->downloadWeightReceiptPdf($tx);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
+            ->setPaper('a5', 'landscape')
+            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('isPhpEnabled', true);
+        $pdf->output();
+        $dom = $pdf->getDomPDF();
+        $this->assertEqualsWithDelta(595.28, (float) $dom->getCanvas()->get_width(), 2.0); // A5 landscape width pt
+        $this->assertEqualsWithDelta(419.53, (float) $dom->getCanvas()->get_height(), 2.0); // A5 landscape height pt
+    }
+
     public function test_payload_includes_mobile_signature_images(): void
     {
         // 1x1 PNG

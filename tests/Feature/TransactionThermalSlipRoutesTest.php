@@ -24,7 +24,8 @@ class TransactionThermalSlipRoutesTest extends TestCase
         $this->assertStringContainsString("route('transactions.thermal-slip'", $blade);
         $this->assertStringContainsString('สลิป Thermal', $blade);
         $this->assertMatchesRegularExpression('/^\s*ตช\.\s*$/m', $blade);
-        $this->assertStringContainsString('ใบตรวจรับน้ำหนักรายถัง', $blade);
+        $this->assertStringContainsString('ใบตรวจรับน้ำหนัก', $blade);
+        $this->assertStringNotContainsString('ใบตรวจรับน้ำหนักรายถัง', $blade);
         $this->assertStringNotContainsString('ตช.01/1 เท่านั้น', $blade);
         $this->assertStringNotContainsString('ตช. ทั้ง 6 ฉบับ', $blade);
     }
