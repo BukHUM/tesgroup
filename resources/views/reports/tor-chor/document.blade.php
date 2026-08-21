@@ -68,7 +68,7 @@
 
         .company-line {
             font-size: 11pt;
-            font-weight: bold;
+            font-weight: normal;
             margin: 0 0 3px;
             padding-bottom: 2px;
             border-bottom: 1px solid #333;
@@ -83,14 +83,16 @@
             line-height: 1.15;
             font-weight: normal;
         }
-        .cert-text .cert-label {
+        .cert-text .cert-label,
+        .lbl,
+        .title-wrap h1,
+        table.grid th {
             font-weight: bold;
         }
 
         table.grid { width: 100%; border-collapse: collapse; margin: 0 0 3px; font-size: 10.5pt; }
         table.grid th, table.grid td { border: 1px solid #333; padding: 2px 3px; vertical-align: middle; }
         table.grid th {
-            font-weight: bold;
             text-align: center;
             font-size: 10pt;
             line-height: 1.1;
@@ -126,17 +128,17 @@
         .confirm-meta { width: 100%; border-collapse: collapse; font-size: 11pt; margin-top: 1px; }
         .confirm-meta td { padding: 1px 3px; vertical-align: middle; font-weight: normal; }
 
-        .section-title { font-weight: bold; font-size: 11.5pt; margin: 0 0 1px; }
+        .section-title { font-size: 11.5pt; margin: 0 0 1px; font-weight: normal; }
         .factory-meta { font-size: 10.5pt; line-height: 1.15; margin-bottom: 2px; font-weight: normal; }
-        .factory-meta .lbl { font-weight: bold; }
 
+        /* เส้นแบ่งสถานที่กำจัด — หนาเท่าเส้นใต้ชื่อเอกชน (วงกลม 2) */
         .sheet-foot {
             position: absolute;
             left: 0;
             right: 0;
             bottom: 0;
             padding-top: 6px;
-            border-top: 2.5px solid #111;
+            border-top: 1px solid #333;
         }
     </style>
 </head>
@@ -160,7 +162,7 @@
                 </div>
 
                 <div class="company-line">
-                    ชื่อเอกชน/ผู้เก็บขน ที่อยู่
+                    <strong class="lbl">ชื่อเอกชน/ผู้เก็บขน ที่อยู่</strong>
                     {{ $company_name }}
                     @if(!empty($company_address))
                         {{ $company_address }}
@@ -173,7 +175,7 @@
                 <table class="veh-table">
                     <tr>
                         <td colspan="2">
-                            ลักษณะพาหนะที่ใช้
+                            <strong class="lbl">ลักษณะพาหนะที่ใช้</strong>
                             &nbsp; ☑ 1. ปรับอุณหภูมิ 10°C หรือต่ำกว่าได้
                             &nbsp; ☐ 2. อื่นๆ ระบุ ........................
                         </td>
@@ -181,7 +183,7 @@
                     <tr>
                         <td width="48%">เลขทะเบียน {{ $car_no }}</td>
                         <td>
-                            ชื่อคนขับรถ {{ $driver_name }}
+                            <strong class="lbl">ชื่อคนขับรถ</strong> {{ $driver_name }}
                             &nbsp; โทรศัพท์
                             @if($driver_phone)
                                 {{ $driver_phone }}
@@ -192,7 +194,7 @@
                     </tr>
                     <tr>
                         <td colspan="2">
-                            ชื่อพนักงานเก็บขน
+                            <strong class="lbl">ชื่อพนักงานเก็บขน</strong>
                             {{ $workers ? implode(', ', $workers) : '—' }}
                             &nbsp; โทรศัพท์
                             @if(!empty($workers_phone))
@@ -205,7 +207,7 @@
                 </table>
 
                 <p class="cert-text">
-                    <span class="cert-label">คำรับรองของผู้ก่อกำเนิด :</span>
+                    <strong class="cert-label">คำรับรองของผู้ก่อกำเนิด :</strong>
                     ข้าพเจ้าขอรับรองว่าได้ส่งมอบมูลฝอยติดเชื้อตามที่ระบุข้างต้นแล้ว
                     คัดแยกประเภท บรรจุ ติดป้าย และฉลากอย่างเหมาะสมตามข้อกำหนดของกฎหมาย
                 </p>
@@ -241,13 +243,13 @@
                 </table>
 
                 <p class="cert-text">
-                    <span class="cert-label">คำรับรองของผู้ขนส่ง :</span>
+                    <strong class="cert-label">คำรับรองของผู้ขนส่ง :</strong>
                     ข้าพเจ้าขอรับรองว่าได้รับมูลฝอยติดเชื้อตามที่ระบุข้างต้นแล้ว
                     และได้ขนส่งเป็นไปตามข้อกำหนดของกฎหมาย
                 </p>
                 <table class="confirm-meta">
                     <tr>
-                        <td width="50%">ชื่อตัวบรรจง {{ $tes_confirm_name }}</td>
+                        <td width="50%"><strong class="lbl">ชื่อตัวบรรจง</strong> {{ $tes_confirm_name }}</td>
                         <td>
                             ลายเซ็นต์
                             @if(!empty($tes_sign_src))
@@ -261,31 +263,31 @@
             </div>
 
             <div class="sheet-foot">
-                <p class="section-title">สถานที่กำจัด : {{ $factory_name }}</p>
+                <p class="section-title"><strong class="lbl">สถานที่กำจัด :</strong> {{ $factory_name }}</p>
                 <div class="factory-meta">
                     @if($factory_address)
-                        <span class="lbl">ที่อยู่</span> {{ $factory_address }}
+                        ที่อยู่ {{ $factory_address }}
                         &nbsp;
                     @endif
-                    <span class="lbl">โทรศัพท์</span> {{ $factory_phone ?: '........................' }}
-                    &nbsp; <span class="lbl">โทรสาร</span> {{ !empty($factory_fax) ? $factory_fax : '........................' }}
+                    โทรศัพท์ {{ $factory_phone ?: '........................' }}
+                    &nbsp; โทรสาร {{ !empty($factory_fax) ? $factory_fax : '........................' }}
                 </div>
                 <p class="cert-text">
-                    <span class="cert-label">คำรับรองของผู้กำจัด :</span>
+                    <strong class="cert-label">คำรับรองของผู้กำจัด :</strong>
                     ข้าพเจ้าขอรับรองว่าได้รับมูลฝอยติดเชื้อตามที่ระบุข้างต้นนี้
                     ปริมาณสุทธิ <strong>{{ number_format($netKg, 2) }}</strong> กิโลกรัม
                 </p>
                 <table class="confirm-meta">
                     <tr>
                         <td width="34%">
-                            ชื่อตัวบรรจง
+                            <strong class="lbl">ชื่อตัวบรรจง</strong>
                             {{ $fac_confirm_name !== '—' ? $fac_confirm_name : '' }}
                             @if($fac_confirm_name === '—')
                                 <span class="sign-line"></span>
                             @endif
                         </td>
                         <td width="33%">
-                            ลายเซ็นต์
+                            <strong class="lbl">ลายเซ็นต์</strong>
                             @if(!empty($fac_sign_src))
                                 <img class="sign-img-inline" src="{{ $fac_sign_src }}" alt="ลายเซ็น ศูนย์">
                             @else
@@ -293,7 +295,7 @@
                             @endif
                         </td>
                         <td width="33%">
-                            ว.ด.ป. ที่รับมอบ
+                            <strong class="lbl">ว.ด.ป. ที่รับมอบ</strong>
                             {{ $facDate !== '' ? $facDate : '' }}
                             @if($facDate === '')
                                 <span class="sign-line"></span>
