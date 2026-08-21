@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutterapp/printpos/print_flow_log.dart';
@@ -10,17 +9,75 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:qr/qr.dart';
 
-/// Builds ESC/POS ticket bytes for 58mm thermal receipt (legacy layout).
+/// Builds ESC/POS ticket bytes for 58mm thermal receipt.
 ///
-/// Thai text uses the printer's built-in Font A/B + Thai code pages
-/// (`thai_1`=255 / `thai_2`=96) — same path as the old mobile app slip.
-/// Logo, signatures, and portal QR stay as GS v 0 rasters.
+/// Primary path: print the server `preview_png_base64` (same layout/font as
+/// web thermal slip) as GS v 0 rasters — Thai does not depend on printer ROM.
+/// Fallback: legacy printer Font A/B + Thai code pages when no preview PNG.
 class ThermalReceiptTicket {
   ThermalReceiptTicket._();
 
   static const companyShortName = 'THAI ENVIRONMENT SYSTEM GROUP';
 
+  /// Prefer luminance threshold matching the server PNG (black ink on white).
+  static const previewDarkThreshold = 160;
+
   static Future<List<int>> buildBytes(Map<String, dynamic> data) async {
+    final preview = _decodePreviewPng(_str(data['preview_png_base64']));
+    if (preview != null) {
+      appDebugLog(
+        'receipt_ticket_png w=${preview.width} h=${preview.height}',
+      );
+      return _buildBytesFromSlipImage(preview);
+    }
+
+    appDebugLog('receipt_ticket no_preview_png_fallback_legacy_fonts');
+    return _buildBytesLegacyPrinterFonts(data);
+  }
+
+  /// Print the full slip image (scaled to 384px) — no printer Thai fonts.
+  static List<int> _buildBytesFromSlipImage(img.Image src) {
+    final ticket = ThermalEscPosBuilder();
+    ticket.primeRaster();
+
+    var image = src;
+    const paper = ThermalEscPosBuilder.paperWidthPx;
+    if (image.width != paper) {
+      image = img.copyResize(
+        image,
+        width: paper,
+        interpolation: img.Interpolation.linear,
+      );
+    }
+
+    ticket.alignCenter();
+    ticket.image(image, darkThreshold: previewDarkThreshold);
+    // Feed past the last strip before cut (same idea as QR path).
+    ticket.feed(6);
+    ticket.cut();
+    return ticket.build();
+  }
+
+  static img.Image? _decodePreviewPng(String base64) {
+    if (base64.isEmpty) return null;
+    try {
+      final raw = base64Decode(base64);
+      final decoded = img.decodeImage(raw);
+      if (decoded == null || decoded.width < 8 || decoded.height < 8) {
+        printFlowWarn('receipt_preview_png', 'decode_failed_or_too_small');
+        return null;
+      }
+      return decoded;
+    } catch (e) {
+      printFlowWarn('receipt_preview_png', 'exception:$e');
+      return null;
+    }
+  }
+
+  /// Legacy path — printer Font A/B + Thai code pages (when PNG unavailable).
+  static Future<List<int>> _buildBytesLegacyPrinterFonts(
+    Map<String, dynamic> data,
+  ) async {
     final sv = Services();
     final ticket = ThermalEscPosBuilder();
 
@@ -104,14 +161,131 @@ class ThermalReceiptTicket {
     ticket.feed();
     ticket.alignCenter();
     ticket.textThai('รายการเก็บขน', doubleSize: true);
+    final isSummary =
+        _str(data['RECEIPT_VARIANT']).toLowerCase() == 'summary';
+    ticket.textThai(isSummary ? 'ฉบับย่อ' : 'ฉบับเต็ม');
     ticket.alignLeft();
 
     final isBagMode = _str(data['IS_BAG_MODE']).toUpperCase() == 'Y';
+    final detailRows = _detailRows(data['DETAIL_WEIGHT']);
     var totalTank = 0.0;
     var totalWaste = 0.0;
     var totalCombined = 0.0;
+    for (final item in detailRows) {
+      final row = ThermalReceiptWeightRow.fromDetailMap(item);
+      totalTank += row.tankKg;
+      totalWaste += row.wasteKg;
+      totalCombined += row.combinedKg;
+    }
 
-    if (isBagMode) {
+    if (isSummary) {
+      if (isBagMode) {
+        var bagLabel = _str(data['BAG_COUNT']);
+        for (final item in detailRows) {
+          final row = ThermalReceiptWeightRow.fromDetailMap(item);
+          if (row.bagCount.isNotEmpty) {
+            bagLabel = row.bagCount;
+            break;
+          }
+        }
+        if (bagLabel.isEmpty) {
+          bagLabel = '${detailRows.length}';
+        }
+        ticket.row([
+          const ThermalPosColumn(
+            text: 'จำนวนถุง',
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+          ),
+          ThermalPosColumn(
+            text: bagLabel,
+            width: 6,
+            font: ThermalPosFont.fontB,
+            codePage: ThermalThaiCodePage.thai2,
+            align: ThermalPosAlign.right,
+          ),
+        ]);
+        ticket.textAscii('--------------------------------');
+        ticket.row([
+          const ThermalPosColumn(
+            text: 'รวมน้ำหนักถุงติดเชื้อ',
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+          ),
+          ThermalPosColumn(
+            text: sv.fnnum(totalCombined, 2),
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+            align: ThermalPosAlign.right,
+          ),
+        ]);
+      } else {
+        ticket.row([
+          const ThermalPosColumn(
+            text: 'จำนวนถังที่ชั่ง',
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+          ),
+          ThermalPosColumn(
+            text: '${detailRows.length}',
+            width: 6,
+            font: ThermalPosFont.fontB,
+            codePage: ThermalThaiCodePage.thai2,
+            align: ThermalPosAlign.right,
+          ),
+        ]);
+        ticket.textAscii('--------------------------------');
+        ticket.row([
+          const ThermalPosColumn(
+            text: 'รวมน้ำหนักถัง',
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+          ),
+          ThermalPosColumn(
+            text: sv.fnnum(totalTank, 2),
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+            align: ThermalPosAlign.right,
+          ),
+        ]);
+        ticket.row([
+          const ThermalPosColumn(
+            text: 'รวมน้ำหนักมูลฝอย',
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+          ),
+          ThermalPosColumn(
+            text: sv.fnnum(totalWaste, 2),
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+            align: ThermalPosAlign.right,
+          ),
+        ]);
+        ticket.row([
+          const ThermalPosColumn(
+            text: 'รวมน้ำหนักถัง+มูลฝอย',
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+          ),
+          ThermalPosColumn(
+            text: sv.fnnum(totalCombined, 2),
+            width: 6,
+            font: ThermalPosFont.fontA,
+            codePage: ThermalThaiCodePage.thai1,
+            align: ThermalPosAlign.right,
+          ),
+        ]);
+      }
+    } else if (isBagMode) {
       ticket.row([
         const ThermalPosColumn(
           text: 'จำนวนถุง',
@@ -128,12 +302,11 @@ class ThermalReceiptTicket {
         ),
       ]);
       ticket.textAscii('--------------------------------');
-      for (final item in _detailRows(data['DETAIL_WEIGHT'])) {
+      for (final item in detailRows) {
         final row = ThermalReceiptWeightRow.fromDetailMap(item);
         final bagCount = row.bagCount.isNotEmpty
             ? row.bagCount
             : _str(data['BAG_COUNT']);
-        totalCombined += row.combinedKg;
         ticket.row([
           ThermalPosColumn(
             text: bagCount,
@@ -182,7 +355,7 @@ class ThermalReceiptTicket {
       ]);
       ticket.textAscii('--------------------------------');
 
-      for (final item in _detailRows(data['DETAIL_WEIGHT'])) {
+      for (final item in detailRows) {
         final row = ThermalReceiptWeightRow.fromDetailMap(item);
         if (!row.isConsistent) {
           printFlowWarn(
@@ -197,9 +370,6 @@ class ThermalReceiptTicket {
             },
           );
         }
-        totalTank += row.tankKg;
-        totalWaste += row.wasteKg;
-        totalCombined += row.combinedKg;
 
         // Legacy packed two-column line (7 + 5 = 12).
         ticket.row([

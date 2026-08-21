@@ -181,14 +181,14 @@ class HosptransectionActions {
   }
 
   Future<void> openPrintDocuments() async {
-    final shouldPrint = await confirmPrintSlipChoice(context);
-    if (!shouldPrint || !context.mounted) return;
+    final choice = await confirmPrintSlipVariant(context);
+    if (!choice.shouldPrint || !context.mounted) return;
 
     // เลือกเครื่องพิมพ์แล้วพิมพ์ทันที — ไม่เปิดหน้า PrintReceipt
     final docno = parameters.refno.trim().isNotEmpty
         ? parameters.refno.trim()
         : parameters.id.trim();
-    await openMobileReceiptPrint(context, docno: docno);
+    await openMobileReceiptPrint(context, docno: docno, variant: choice);
   }
 
   Future<void> openScanQr() async {

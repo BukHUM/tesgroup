@@ -16,6 +16,7 @@ class HospitalsHospitalCard extends StatelessWidget {
     required this.model,
     required this.bypassProximity,
     this.readOnlyMonitor = false,
+    this.allowFinishedReview = false,
     required this.onStartDeparture,
     required this.onCheckIn,
     required this.onCheckOut,
@@ -34,6 +35,7 @@ class HospitalsHospitalCard extends StatelessWidget {
   final HospitalsModel model;
   final bool bypassProximity;
   final bool readOnlyMonitor;
+  final bool allowFinishedReview;
   final String? activeDepartureTransactionId;
   final bool selectionMode;
   final bool selected;
@@ -202,6 +204,7 @@ class HospitalsHospitalCard extends StatelessWidget {
                   d: d,
                   bypassProximity: bypassProximity,
                   readOnlyMonitor: readOnlyMonitor,
+                  allowFinishedReview: allowFinishedReview,
                   activeDepartureTransactionId: activeDepartureTransactionId,
                   onStartDeparture: () => onStartDeparture(d),
                   onCheckIn: () => onCheckIn(d),

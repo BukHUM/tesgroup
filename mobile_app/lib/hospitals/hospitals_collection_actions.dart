@@ -292,7 +292,7 @@ class HospitalsCollectionActions {
 
   Future<void> reprintSlip(HospitalsModel d) async {
     final docno = d.refno.trim().isNotEmpty ? d.refno.trim() : d.id.trim();
-    await openMobileReceiptPrint(context, docno: docno);
+    await openMobileReceiptPrint(context, docno: docno, askVariant: true);
   }
 
   Future<void> gotoEmpScanPage(HospitalsModel parameters) async {

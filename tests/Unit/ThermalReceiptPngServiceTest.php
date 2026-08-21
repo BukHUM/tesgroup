@@ -126,14 +126,21 @@ class ThermalReceiptPngServiceTest extends TestCase
         ]);
 
         $transaction = Transaction::query()->findOrFail(42);
-        $binary = app(ThermalReceiptPngService::class)->renderPngBinary($transaction);
+        $svc = app(ThermalReceiptPngService::class);
 
-        $this->assertNotNull($binary);
-        $this->assertTrue(str_starts_with((string) $binary, "\x89PNG\r\n\x1a\n"), 'output is a PNG');
-        $info = getimagesizefromstring((string) $binary);
-        $this->assertNotFalse($info);
-        $this->assertSame(576, $info[0], 'receipt width is 58mm-style narrow');
-        $this->assertGreaterThan(600, $info[1], 'receipt is a tall slip');
+        $full = $svc->renderPngBinary($transaction, 'full');
+        $summary = $svc->renderPngBinary($transaction, 'summary');
+
+        $this->assertNotNull($full);
+        $this->assertNotNull($summary);
+        $this->assertTrue(str_starts_with((string) $full, "\x89PNG\r\n\x1a\n"), 'output is a PNG');
+        $infoFull = getimagesizefromstring((string) $full);
+        $infoSummary = getimagesizefromstring((string) $summary);
+        $this->assertNotFalse($infoFull);
+        $this->assertNotFalse($infoSummary);
+        $this->assertSame(576, $infoFull[0], 'receipt width is 58mm-style narrow');
+        $this->assertGreaterThan(600, $infoFull[1], 'full receipt is a tall slip');
+        $this->assertLessThan($infoFull[1], $infoSummary[1], 'summary slip is shorter than full');
     }
 
     public function test_renders_valid_png_for_bag_mode(): void
@@ -151,7 +158,7 @@ class ThermalReceiptPngServiceTest extends TestCase
         ]);
 
         $transaction = Transaction::query()->findOrFail(50);
-        $binary = app(ThermalReceiptPngService::class)->renderPngBinary($transaction);
+        $binary = app(ThermalReceiptPngService::class)->renderPngBinary($transaction, 'summary');
 
         $this->assertNotNull($binary);
         $info = getimagesizefromstring((string) $binary);

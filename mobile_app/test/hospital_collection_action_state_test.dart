@@ -217,7 +217,7 @@ void main() {
     expect(active, '2');
   });
 
-  test('leg finished hides reprint and other actions', () {
+  test('leg finished hides reprint and other actions by default', () {
     final ui = buildHospitalCollectionActionUi(
       d: row(status: 'en_route_factory'),
       activeDepartureTransactionId: null,
@@ -228,6 +228,25 @@ void main() {
     expect(ui.hasAnyAction, isFalse);
     expect(ui.showDepart, isFalse);
     expect(ui.showCheckOut, isFalse);
+  });
+
+  test('leg finished allows view and reprint when allowFinishedReview', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(status: 'completed', sumwg: '198.62'),
+      activeDepartureTransactionId: null,
+      withinCheckInRadius: false,
+      checkingProximity: false,
+      allowFinishedReview: true,
+    );
+    expect(ui.phase, HospitalCardActionPhase.legFinished);
+    expect(ui.showCollect, isTrue);
+    expect(ui.enableCollect, isTrue);
+    expect(ui.collectLabel, 'ดูรายการเก็บขน');
+    expect(ui.collectSubtitle, '198.62 กก.');
+    expect(ui.showReprint, isTrue);
+    expect(ui.enableReprint, isTrue);
+    expect(ui.showCheckOut, isFalse);
+    expect(ui.showDepart, isFalse);
   });
 
   test('tripLocked disables depart and work actions', () {

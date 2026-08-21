@@ -260,7 +260,10 @@ Idempotency-Key: offline-txn:{client_txn_id}:{step}
 
 ปัจจุบัน: **`GET /api/mobile/documents/a5` (Sanctum)** — `MobileDocumentController` + `MobileDocA5PngService` … (ดูด้านล่าง)
 
-**ใบเสร็จ thermal (58mm):** **`GET /api/mobile/documents/receipt?no=`** — `MobileReceiptThermalService` คืน JSON ฟิลด์เดียวกับ eqmPDF receipt (`HOS_NAME`, `DETAIL_WEIGHT`, `BASE64TES`/`BASE64HOS`, `QR_LINK` → Portal receipt) + `preview_png_base64` สำหรับแชร์ PNG
+**ใบเสร็จ thermal (58mm):** **`GET /api/mobile/documents/receipt?no=&variant=`** — `MobileReceiptThermalService` คืน JSON ฟิลด์เดียวกับ eqmPDF receipt (`HOS_NAME`, `DETAIL_WEIGHT`, `BASE64TES`/`BASE64HOS`, `QR_LINK` → Portal receipt, `RECEIPT_VARIANT`) + `preview_png_base64` (PNG จาก `ThermalReceiptPngService`)
+
+- `variant=full` (default) — ฉบับเต็ม รายถัง/รายการทุกแถว
+- `variant=summary` — ฉบับย่อ รวมจำนวน + น้ำหนักรวมเท่านั้น
 
 | ลำดับ | ไฟล์ Flutter (อ้างอิง) | พฤติกรรมเดิม | Laravel route | รูปแบบ | สถานะ |
 |--------|-------------------------|--------------|---------------|--------|--------|

@@ -137,6 +137,8 @@ class HospitalsPageListBody extends StatelessWidget {
       model: d,
       bypassProximity: bypassProximity,
       readOnlyMonitor: collectionReadOnlyMonitor && !backlogSelectionMode,
+      allowFinishedReview:
+          MobileAppPolicy.allowFinishedCollectionReview(userinfo),
       activeDepartureTransactionId: activeDepartureTransactionId,
       selectionMode: backlogSelectionMode,
       selected: selectedBacklogIds.contains(d.id),

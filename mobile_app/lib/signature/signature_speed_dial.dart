@@ -26,9 +26,13 @@ class SignaturePrintSpeedDial extends StatelessWidget {
       foregroundColor: Colors.white,
       elevation: 6,
       onPressed: () async {
-        final shouldPrint = await confirmPrintSlipChoice(context);
-        if (!shouldPrint || !context.mounted) return;
-        await openMobileReceiptPrint(context, docno: transectionId);
+        final choice = await confirmPrintSlipVariant(context);
+        if (!choice.shouldPrint || !context.mounted) return;
+        await openMobileReceiptPrint(
+          context,
+          docno: transectionId,
+          variant: choice,
+        );
       },
       child: const Icon(Icons.print_rounded, size: 28),
     );

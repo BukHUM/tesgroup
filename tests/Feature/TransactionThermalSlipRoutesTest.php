@@ -22,6 +22,21 @@ class TransactionThermalSlipRoutesTest extends TestCase
 
         $this->assertNotFalse($blade);
         $this->assertStringContainsString("route('transactions.thermal-slip'", $blade);
-        $this->assertStringContainsString('สลิป thermal (เหมือนแอป)', $blade);
+        $this->assertStringContainsString('สลิป Thermal', $blade);
+        $this->assertMatchesRegularExpression('/^\s*ตช\.\s*$/m', $blade);
+        $this->assertStringContainsString('ใบตรวจรับน้ำหนักรายถัง', $blade);
+        $this->assertStringNotContainsString('ตช.01/1 เท่านั้น', $blade);
+        $this->assertStringNotContainsString('ตช. ทั้ง 6 ฉบับ', $blade);
+    }
+
+    public function test_thermal_slip_preview_blade_has_variant_toggle(): void
+    {
+        $blade = file_get_contents(resource_path('views/transactions/thermal-slip.blade.php'));
+
+        $this->assertNotFalse($blade);
+        $this->assertStringContainsString('ฉบับย่อ', $blade);
+        $this->assertStringContainsString('ฉบับเต็ม', $blade);
+        $this->assertStringContainsString('$summaryUrl', $blade);
+        $this->assertStringContainsString('$fullUrl', $blade);
     }
 }

@@ -252,7 +252,11 @@ class MobileReceiptThermalServiceTest extends TestCase
         $this->assertSame('พขร. ทดสอบ', $payload['TES_EMP_NAME']);
         $this->assertSame('เจ้าหน้าที่ รพ.', $payload['HOS_EMP_NAME']);
         $this->assertSame('ศูนย์กำจัดทดสอบ', $payload['FAC_NAME']);
+        $this->assertSame('full', $payload['RECEIPT_VARIANT']);
         $this->assertStringContainsString('/portal/transactions/42/receipt', $payload['QR_LINK']);
+
+        $summary = app(MobileReceiptThermalService::class)->buildPayload($transaction, 'summary');
+        $this->assertSame('summary', $summary['RECEIPT_VARIANT']);
 
         $details = json_decode((string) $payload['DETAIL_WEIGHT'], true);
         $this->assertIsArray($details);

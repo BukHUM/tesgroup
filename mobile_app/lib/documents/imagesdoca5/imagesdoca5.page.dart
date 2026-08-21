@@ -94,10 +94,14 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
 
   Widget btnPrintReceipt() {
     return TesGradientActionButton(
-      label: 'พิมพ์ฉบับย่อ',
+      label: 'พิมพ์สลิป',
       height: 48,
       gradientColors: AppGradients.scanQr,
-      onPressed: () => openMobileReceiptPrint(context, docno: contrl.docno),
+      onPressed: () => openMobileReceiptPrint(
+        context,
+        docno: contrl.docno,
+        askVariant: true,
+      ),
     );
   }
 

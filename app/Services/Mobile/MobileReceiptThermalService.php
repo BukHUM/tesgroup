@@ -14,13 +14,28 @@ use Illuminate\Support\Str;
 /**
  * Builds thermal receipt JSON for mobile ESC/POS printing (58mm).
  * Field names match legacy eqmPDF DocA5 receipt payload.
+ *
+ * Variants:
+ * - full — per-tank / per-bag line items (default, backward compatible)
+ * - summary — totals only (ฉบับย่อ)
  */
 class MobileReceiptThermalService
 {
+    public const VARIANT_FULL = 'full';
+
+    public const VARIANT_SUMMARY = 'summary';
+
     public function __construct(
         private readonly MobileDocA5PngService $docA5,
         private readonly TransactionPersonnelService $personnel,
     ) {}
+
+    public static function normalizeVariant(?string $variant): string
+    {
+        $v = strtolower(trim((string) $variant));
+
+        return $v === self::VARIANT_SUMMARY ? self::VARIANT_SUMMARY : self::VARIANT_FULL;
+    }
 
     public function resolveTransaction(string $no): ?Transaction
     {
@@ -37,10 +52,11 @@ class MobileReceiptThermalService
     /**
      * @return array<string, mixed>
      */
-    public function buildPayload(Transaction $transaction): array
+    public function buildPayload(Transaction $transaction, ?string $variant = null): array
     {
         $this->ensureRelations($transaction);
 
+        $variant = self::normalizeVariant($variant);
         $driver = $this->personnel->resolveDriverUser($transaction);
         $workers = $this->personnel->resolveWorkerUsers($transaction);
 
@@ -62,6 +78,7 @@ class MobileReceiptThermalService
             'IS_BAG_MODE' => $isBag ? 'Y' : 'N',
             'BAG_COUNT' => $isBag ? (string) ((int) ($transaction->qty ?? 0)) : '',
             'DETAIL_WEIGHT' => json_encode($details, JSON_UNESCAPED_UNICODE),
+            'RECEIPT_VARIANT' => $variant,
             'BASE64TES' => $tesSign['base64'],
             'BASE64HOS' => $hosSign['base64'],
             'TES_EMP_NAME' => $tesSign['name'],
@@ -76,20 +93,25 @@ class MobileReceiptThermalService
     /**
      * @return array<string, mixed>
      */
-    public function buildWithPreview(Transaction $transaction): array
+    public function buildWithPreview(Transaction $transaction, ?string $variant = null): array
     {
-        $payload = $this->buildPayload($transaction);
-        $payload['preview_png_base64'] = $this->previewPngBase64($transaction);
+        $variant = self::normalizeVariant($variant);
+        $payload = $this->buildPayload($transaction, $variant);
+        $payload['preview_png_base64'] = $this->previewPngBase64($transaction, $variant);
 
         return $payload;
     }
 
-    private function previewPngBase64(Transaction $transaction): string
+    private function previewPngBase64(Transaction $transaction, string $variant): string
     {
         try {
-            $manifest = $this->docA5->renderManifest($transaction, 'receipt');
+            // Resolve lazily to avoid constructor cycle with ThermalReceiptPngService.
+            $binary = app(ThermalReceiptPngService::class)->renderPngBinary($transaction, $variant);
+            if ($binary === null || $binary === '') {
+                return '';
+            }
 
-            return (string) ($manifest[0]['URL'] ?? '');
+            return base64_encode($binary);
         } catch (\Throwable) {
             return '';
         }

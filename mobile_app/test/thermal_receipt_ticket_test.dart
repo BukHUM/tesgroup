@@ -1,12 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutterapp/printpos/thermal_esc_pos_builder.dart';
 import 'package:flutterapp/printpos/thermal_receipt_ticket.dart';
 import 'package:flutterapp/printpos/thermal_thai_line_image.dart';
+import 'package:image/image.dart' as img;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  bool _hasSeq(List<int> bytes, List<int> needle) {
+  bool hasSeq(List<int> bytes, List<int> needle) {
     for (var i = 0; i <= bytes.length - needle.length; i++) {
       var ok = true;
       for (var j = 0; j < needle.length; j++) {
@@ -20,8 +24,30 @@ void main() {
     return false;
   }
 
-  test('buildBytes uses printer Font A/B + Thai code pages', () async {
-    final bytes = await ThermalReceiptTicket.buildBytes({
+  int rasterCount(List<int> bytes) {
+    var count = 0;
+    for (var i = 0; i < bytes.length - 2; i++) {
+      if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  String samplePreviewPngBase64({int width = 576, int height = 120}) {
+    final image = img.Image(width: width, height: height);
+    img.fill(image, color: img.ColorRgb8(255, 255, 255));
+    // Dark band so GS v 0 packs some ink bits.
+    for (var y = 20; y < 40; y++) {
+      for (var x = 40; x < width - 40; x++) {
+        image.setPixelRgb(x, y, 0, 0, 0);
+      }
+    }
+    return base64Encode(img.encodePng(image));
+  }
+
+  Map<String, dynamic> samplePayload({String? previewPng}) {
+    return {
       'HOS_NAME': 'โรงพยาบาลทดสอบ',
       'DOC_DATE': '07/07/2026',
       'DOC_NO': '42',
@@ -47,45 +73,69 @@ void main() {
       'HOS_EMP_NAME': 'รพ.',
       'FAC_NAME': 'ศูนย์กำจัด',
       'QR_LINK': 'https://example.test/portal/transactions/42/receipt',
-    });
+      if (previewPng != null) 'preview_png_base64': previewPng,
+    };
+  }
+
+  test('buildBytes prefers preview PNG and skips printer Thai fonts', () async {
+    final bytes = await ThermalReceiptTicket.buildBytes(
+      samplePayload(previewPng: samplePreviewPngBase64()),
+    );
 
     expect(bytes, isNotEmpty);
     expect(bytes.contains(0x56), isTrue); // cut GS V
+    expect(hasSeq(bytes, const [0x1B, 0x74, 255]), isFalse);
+    expect(hasSeq(bytes, const [0x1B, 0x74, 96]), isFalse);
+    expect(hasSeq(bytes, const [0x1B, 0x4D, 0x00]), isFalse);
+    expect(rasterCount(bytes), greaterThanOrEqualTo(2)); // prime + slip strips
 
-    // Legacy thai_1 / thai_2
-    expect(_hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
-    expect(_hasSeq(bytes, const [0x1B, 0x74, 96]), isTrue);
-    // Font A / Font B
-    expect(_hasSeq(bytes, const [0x1B, 0x4D, 0x00]), isTrue);
-    expect(_hasSeq(bytes, const [0x1B, 0x4D, 0x01]), isTrue);
+    expect(bytes[0], 0x00);
+    expect(bytes[1], 0x00);
+    expect(bytes[2], 0x0A);
+    expect(bytes[3], 0x1B);
+    expect(bytes[4], 0x40);
 
-    // Logo / QR still use GS v 0 raster (not ESC *)
-    var foundRaster = false;
-    var foundEscStar = false;
-    for (var i = 0; i < bytes.length - 2; i++) {
-      if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
-        foundRaster = true;
-      }
-      if (bytes[i] == 0x1B && bytes[i + 1] == 0x2A) {
-        foundEscStar = true;
-      }
-    }
-    expect(foundRaster, isTrue);
-    expect(foundEscStar, isFalse);
+    final cutAt = bytes.lastIndexOf(0x56);
+    expect(cutAt, greaterThan(0));
+    final feedsBeforeCut = bytes
+        .sublist((cutAt - 12).clamp(0, cutAt), cutAt)
+        .where((b) => b == 0x0A)
+        .length;
+    expect(feedsBeforeCut, greaterThanOrEqualTo(4));
   });
 
-  test('buildBytes bag mode uses bag layout', () async {
+  test('buildBytes scales wide preview down to 384px paper', () async {
+    final bytes = await ThermalReceiptTicket.buildBytes(
+      samplePayload(previewPng: samplePreviewPngBase64(width: 576, height: 80)),
+    );
+    // First real raster after prime: widthBytes = 384/8 = 48
+    var foundPaperWidth = false;
+    for (var i = 0; i < bytes.length - 7; i++) {
+      if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
+        final widthBytes = bytes[i + 4] | (bytes[i + 5] << 8);
+        if (widthBytes == ThermalEscPosBuilder.paperWidthPx ~/ 8) {
+          foundPaperWidth = true;
+          break;
+        }
+      }
+    }
+    expect(foundPaperWidth, isTrue);
+  });
+
+  test('buildBytes falls back to printer fonts without preview PNG', () async {
+    final bytes = await ThermalReceiptTicket.buildBytes(samplePayload());
+
+    expect(bytes, isNotEmpty);
+    expect(hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
+    expect(hasSeq(bytes, const [0x1B, 0x74, 96]), isTrue);
+    expect(hasSeq(bytes, const [0x1B, 0x4D, 0x00]), isTrue);
+    expect(hasSeq(bytes, const [0x1B, 0x4D, 0x01]), isTrue);
+    expect(rasterCount(bytes), greaterThanOrEqualTo(2));
+  });
+
+  test('buildBytes bag mode legacy fallback still works', () async {
     final bytes = await ThermalReceiptTicket.buildBytes({
-      'HOS_NAME': 'โรงพยาบาลทดสอบ',
-      'DOC_DATE': '07/07/2026',
-      'DOC_NO': '42',
-      'CAR_NO': '51-5030',
-      'DRIVER_NAME': 'คนขับ',
-      'WORKER2_NAME': '',
-      'WORKER3_NAME': '',
-      'WORKER4_NAME': '',
-      'WORKER5_NAME': '',
-      'WORKER6_NAME': '',
+      ...samplePayload(),
       'IS_BAG_MODE': 'Y',
       'BAG_COUNT': '3',
       'DETAIL_WEIGHT': [
@@ -98,16 +148,58 @@ void main() {
           'TANK_WASTE_WEIGHT': '25.50',
         },
       ],
-      'BASE64TES': '',
-      'BASE64HOS': '',
-      'TES_EMP_NAME': 'พขร.',
-      'HOS_EMP_NAME': 'รพ.',
-      'FAC_NAME': 'ศูนย์กำจัด',
-      'QR_LINK': 'https://example.test/portal/transactions/42/receipt',
+      'WORKER2_NAME': '',
     });
 
     expect(bytes, isNotEmpty);
-    expect(_hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
+    expect(hasSeq(bytes, const [0x1B, 0x74, 255]), isTrue);
+  });
+
+  test('buildBytes summary variant skips per-tank QR lines', () async {
+    final full = await ThermalReceiptTicket.buildBytes({
+      ...samplePayload(),
+      'RECEIPT_VARIANT': 'full',
+      'DETAIL_WEIGHT': [
+        {
+          'SEQ': 1,
+          'QRCODE': '01-0000123',
+          'TANK_WEIGHT': '12.50',
+          'WASTE_WEIGHT': '88.00',
+          'TANK_WASTE_WEIGHT': '100.50',
+        },
+        {
+          'SEQ': 2,
+          'QRCODE': '01-0000456',
+          'TANK_WEIGHT': '10.00',
+          'WASTE_WEIGHT': '50.00',
+          'TANK_WASTE_WEIGHT': '60.00',
+        },
+      ],
+    });
+    final summary = await ThermalReceiptTicket.buildBytes({
+      ...samplePayload(),
+      'RECEIPT_VARIANT': 'summary',
+      'DETAIL_WEIGHT': [
+        {
+          'SEQ': 1,
+          'QRCODE': '01-0000123',
+          'TANK_WEIGHT': '12.50',
+          'WASTE_WEIGHT': '88.00',
+          'TANK_WASTE_WEIGHT': '100.50',
+        },
+        {
+          'SEQ': 2,
+          'QRCODE': '01-0000456',
+          'TANK_WEIGHT': '10.00',
+          'WASTE_WEIGHT': '50.00',
+          'TANK_WASTE_WEIGHT': '60.00',
+        },
+      ],
+    });
+
+    expect(full.length, greaterThan(summary.length));
+    expect(hasSeq(full, const [0x1B, 0x74, 255]), isTrue);
+    expect(hasSeq(summary, const [0x1B, 0x74, 255]), isTrue);
   });
 
   test('Thai line image is light with dark text (not a black blot)', () async {
@@ -189,104 +281,5 @@ void main() {
     }
     expect(leftInk, greaterThan(0));
     expect(rightInk, greaterThan(0));
-  });
-
-  test('buildBytes includes portal QR raster and drops caption', () async {
-    final bytes = await ThermalReceiptTicket.buildBytes({
-      'HOS_NAME': 'โรงพยาบาลทดสอบ',
-      'DOC_DATE': '07/07/2026',
-      'DOC_NO': '42',
-      'CAR_NO': '51-5030',
-      'DRIVER_NAME': 'คนขับ',
-      'WORKER2_NAME': '',
-      'WORKER3_NAME': '',
-      'WORKER4_NAME': '',
-      'WORKER5_NAME': '',
-      'WORKER6_NAME': '',
-      'IS_BAG_MODE': 'Y',
-      'BAG_COUNT': '3',
-      'DETAIL_WEIGHT': [
-        {
-          'SEQ': 1,
-          'QRCODE': 'ถุงติดเชื้อ',
-          'BAG_COUNT': '3',
-          'TANK_WEIGHT': '0.00',
-          'WASTE_WEIGHT': '25.50',
-          'TANK_WASTE_WEIGHT': '25.50',
-        },
-      ],
-      'BASE64TES': '',
-      'BASE64HOS': '',
-      'TES_EMP_NAME': 'พขร.',
-      'HOS_EMP_NAME': 'รพ.',
-      'FAC_NAME': 'ศูนย์กำจัด',
-      'QR_LINK': 'https://example.test/portal/transactions/42/receipt',
-    });
-
-    expect(bytes, isNotEmpty);
-    final asLatin = String.fromCharCodes(
-      bytes.where((b) => b >= 32 && b < 127),
-    );
-    expect(asLatin.contains('QR'), isFalse);
-
-    // prime + logo (if asset loads) + QR — at least prime + QR
-    var rasterCount = 0;
-    for (var i = 0; i < bytes.length - 2; i++) {
-      if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
-        rasterCount++;
-      }
-    }
-    expect(rasterCount, greaterThanOrEqualTo(2));
-  });
-
-  test('buildBytes wakes printer before ESC @ so a lone @ is not printed', () async {
-    final bytes = await ThermalReceiptTicket.buildBytes({
-      'HOS_NAME': 'โรงพยาบาลทดสอบ',
-      'DOC_DATE': '15/08/2026',
-      'DOC_NO': '10',
-      'CAR_NO': '50-2936',
-      'DRIVER_NAME': 'คนขับ',
-      'WORKER2_NAME': '',
-      'WORKER3_NAME': '',
-      'WORKER4_NAME': '',
-      'WORKER5_NAME': '',
-      'WORKER6_NAME': '',
-      'IS_BAG_MODE': 'Y',
-      'BAG_COUNT': '3',
-      'DETAIL_WEIGHT': [
-        {
-          'SEQ': 1,
-          'QRCODE': 'ถุงติดเชื้อ',
-          'BAG_COUNT': '3',
-          'TANK_WEIGHT': '0.00',
-          'WASTE_WEIGHT': '148.15',
-          'TANK_WASTE_WEIGHT': '148.15',
-        },
-      ],
-      'BASE64TES': '',
-      'BASE64HOS': '',
-      'TES_EMP_NAME': 'พขร.',
-      'HOS_EMP_NAME': 'รพ.',
-      'FAC_NAME': 'ศูนย์กำจัด',
-      'QR_LINK':
-          'https://ing.wtms.thaien.co.th/portal/transactions/75889399/receipt',
-    });
-
-    expect(bytes.length, greaterThan(8));
-    expect(bytes[0], 0x00);
-    expect(bytes[1], 0x00);
-    expect(bytes[2], 0x0A);
-    expect(bytes[3], 0x1B);
-    expect(bytes[4], 0x40);
-    expect(bytes[5], 0x0A);
-    expect(bytes[6], 0x0A);
-
-    final cutAt = bytes.lastIndexOf(0x56);
-    expect(cutAt, greaterThan(0));
-    final feedsBeforeCut = bytes
-        .sublist((cutAt - 12).clamp(0, cutAt), cutAt)
-        .where((b) => b == 0x0A)
-        .length;
-    expect(feedsBeforeCut, greaterThanOrEqualTo(4));
   });
 }

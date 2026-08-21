@@ -163,22 +163,12 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
   }
 
   Future<void> _offerPrint() async {
-    final print = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('พิมพ์สลิป?'),
-        content: const Text('ต้องการพิมพ์ใบเสร็จให้ลูกค้าตอนนี้หรือไม่'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ไม่พิมพ์')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('พิมพ์')),
-        ],
-      ),
-    );
-    if (!mounted || print != true) return;
+    final choice = await confirmPrintSlipVariant(context);
+    if (!mounted || !choice.shouldPrint) return;
     final no = widget.parameters.refno.isNotEmpty
         ? widget.parameters.refno
         : widget.transactionId.toString();
-    await openMobileReceiptPrint(context, docno: no);
+    await openMobileReceiptPrint(context, docno: no, variant: choice);
   }
 
   @override

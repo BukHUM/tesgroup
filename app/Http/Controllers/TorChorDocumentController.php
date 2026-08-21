@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Services\Mobile\MobileReceiptThermalService;
 use App\Services\Mobile\ThermalReceiptPngService;
 use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
@@ -125,43 +126,62 @@ class TorChorDocumentController extends Controller
     }
 
     /** หน้าพรีวิวสลิป thermal 58mm (รูปแบบเดียวกับแอปมือถือ) */
-    public function thermalSlip(int $transaction): View
+    public function thermalSlip(Request $request, int $transaction): View
     {
         $tx = $this->documents->resolveTransaction($transaction);
         if (! $tx) {
             abort(404, 'ไม่พบรายการเก็บขน');
         }
+
+        $variant = MobileReceiptThermalService::normalizeVariant($request->query('variant'));
 
         return view('transactions.thermal-slip', [
             'transaction' => $tx,
-            'imageUrl' => route('transactions.thermal-slip.image', $tx->id),
-            'downloadUrl' => route('transactions.thermal-slip.download', $tx->id),
+            'variant' => $variant,
+            'imageUrl' => route('transactions.thermal-slip.image', [
+                'transaction' => $tx->id,
+                'variant' => $variant,
+            ]),
+            'downloadUrl' => route('transactions.thermal-slip.download', [
+                'transaction' => $tx->id,
+                'variant' => $variant,
+            ]),
+            'fullUrl' => route('transactions.thermal-slip', [
+                'transaction' => $tx->id,
+                'variant' => MobileReceiptThermalService::VARIANT_FULL,
+            ]),
+            'summaryUrl' => route('transactions.thermal-slip', [
+                'transaction' => $tx->id,
+                'variant' => MobileReceiptThermalService::VARIANT_SUMMARY,
+            ]),
         ]);
     }
 
-    public function thermalSlipImage(int $transaction): Response
+    public function thermalSlipImage(Request $request, int $transaction): Response
     {
-        return $this->thermalSlipPngResponse($transaction, inline: true);
+        return $this->thermalSlipPngResponse($request, $transaction, inline: true);
     }
 
-    public function thermalSlipDownload(int $transaction): Response
+    public function thermalSlipDownload(Request $request, int $transaction): Response
     {
-        return $this->thermalSlipPngResponse($transaction, inline: false);
+        return $this->thermalSlipPngResponse($request, $transaction, inline: false);
     }
 
-    private function thermalSlipPngResponse(int $transaction, bool $inline): Response
+    private function thermalSlipPngResponse(Request $request, int $transaction, bool $inline): Response
     {
         $tx = $this->documents->resolveTransaction($transaction);
         if (! $tx) {
             abort(404, 'ไม่พบรายการเก็บขน');
         }
 
-        $binary = $this->thermalReceipt->renderPngBinary($tx);
+        $variant = MobileReceiptThermalService::normalizeVariant($request->query('variant'));
+        $binary = $this->thermalReceipt->renderPngBinary($tx, $variant);
         if ($binary === null) {
             abort(503, 'สร้างภาพสลิปไม่ได้ — ตรวจ GD / ฟอนต์บนเซิร์ฟเวอร์');
         }
 
-        $filename = 'thermal-slip-'.preg_replace('/[^a-zA-Z0-9._-]+/', '-', $tx->display_ref_no).'.png';
+        $suffix = $variant === MobileReceiptThermalService::VARIANT_SUMMARY ? '-summary' : '-full';
+        $filename = 'thermal-slip-'.preg_replace('/[^a-zA-Z0-9._-]+/', '-', $tx->display_ref_no).$suffix.'.png';
         $disposition = $inline
             ? 'inline; filename="'.$filename.'"'
             : 'attachment; filename="'.$filename.'"';

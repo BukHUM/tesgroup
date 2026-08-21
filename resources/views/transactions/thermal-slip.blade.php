@@ -2,6 +2,10 @@
 
 @section('title', 'สลิป thermal — '.$transaction->display_ref_no)
 
+@php
+    $isSummary = ($variant ?? 'full') === 'summary';
+@endphp
+
 @section('content')
 <div class="p-6">
     <div class="mb-6">
@@ -16,7 +20,17 @@
         </p>
     </div>
 
-    <div class="tes-thermal-slip-actions mb-4 flex flex-wrap gap-2">
+    <div class="tes-thermal-slip-actions mb-4 flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5 shadow-sm">
+            <a href="{{ $summaryUrl }}"
+               class="inline-flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {{ $isSummary ? 'bg-primary-600 text-white' : 'text-gray-700 hover:bg-gray-50' }}">
+                ฉบับย่อ
+            </a>
+            <a href="{{ $fullUrl }}"
+               class="inline-flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {{ ! $isSummary ? 'bg-primary-600 text-white' : 'text-gray-700 hover:bg-gray-50' }}">
+                ฉบับเต็ม
+            </a>
+        </div>
         <a href="{{ $downloadUrl }}"
            class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 transition-colors"
            download>
@@ -33,6 +47,9 @@
             <i class="fas fa-expand mr-2"></i>เปิดรูปเต็มจอ
         </a>
     </div>
+    <p class="mb-3 text-sm text-gray-600">
+        กำลังดู: <span class="font-medium text-gray-900">{{ $isSummary ? 'ฉบับย่อ (รวมน้ำหนัก)' : 'ฉบับเต็ม (รายถัง/รายการ)' }}</span>
+    </p>
 
     <div class="tes-thermal-slip-preview overflow-auto rounded-lg border border-gray-200 bg-white p-3 shadow-sm max-w-md">
         <img src="{{ $imageUrl }}"

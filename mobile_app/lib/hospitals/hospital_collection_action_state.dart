@@ -185,6 +185,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
   bool departureAllowed = true,
   String? departureMissingSubtitle,
   bool readOnlyMonitor = false,
+  /// Super Admin / Demo — ดูรายการเก็บขน + พิมพ์สลิปหลังจบขาได้
+  bool allowFinishedReview = false,
 }) {
   if (readOnlyMonitor) {
     return const HospitalCollectionActionUi(
@@ -237,7 +239,28 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
 
   switch (phase) {
     case HospitalCardActionPhase.legFinished:
-      return const HospitalCollectionActionUi(
+      if (!allowFinishedReview) {
+        return const HospitalCollectionActionUi(
+          phase: HospitalCardActionPhase.legFinished,
+          showDepart: false,
+          enableDepart: false,
+          showMap: false,
+          enableMap: false,
+          showCheckIn: false,
+          enableCheckIn: false,
+          showUnload: false,
+          enableUnload: false,
+          showCollect: false,
+          enableCollect: false,
+          showCheckOut: false,
+          enableCheckOut: false,
+        );
+      }
+      final kg = double.tryParse(d.sumwg.trim()) ?? 0;
+      final weightLabel = kg > 0
+          ? '${d.sumwg.trim()} กก.'
+          : (isBagOnly ? 'เปิดดูรายการถุง/น้ำหนัก' : 'เปิดดูรายการถัง/น้ำหนัก');
+      return HospitalCollectionActionUi(
         phase: HospitalCardActionPhase.legFinished,
         showDepart: false,
         enableDepart: false,
@@ -247,10 +270,14 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableCheckIn: false,
         showUnload: false,
         enableUnload: false,
-        showCollect: false,
-        enableCollect: false,
+        showCollect: true,
+        enableCollect: true,
+        collectLabel: 'ดูรายการเก็บขน',
+        collectSubtitle: weightLabel,
         showCheckOut: false,
         enableCheckOut: false,
+        showReprint: true,
+        enableReprint: true,
       );
     case HospitalCardActionPhase.atHospital:
       final readyCheckout = isHospitalWorkReadyForCheckout(d);

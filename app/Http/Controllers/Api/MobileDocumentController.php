@@ -84,11 +84,15 @@ class MobileDocumentController extends Controller
     /**
      * Thermal receipt payload for mobile ESC/POS (58mm) — legacy field names.
      *
-     * Query: no = tb_transaction.id (digits) or ref_no.
+     * Query: no = tb_transaction.id (digits) or ref_no;
+     *        variant = summary|full (default full).
      */
     public function receipt(Request $request, MobileReceiptThermalService $thermal)
     {
         $no = trim((string) $request->query('no', ''));
+        $variant = MobileReceiptThermalService::normalizeVariant(
+            $request->query('variant')
+        );
 
         if ($no === '') {
             return response()->json([
@@ -110,9 +114,14 @@ class MobileDocumentController extends Controller
         }
 
         try {
-            $data = $thermal->buildWithPreview($transaction);
+            $data = $thermal->buildWithPreview($transaction, $variant);
         } catch (\Throwable $e) {
-            Log::error('Receipt thermal payload failed', ['no' => $no, 'error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+            Log::error('Receipt thermal payload failed', [
+                'no' => $no,
+                'variant' => $variant,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
 
             return response()->json([
                 'fnsuccess' => 'false',

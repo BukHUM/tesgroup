@@ -116,6 +116,10 @@ class MobileAppPolicy {
   static bool isCollectionMonitorReadOnly(dynamic userinfo) =>
       isFactoryOpsUser(userinfo);
 
+  /// Super Admin / Demo / ฝึก — ดูรายการเก็บขนและพิมพ์สลิปหลังจบขาได้
+  static bool allowFinishedCollectionReview([dynamic userinfo]) =>
+      isProfileSuper(userinfo) || isDemoOrTraining(userinfo);
+
   static bool bypassBacklogGate([dynamic userinfo]) =>
       _bypassFromConfig('backlog_gate', userinfo);
 

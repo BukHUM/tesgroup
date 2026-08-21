@@ -19,7 +19,9 @@ class _FakePrinterService extends ThermalPrinterService {
 }
 
 void main() {
-  testWidgets('confirmPrintSlipChoice offers print and skip', (tester) async {
+  testWidgets('confirmPrintSlipVariant offers summary full and skip', (
+    tester,
+  ) async {
     late BuildContext captured;
     await tester.pumpWidget(
       MaterialApp(
@@ -32,19 +34,20 @@ void main() {
       ),
     );
 
-    final future = confirmPrintSlipChoice(captured);
+    final future = confirmPrintSlipVariant(captured);
     await tester.pumpAndSettle();
 
-    expect(find.text('พิมพ์สลิป?'), findsOneWidget);
-    expect(find.text('พิมพ์สลิป'), findsOneWidget);
+    expect(find.text('พิมพ์สลิปให้ลูกค้า?'), findsOneWidget);
+    expect(find.text('ฉบับย่อ'), findsOneWidget);
+    expect(find.text('ฉบับเต็ม'), findsOneWidget);
     expect(find.text('ไม่พิมพ์สลิป'), findsOneWidget);
 
-    await tester.tap(find.text('พิมพ์สลิป'));
+    await tester.tap(find.text('ฉบับย่อ'));
     await tester.pumpAndSettle();
-    expect(await future, isTrue);
+    expect(await future, ThermalPrintChoice.summary);
   });
 
-  testWidgets('confirmPrintSlipChoice skip returns false', (tester) async {
+  testWidgets('confirmPrintSlipVariant full returns full', (tester) async {
     late BuildContext captured;
     await tester.pumpWidget(
       MaterialApp(
@@ -57,11 +60,31 @@ void main() {
       ),
     );
 
-    final future = confirmPrintSlipChoice(captured);
+    final future = confirmPrintSlipVariant(captured);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ฉบับเต็ม'));
+    await tester.pumpAndSettle();
+    expect(await future, ThermalPrintChoice.full);
+  });
+
+  testWidgets('confirmPrintSlipVariant skip returns none', (tester) async {
+    late BuildContext captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            captured = context;
+            return const Scaffold(body: SizedBox.shrink());
+          },
+        ),
+      ),
+    );
+
+    final future = confirmPrintSlipVariant(captured);
     await tester.pumpAndSettle();
     await tester.tap(find.text('ไม่พิมพ์สลิป'));
     await tester.pumpAndSettle();
-    expect(await future, isFalse);
+    expect(await future, ThermalPrintChoice.none);
   });
 
   testWidgets('printer pick sheet shows title and empty state', (tester) async {

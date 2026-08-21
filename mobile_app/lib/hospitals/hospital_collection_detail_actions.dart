@@ -20,6 +20,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
     required this.d,
     this.bypassProximity = false,
     this.readOnlyMonitor = false,
+    this.allowFinishedReview = false,
     this.activeDepartureTransactionId,
     required this.onStartDeparture,
     required this.onCheckIn,
@@ -34,6 +35,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
   final HospitalsModel d;
   final bool bypassProximity;
   final bool readOnlyMonitor;
+  final bool allowFinishedReview;
   final String? activeDepartureTransactionId;
   final Future<void> Function() onStartDeparture;
   final Future<void> Function() onCheckIn;
@@ -146,6 +148,7 @@ class _HospitalCollectionDetailActionsState
         checkingProximity: _checkingProximity,
         bypassProximity: widget.bypassProximity,
         readOnlyMonitor: widget.readOnlyMonitor,
+        allowFinishedReview: widget.allowFinishedReview,
         departureAllowed: MobileAppPolicy.canStartDeparture(null),
         departureMissingSubtitle: MobileAppPolicy.departureMissingButtonSubtitle(),
       );
