@@ -38,5 +38,10 @@ class TransactionThermalSlipRoutesTest extends TestCase
         $this->assertStringContainsString('ฉบับเต็ม', $blade);
         $this->assertStringContainsString('$summaryUrl', $blade);
         $this->assertStringContainsString('$fullUrl', $blade);
+        $this->assertStringContainsString('tes-thermal-slip-preview', $blade);
+        $this->assertStringContainsString('tes-thermal-slip-chrome', $blade);
+        $this->assertStringContainsString('@media print', $blade);
+        $this->assertStringContainsString('visibility: hidden', $blade);
+        $this->assertStringContainsString('visibility: visible', $blade);
     }
 }
