@@ -111,6 +111,9 @@
                     @endunless
                     <td class="px-6 py-4">
                         @php
+                            $carNo = ($transaction->car && ! $transaction->car->isSentinel())
+                                ? $transaction->car->car_no
+                                : null;
                             $driverName = $transaction->driver
                                 ? ($transaction->driver->full_name ?: $transaction->driver->uname)
                                 : null;
@@ -119,6 +122,10 @@
                                 ->filter()
                                 ->values();
                         @endphp
+                        <div class="text-sm text-gray-900">
+                            <span class="text-gray-500">ทะเบียน:</span>
+                            {{ $carNo ?: 'ไม่ระบุ' }}
+                        </div>
                         <div class="text-sm text-gray-900">
                             <span class="text-gray-500">ขับรถ:</span>
                             {{ $driverName ?? 'ไม่ระบุ' }}
@@ -266,7 +273,7 @@
                                 @endif
                             </div>
                         @else
-                        <div class="tes-list-row-actions flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <div class="tes-list-row-actions flex flex-nowrap items-center gap-x-2 whitespace-nowrap">
                             @php
                                 $canEditRow = \App\Support\TransactionEditEligibility::canEdit($transaction, false);
                                 $canDeleteRow = \App\Support\TransactionEditEligibility::canDelete($transaction, false);

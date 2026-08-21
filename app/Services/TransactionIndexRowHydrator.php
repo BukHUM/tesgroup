@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Car;
 use App\Models\CollectionSatisfaction;
 use App\Models\ParentZone;
 use App\Models\Transaction;
@@ -49,6 +50,11 @@ class TransactionIndexRowHydrator
             ->filter();
         $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
 
+        $carIds = $items->pluck('car_id')->unique()->filter(fn ($id) => (int) $id > 0)->values();
+        $carsById = $carIds->isEmpty()
+            ? collect()
+            : Car::whereIn('id', $carIds)->get(['id', 'car_no'])->keyBy('id');
+
         $zonesById = $this->loadRouteZonesById($items);
         $cancelByTx = $this->cancelRequests->latestByTransactionIds(
             $items->pluck('id')->map(fn ($id) => (int) $id)->filter()->values()->all()
@@ -63,6 +69,7 @@ class TransactionIndexRowHydrator
             $row->factory = (object) ['full_name' => $row->factory_name ?? null];
             $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
             $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
+            $row->car = $row->car_id ? ($carsById[$row->car_id] ?? null) : null;
             $row->display_ref_no = TransactionRefNo::display($row->ref_no ?? null, $row->id);
             $txWorkers = $workersByTx->get($row->id) ?? collect();
             $row->collection_workers = $txWorkers
