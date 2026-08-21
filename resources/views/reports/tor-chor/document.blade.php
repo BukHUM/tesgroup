@@ -27,88 +27,89 @@
 
         body {
             font-family: thsarabun, DejaVu Sans, sans-serif;
-            font-size: 10pt;
+            font-size: 11pt;
             color: #111;
             margin: 0;
             padding: 0;
-            line-height: 1.22;
+            line-height: 1.15;
         }
 
         /* ความสูงเนื้อหา A5 landscape หลังหักขอบ — ดันท้ายเอกสารลงล่าง ลดช่องว่างแดง */
         .sheet {
             position: relative;
             width: 100%;
-            height: 388pt;
+            height: 368pt;
             overflow: hidden;
         }
         .sheet-main {
-            padding-bottom: 118pt;
-        }
-        .sheet-foot {
-            position: absolute;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            padding-bottom: 108pt;
         }
 
         .doc-no-block {
             text-align: right;
-            font-size: 10pt;
-            line-height: 1.22;
-            margin-bottom: 2px;
+            font-size: 11pt;
+            line-height: 1.15;
+            margin-bottom: 1px;
+            font-weight: normal;
         }
-        .doc-no-block .code { font-weight: bold; font-size: 11pt; }
+        .doc-no-block .code { font-weight: normal; font-size: 12pt; }
 
         .title-wrap {
             text-align: center;
-            margin: 0 0 4px;
+            margin: 0 0 3px;
             padding: 0;
         }
         .title-wrap h1 {
-            font-size: 12pt;
+            font-size: 13pt;
             font-weight: bold;
             margin: 0;
-            line-height: 1.22;
+            line-height: 1.15;
         }
 
         .company-line {
-            font-size: 10pt;
-            margin: 0 0 5px;
-            padding-bottom: 3px;
+            font-size: 11pt;
+            font-weight: bold;
+            margin: 0 0 3px;
+            padding-bottom: 2px;
             border-bottom: 1px solid #333;
         }
 
-        .veh-table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 5px; }
-        .veh-table td { padding: 1px 2px; vertical-align: top; }
+        .veh-table { width: 100%; border-collapse: collapse; font-size: 11pt; margin-bottom: 3px; }
+        .veh-table td { padding: 1px 2px; vertical-align: top; font-weight: normal; }
 
         .cert-text {
-            font-size: 9.5pt;
-            margin: 4px 0 3px;
-            line-height: 1.22;
+            font-size: 10.5pt;
+            margin: 3px 0 2px;
+            line-height: 1.15;
+            font-weight: normal;
+        }
+        .cert-text .cert-label {
+            font-weight: bold;
         }
 
-        table.grid { width: 100%; border-collapse: collapse; margin: 0 0 5px; font-size: 9.5pt; }
-        table.grid th, table.grid td { border: 1px solid #333; padding: 3px 3px; vertical-align: middle; }
+        table.grid { width: 100%; border-collapse: collapse; margin: 0 0 3px; font-size: 10.5pt; }
+        table.grid th, table.grid td { border: 1px solid #333; padding: 2px 3px; vertical-align: middle; }
         table.grid th {
             font-weight: bold;
             text-align: center;
-            font-size: 9pt;
-            line-height: 1.15;
+            font-size: 10pt;
+            line-height: 1.1;
         }
+        table.grid td { font-weight: normal; }
         .right { text-align: right; }
         .center { text-align: center; }
 
         .sign-img {
-            max-height: 30px;
-            max-width: 105px;
+            max-height: 28px;
+            max-width: 100px;
             height: auto;
             width: auto;
             display: block;
             margin: 0 auto;
         }
         .sign-img-inline {
-            max-height: 28px;
-            max-width: 95px;
+            max-height: 26px;
+            max-width: 90px;
             height: auto;
             width: auto;
             vertical-align: middle;
@@ -122,11 +123,21 @@
             vertical-align: bottom;
         }
 
-        .confirm-meta { width: 100%; border-collapse: collapse; font-size: 10pt; margin-top: 2px; }
-        .confirm-meta td { padding: 2px 3px; vertical-align: middle; }
+        .confirm-meta { width: 100%; border-collapse: collapse; font-size: 11pt; margin-top: 1px; }
+        .confirm-meta td { padding: 1px 3px; vertical-align: middle; font-weight: normal; }
 
-        .section-title { font-weight: bold; font-size: 10.5pt; margin: 0 0 2px; }
-        .factory-meta { font-size: 9.5pt; line-height: 1.22; margin-bottom: 3px; }
+        .section-title { font-weight: bold; font-size: 11.5pt; margin: 0 0 1px; }
+        .factory-meta { font-size: 10.5pt; line-height: 1.15; margin-bottom: 2px; font-weight: normal; }
+        .factory-meta .lbl { font-weight: bold; }
+
+        .sheet-foot {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding-top: 6px;
+            border-top: 2.5px solid #111;
+        }
     </style>
 </head>
 <body>
@@ -140,7 +151,7 @@
         <div class="sheet">
             <div class="sheet-main">
                 <div class="doc-no-block">
-                    เลขที่ <strong>{{ $doc_no }}</strong><br>
+                    เลขที่ {{ $doc_no }}<br>
                     <span class="code">{{ $meta['code'] }}</span>
                 </div>
 
@@ -149,7 +160,7 @@
                 </div>
 
                 <div class="company-line">
-                    <strong>ชื่อเอกชน/ผู้เก็บขน ที่อยู่</strong>
+                    ชื่อเอกชน/ผู้เก็บขน ที่อยู่
                     {{ $company_name }}
                     @if(!empty($company_address))
                         {{ $company_address }}
@@ -162,16 +173,16 @@
                 <table class="veh-table">
                     <tr>
                         <td colspan="2">
-                            <strong>ลักษณะพาหนะที่ใช้</strong>
+                            ลักษณะพาหนะที่ใช้
                             &nbsp; ☑ 1. ปรับอุณหภูมิ 10°C หรือต่ำกว่าได้
                             &nbsp; ☐ 2. อื่นๆ ระบุ ........................
                         </td>
                     </tr>
                     <tr>
-                        <td width="48%"><strong>เลขทะเบียน</strong> {{ $car_no }}</td>
+                        <td width="48%">เลขทะเบียน {{ $car_no }}</td>
                         <td>
-                            <strong>ชื่อคนขับรถ</strong> {{ $driver_name }}
-                            &nbsp; <strong>โทรศัพท์</strong>
+                            ชื่อคนขับรถ {{ $driver_name }}
+                            &nbsp; โทรศัพท์
                             @if($driver_phone)
                                 {{ $driver_phone }}
                             @else
@@ -181,9 +192,9 @@
                     </tr>
                     <tr>
                         <td colspan="2">
-                            <strong>ชื่อพนักงานเก็บขน</strong>
+                            ชื่อพนักงานเก็บขน
                             {{ $workers ? implode(', ', $workers) : '—' }}
-                            &nbsp; <strong>โทรศัพท์</strong>
+                            &nbsp; โทรศัพท์
                             @if(!empty($workers_phone))
                                 {{ $workers_phone }}
                             @else
@@ -194,7 +205,7 @@
                 </table>
 
                 <p class="cert-text">
-                    <strong>คำรับรองของผู้ก่อกำเนิด :</strong>
+                    <span class="cert-label">คำรับรองของผู้ก่อกำเนิด :</span>
                     ข้าพเจ้าขอรับรองว่าได้ส่งมอบมูลฝอยติดเชื้อตามที่ระบุข้างต้นแล้ว
                     คัดแยกประเภท บรรจุ ติดป้าย และฉลากอย่างเหมาะสมตามข้อกำหนดของกฎหมาย
                 </p>
@@ -230,15 +241,15 @@
                 </table>
 
                 <p class="cert-text">
-                    <strong>คำรับรองของผู้ขนส่ง :</strong>
+                    <span class="cert-label">คำรับรองของผู้ขนส่ง :</span>
                     ข้าพเจ้าขอรับรองว่าได้รับมูลฝอยติดเชื้อตามที่ระบุข้างต้นแล้ว
                     และได้ขนส่งเป็นไปตามข้อกำหนดของกฎหมาย
                 </p>
                 <table class="confirm-meta">
                     <tr>
-                        <td width="50%"><strong>ชื่อตัวบรรจง</strong> {{ $tes_confirm_name }}</td>
+                        <td width="50%">ชื่อตัวบรรจง {{ $tes_confirm_name }}</td>
                         <td>
-                            <strong>ลายเซ็นต์</strong>
+                            ลายเซ็นต์
                             @if(!empty($tes_sign_src))
                                 <img class="sign-img-inline" src="{{ $tes_sign_src }}" alt="ลายเซ็น TES">
                             @else
@@ -250,31 +261,31 @@
             </div>
 
             <div class="sheet-foot">
-                <p class="section-title">สถานที่กำจัด {{ $factory_name }}</p>
+                <p class="section-title">สถานที่กำจัด : {{ $factory_name }}</p>
                 <div class="factory-meta">
                     @if($factory_address)
-                        ที่อยู่ {{ $factory_address }}
+                        <span class="lbl">ที่อยู่</span> {{ $factory_address }}
                         &nbsp;
                     @endif
-                    โทรศัพท์ {{ $factory_phone ?: '........................' }}
-                    &nbsp; โทรสาร {{ !empty($factory_fax) ? $factory_fax : '........................' }}
+                    <span class="lbl">โทรศัพท์</span> {{ $factory_phone ?: '........................' }}
+                    &nbsp; <span class="lbl">โทรสาร</span> {{ !empty($factory_fax) ? $factory_fax : '........................' }}
                 </div>
                 <p class="cert-text">
-                    <strong>คำรับรองของผู้กำจัด :</strong>
+                    <span class="cert-label">คำรับรองของผู้กำจัด :</span>
                     ข้าพเจ้าขอรับรองว่าได้รับมูลฝอยติดเชื้อตามที่ระบุข้างต้นนี้
                     ปริมาณสุทธิ <strong>{{ number_format($netKg, 2) }}</strong> กิโลกรัม
                 </p>
                 <table class="confirm-meta">
                     <tr>
                         <td width="34%">
-                            <strong>ชื่อตัวบรรจง</strong>
+                            ชื่อตัวบรรจง
                             {{ $fac_confirm_name !== '—' ? $fac_confirm_name : '' }}
                             @if($fac_confirm_name === '—')
                                 <span class="sign-line"></span>
                             @endif
                         </td>
                         <td width="33%">
-                            <strong>ลายเซ็นต์</strong>
+                            ลายเซ็นต์
                             @if(!empty($fac_sign_src))
                                 <img class="sign-img-inline" src="{{ $fac_sign_src }}" alt="ลายเซ็น ศูนย์">
                             @else
@@ -282,7 +293,7 @@
                             @endif
                         </td>
                         <td width="33%">
-                            <strong>ว.ด.ป. ที่รับมอบ</strong>
+                            ว.ด.ป. ที่รับมอบ
                             {{ $facDate !== '' ? $facDate : '' }}
                             @if($facDate === '')
                                 <span class="sign-line"></span>
