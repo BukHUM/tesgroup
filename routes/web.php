@@ -215,6 +215,12 @@ Route::middleware(['auth'])->group(function () {
             ->name('transactions.tor-chor.pdf');
         Route::get('/transactions/{transaction}/weight-receipt.pdf', [TorChorDocumentController::class, 'weightReceipt'])
             ->name('transactions.weight-receipt.pdf');
+        Route::get('/transactions/{transaction}/thermal-slip', [TorChorDocumentController::class, 'thermalSlip'])
+            ->name('transactions.thermal-slip');
+        Route::get('/transactions/{transaction}/thermal-slip/image', [TorChorDocumentController::class, 'thermalSlipImage'])
+            ->name('transactions.thermal-slip.image');
+        Route::get('/transactions/{transaction}/thermal-slip/download', [TorChorDocumentController::class, 'thermalSlipDownload'])
+            ->name('transactions.thermal-slip.download');
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
         Route::post('/transactions/{transaction}/complete-edit', [TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');

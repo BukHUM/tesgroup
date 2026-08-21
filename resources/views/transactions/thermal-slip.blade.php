@@ -1,0 +1,69 @@
+@extends('layouts.app')
+
+@section('title', 'สลิป thermal — '.$transaction->display_ref_no)
+
+@section('content')
+<div class="p-6">
+    <div class="mb-6">
+        <a href="{{ route('transactions.show', $transaction->id) }}"
+           class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
+            <i class="fas fa-arrow-left mr-2"></i>กลับรายละเอียดการขนส่ง
+        </a>
+        <h2 class="text-2xl font-bold text-gray-900">สลิป thermal (58mm)</h2>
+        <p class="mt-1 text-gray-600">
+            รหัสรายการ: <span class="font-medium text-gray-900">{{ $transaction->display_ref_no }}</span>
+            — รูปแบบเดียวกับที่พิมพ์จากแอปมือถือ
+        </p>
+    </div>
+
+    <div class="tes-thermal-slip-actions mb-4 flex flex-wrap gap-2">
+        <a href="{{ $downloadUrl }}"
+           class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 transition-colors"
+           download>
+            <i class="fas fa-download mr-2"></i>ดาวน์โหลด PNG
+        </a>
+        <button type="button"
+                onclick="window.print()"
+                class="inline-flex items-center rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 transition-colors">
+            <i class="fas fa-print mr-2"></i>พิมพ์
+        </button>
+        <a href="{{ $imageUrl }}"
+           target="_blank" rel="noopener"
+           class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+            <i class="fas fa-expand mr-2"></i>เปิดรูปเต็มจอ
+        </a>
+    </div>
+
+    <div class="tes-thermal-slip-preview overflow-auto rounded-lg border border-gray-200 bg-white p-3 shadow-sm max-w-md">
+        <img src="{{ $imageUrl }}"
+             alt="สลิป thermal {{ $transaction->display_ref_no }}"
+             class="mx-auto max-w-full block"
+             style="width: 288px;">
+    </div>
+    <p class="mt-3 text-sm text-gray-500">
+        กดพิมพ์แล้วเลือกเครื่องพิมพ์ — ถ้ามีเครื่อง thermal ให้เลือกขนาดกระดาษ 58mm หรือปรับขอบให้พอดีสลิป
+    </p>
+</div>
+
+<style>
+@media print {
+    .tes-page-header,
+    aside,
+    nav,
+    .tes-thermal-slip-actions,
+    a[href].inline-flex.items-center.text-sm {
+        display: none !important;
+    }
+    .tes-thermal-slip-preview {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        max-width: none !important;
+    }
+    .tes-thermal-slip-preview img {
+        width: 58mm !important;
+        max-width: 58mm !important;
+    }
+}
+</style>
+@endsection

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Services\Mobile\ThermalReceiptPngService;
 use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TorChorDocumentService;
@@ -17,6 +18,7 @@ class TorChorDocumentController extends Controller
     public function __construct(
         private readonly TorChorDocumentService $documents,
         private readonly ReportsHubService $reportsHub,
+        private readonly ThermalReceiptPngService $thermalReceipt,
     ) {}
 
     /** หน้ารายงาน: ค้นหารายการเพื่อพิมพ์เอกสาร ตช. */
@@ -120,6 +122,55 @@ class TorChorDocumentController extends Controller
         }
 
         return $this->documents->downloadWeightReceiptPdf($tx);
+    }
+
+    /** หน้าพรีวิวสลิป thermal 58mm (รูปแบบเดียวกับแอปมือถือ) */
+    public function thermalSlip(int $transaction): View
+    {
+        $tx = $this->documents->resolveTransaction($transaction);
+        if (! $tx) {
+            abort(404, 'ไม่พบรายการเก็บขน');
+        }
+
+        return view('transactions.thermal-slip', [
+            'transaction' => $tx,
+            'imageUrl' => route('transactions.thermal-slip.image', $tx->id),
+            'downloadUrl' => route('transactions.thermal-slip.download', $tx->id),
+        ]);
+    }
+
+    public function thermalSlipImage(int $transaction): Response
+    {
+        return $this->thermalSlipPngResponse($transaction, inline: true);
+    }
+
+    public function thermalSlipDownload(int $transaction): Response
+    {
+        return $this->thermalSlipPngResponse($transaction, inline: false);
+    }
+
+    private function thermalSlipPngResponse(int $transaction, bool $inline): Response
+    {
+        $tx = $this->documents->resolveTransaction($transaction);
+        if (! $tx) {
+            abort(404, 'ไม่พบรายการเก็บขน');
+        }
+
+        $binary = $this->thermalReceipt->renderPngBinary($tx);
+        if ($binary === null) {
+            abort(503, 'สร้างภาพสลิปไม่ได้ — ตรวจ GD / ฟอนต์บนเซิร์ฟเวอร์');
+        }
+
+        $filename = 'thermal-slip-'.preg_replace('/[^a-zA-Z0-9._-]+/', '-', $tx->display_ref_no).'.png';
+        $disposition = $inline
+            ? 'inline; filename="'.$filename.'"'
+            : 'attachment; filename="'.$filename.'"';
+
+        return response($binary, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => $disposition,
+            'Cache-Control' => 'private, max-age=60',
+        ]);
     }
 
     /**

@@ -95,6 +95,10 @@
                             <hr class="my-1 border-gray-100">
                             <a href="{{ route('transactions.weight-receipt.pdf', $transaction) }}"
                                target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ใบตรวจรับน้ำหนักรายถัง</a>
+                            <a href="{{ route('transactions.thermal-slip', $transaction) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                สลิป thermal (เหมือนแอป)
+                            </a>
                         </div>
                     </details>
                 </div>
@@ -117,6 +121,10 @@
                             <hr class="my-1 border-gray-100">
                             <a href="{{ route('transactions.weight-receipt.pdf', $transaction) }}"
                                target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ใบตรวจรับน้ำหนักรายถัง</a>
+                            <a href="{{ route('transactions.thermal-slip', $transaction) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                                สลิป thermal (เหมือนแอป)
+                            </a>
                         </div>
                     </details>
                 </div>
