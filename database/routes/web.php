@@ -191,6 +191,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/transactions/day-crew', [TransactionController::class, 'dayCrewLookup'])->name('transactions.day-crew');
         Route::get('/transactions/day-hospitals', [TransactionController::class, 'dayHospitalsLookup'])->name('transactions.day-hospitals');
         Route::get('/transactions/day-personnel', [TransactionController::class, 'dayPersonnelLookup'])->name('transactions.day-personnel');
+        Route::get('/transactions/personnel-directory', [TransactionController::class, 'personnelDirectoryLookup'])->name('transactions.personnel-directory');
         Route::resource('transactions', TransactionController::class);
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');

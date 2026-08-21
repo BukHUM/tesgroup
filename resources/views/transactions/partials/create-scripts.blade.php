@@ -12,6 +12,7 @@ const TX_WORKER_SLOT_COUNT = {{ (int) config('transaction.worker_form_slots', 3)
 const TX_DAY_CREW_LOOKUP_URL = @json(route('transactions.day-crew'));
 const TX_DAY_HOSPITALS_LOOKUP_URL = @json(route('transactions.day-hospitals'));
 const TX_DAY_PERSONNEL_LOOKUP_URL = @json(route('transactions.day-personnel'));
+const TX_PERSONNEL_DIRECTORY_URL = @json(route('transactions.personnel-directory'));
 const TX_DAY_CREW_EXCLUDE_ID = @json($txDayCrewExcludeId);
 document.addEventListener('DOMContentLoaded', function() {
     // ตั้งค่า Flatpickr สำหรับ doc_date
@@ -171,7 +172,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // ข้อมูลทั้งหมด (จาก PHP)
     const allHospitals = {!! json_encode($hospitals) !!};
     const allFactories = {!! json_encode($factories) !!};
-    const allUsers = {!! json_encode($users) !!};
+    const allUsersSeed = {!! json_encode($users) !!};
+    let allUsers = Array.isArray(allUsersSeed) ? allUsersSeed.slice() : [];
     const allCars = {!! json_encode($cars ?? []) !!};
     const allRoutes = {!! json_encode($parentZoneRoutes) !!};
 
@@ -1304,6 +1306,12 @@ document.addEventListener('DOMContentLoaded', function() {
         syncRouteUi();
         const { routeId, regionId } = getSelectedRouteContext();
 
+        if (routeId > 0) {
+            refreshPersonnelDirectoryForRoute(routeId);
+        } else {
+            personnelDirectoryRouteId = null;
+        }
+
         if (!TX_HOSPITAL_LOCKED) {
             const hid = document.getElementById('hospital_id');
             if (hid && hid.value) {
@@ -1375,8 +1383,85 @@ document.addEventListener('DOMContentLoaded', function() {
         return userDepartmentIdSet(user).has(normalizeDeptId(depId));
     }
 
-    const allDrivers = allUsers.filter(user => userHasDepartment(user, DEPT_DRIVER));
-    const baseCollectionWorkers = allUsers.filter(user => userHasDepartment(user, DEPT_COLLECTION_WORKER));
+    let allDrivers = [];
+    let baseCollectionWorkers = [];
+    let personnelDirectoryFetchToken = 0;
+    let personnelDirectoryRouteId = null;
+
+    function rebuildPersonnelPools() {
+        allDrivers = allUsers.filter(user => userHasDepartment(user, DEPT_DRIVER));
+        baseCollectionWorkers = allUsers.filter(user => userHasDepartment(user, DEPT_COLLECTION_WORKER));
+    }
+
+    function upsertPersonnelDirectory(freshUsers) {
+        if (!Array.isArray(freshUsers) || freshUsers.length === 0) {
+            rebuildPersonnelPools();
+            return;
+        }
+        const byId = new Map(allUsers.map(user => [String(user.id), user]));
+        freshUsers.forEach(user => {
+            if (user && user.id != null) {
+                byId.set(String(user.id), user);
+            }
+        });
+        allUsers = Array.from(byId.values());
+        rebuildPersonnelPools();
+    }
+
+    async function refreshPersonnelDirectoryForRoute(routeId) {
+        const id = parseInt(routeId, 10) || 0;
+        if (id < 1) {
+            return;
+        }
+        if (personnelDirectoryRouteId === id) {
+            return;
+        }
+
+        const token = ++personnelDirectoryFetchToken;
+        const params = new URLSearchParams({ route_parent_zone_id: String(id) });
+        try {
+            const response = await fetch(TX_PERSONNEL_DIRECTORY_URL + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!response.ok || token !== personnelDirectoryFetchToken) {
+                return;
+            }
+            const data = await response.json();
+            if (token !== personnelDirectoryFetchToken) {
+                return;
+            }
+            upsertPersonnelDirectory(data.users || []);
+            personnelDirectoryRouteId = id;
+            if (driverHidden && driverHidden.value) {
+                const d = allDrivers.find(x => String(x.id) === String(driverHidden.value));
+                if (!d || !personnelMatchesRoute(d)) {
+                    driverHidden.value = '';
+                    if (driverSearch) driverSearch.value = '';
+                }
+            }
+            for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
+                const wh = document.getElementById('worker_id' + i);
+                const ws = document.getElementById('worker_search' + i);
+                if (!wh || !wh.value) continue;
+                const w = allUsers.find(x => String(x.id) === String(wh.value));
+                if (!w || !personnelMatchesRoute(w)) {
+                    wh.value = '';
+                    if (ws) ws.value = '';
+                }
+            }
+            if (driverSearch) {
+                const driverDd = document.getElementById('driver_dropdown');
+                if (driverDd && !driverDd.classList.contains('hidden')) {
+                    driverSearch.dispatchEvent(new Event('input'));
+                }
+            }
+            refreshWorkerDropdowns();
+        } catch (err) {
+            console.warn('personnel-directory lookup failed', err);
+        }
+    }
+
+    rebuildPersonnelPools();
 
     function selectedTripNo() {
         const raw = tripNoSelect && tripNoSelect.value ? parseInt(tripNoSelect.value, 10) : 1;
@@ -2243,9 +2328,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 noResultsDiv.className = 'p-8 text-center text-gray-500';
                 
                 let tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID หรือชื่อบางส่วน';
-                if (type === 'driver' || type === 'worker') {
-                    tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID, ชื่อ, ชื่อผู้ใช้ หรือรหัสผู้ใช้';
-                } else if (type === 'route') {
+                if (type === 'route') {
                     tipText = 'เคล็ดลับ: ลองค้นหาด้วยชื่อสายงาน หรือภูมิภาค';
                 } else if (type === 'hospital') {
                     const ctx = getSelectedRouteContext();
@@ -2258,9 +2341,17 @@ document.addEventListener('DOMContentLoaded', function() {
                         ? 'ไม่พบโรงกำจัดที่ค้นหา — ลองค้นหาด้วยชื่อบางส่วน'
                         : 'ไม่มีโรงกำจัดที่ผูกกับโรงพยาบาลนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
                 } else if (type === 'driver') {
-                    tipText = 'ไม่มีคนขับในสายนี้ หรือถูกมอบหมายในรายการอื่นวันนี้แล้ว — ลองค้นหาด้วยชื่อ/รหัส';
+                    const ctx = getSelectedRouteContext();
+                    tipText = !ctx.routeId
+                        ? 'เลือกสายงานก่อน — ช่องนี้แสดงเฉพาะตำแหน่งพนักงานขับรถ (501)'
+                        : 'ช่องนี้เฉพาะพนักงานขับรถ (501) ในสายที่เลือก — พนักงานเก็บขนให้เลือกที่ช่องพนักงานด้านล่าง หรือลองค้นหาด้วยชื่อ/รหัส';
                 } else if (type === 'worker') {
-                    tipText = 'ไม่มีพนักงานเก็บขนในสายนี้ หรือถูกมอบหมายในรายการอื่นวันนี้แล้ว — ลองค้นหาด้วยชื่อ/รหัส';
+                    const ctx = getSelectedRouteContext();
+                    tipText = !ctx.routeId
+                        ? 'เลือกสายงานก่อน — ช่องนี้แสดงเฉพาะตำแหน่งพนักงานเก็บขน (101) ที่ผูกสายนี้'
+                        : 'ช่องนี้เฉพาะพนักงานเก็บขน (101) ในสายที่เลือก — ลองค้นหาชื่อ เช่น นายเก็บ / รหัส DRIVER002 หรือรีเฟรชหน้าหากเพิ่งเพิ่มพนักงาน';
+                } else if (type === 'car') {
+                    tipText = 'ไม่มีรถในสายนี้ หรือถูกล็อกกับทีมเที่ยวอื่น — ลองค้นหาทะเบียน';
                 }
                 
                 noResultsDiv.innerHTML = `

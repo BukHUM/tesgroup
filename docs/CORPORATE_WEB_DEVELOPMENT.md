@@ -35,6 +35,8 @@
 
 ## 2. URL และ ENV
 
+**คู่มือตั้งค่าโดเมน/prefix แยก WTMS ↔ Corporate (ops):** [`WTMS_CORPORATE_URL_SETUP.md`](./WTMS_CORPORATE_URL_SETUP.md)
+
 ### 2.1 คีย์ที่ต้องมี
 
 | ENV | ความหมาย | ตัวอย่าง |
@@ -248,3 +250,4 @@ location ^~ /livewire/ {
 | 2026-07-31 | C1–C3: config/routes/migrations, Filament CRUD + settings, Blade public, feature tests |
 | 2026-07-31 | CMS backend ปรับให้สอดคล้อง WTMS: permissions/audit/actors, dashboard, publish gate, nav |
 | 2026-08-17 | บันทึกอาการ CMS หน้าขาวจาก livewire.js 404 + วิธี publish assets / nginx `^~ /livewire/` |
+| 2026-08-17 | ลิงก์คู่มือ [`WTMS_CORPORATE_URL_SETUP.md`](./WTMS_CORPORATE_URL_SETUP.md) |

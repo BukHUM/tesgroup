@@ -32,6 +32,7 @@
         <p class="mb-3 flex items-center gap-1.5 text-sm font-medium text-violet-700">
             <i class="fas fa-id-card text-xs"></i>คนขับรถ
         </p>
+        <p class="mb-2 text-xs text-gray-500">แสดงเฉพาะตำแหน่ง <span class="font-medium text-gray-700">พนักงานขับรถ (501)</span> ที่ผูกสายงานที่เลือก — ไม่รวมพนักงานเก็บขน</p>
         <x-transaction-form-field label="เลือกคนขับ" :required="true" for="driver_search">
             <div class="relative">
                 <input type="text" id="driver_search" name="driver_search"
@@ -60,6 +61,7 @@
         <p class="mb-3 flex items-center gap-1.5 text-sm font-medium text-violet-700">
             <i class="fas fa-hard-hat text-xs"></i>พนักงานเก็บขน
         </p>
+        <p class="mb-2 text-xs text-gray-500">แสดงเฉพาะตำแหน่ง <span class="font-medium text-gray-700">พนักงานเก็บขน (101)</span> ในสายงานที่เลือก — ค้นหาด้วยชื่อหรือรหัส เช่น DRIVER002</p>
         <div class="space-y-4">
             @for($i = 1; $i <= (int) config('transaction.worker_form_slots', 3); $i++)
                 <x-transaction-form-field label="พนักงาน {{ $i }}" for="worker_search{{ $i }}">

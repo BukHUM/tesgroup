@@ -25,6 +25,8 @@ class TransactionTankcarWebLabelTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('1. ขยะโยน', $html);
+        $this->assertStringContainsString('พนักงานขับรถ (501)', $html);
+        $this->assertStringContainsString('พนักงานเก็บขน (101)', $html);
         $this->assertStringNotContainsString('เก็บถุงติดเชื้อ', $html);
     }
 

@@ -245,6 +245,28 @@ class TransactionController extends Controller
     }
 
     /**
+     * รายชื่อบุคลากรสำหรับฟอร์มรายการเก็บขน (รีเฟรชหลังเพิ่งเพิ่ม/ผูกสายงาน โดยไม่ต้อง reload หน้า)
+     */
+    public function personnelDirectoryLookup(Request $request): JsonResponse
+    {
+        $request->validate([
+            'route_parent_zone_id' => 'nullable|integer|exists:tb_parent_zone,id',
+        ]);
+
+        $users = $this->usersForTransactionForm();
+        if ($request->filled('route_parent_zone_id')) {
+            $routeId = (int) $request->input('route_parent_zone_id');
+            $users = $users
+                ->filter(fn (array $user) => in_array($routeId, $user['work_route_ids'], true))
+                ->values();
+        }
+
+        return response()->json([
+            'users' => $users->values()->all(),
+        ]);
+    }
+
+    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request, TransactionRecurrenceService $recurrence, TransactionRecurrenceSeriesService $seriesService)
@@ -1774,7 +1796,7 @@ class TransactionController extends Controller
     {
         return User::active()
             ->select('id', 'full_name', 'user_level', 'uname', 'user_code')
-            ->with(['workRoutes:id', 'departments:dep_id'])
+            ->with(['workRoutes:id', 'departments:id,dep_id'])
             ->orderBy('full_name', 'asc')
             ->get()
             ->map(fn (User $user) => [
