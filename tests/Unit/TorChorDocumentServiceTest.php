@@ -111,6 +111,7 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertNotNull($payload['hos_sign_src']);
         $this->assertNotNull($payload['tes_sign_src']);
         $this->assertStringStartsWith('data:image/png;base64,', (string) $payload['hos_sign_src']);
+        $this->assertSame(1, $service->pageCount($tx, 'doc011'));
 
         $response = $service->downloadPdf($tx, 'doc011');
         $this->assertSame(200, $response->getStatusCode());
@@ -128,6 +129,9 @@ class TorChorDocumentServiceTest extends TestCase
             ['ตช.01/1', 'ตช.01/2', 'ตช.02', 'ตช.03', 'ตช.04', 'ตช.05'],
             array_map(fn ($p) => $p['meta']['code'], $payload['pages'])
         );
+
+        $this->assertSame(1, $service->pageCount($tx, 'doc011'), 'ฉบับเดียวต้องพอดี 1 หน้า');
+        $this->assertSame(6, $service->pageCount($tx, null), 'ชุดครบต้องได้ 6 หน้า (ฉบับละ 1)');
 
         $response = $service->downloadAllPdf($tx);
         $this->assertSame(200, $response->getStatusCode());

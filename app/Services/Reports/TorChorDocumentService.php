@@ -268,6 +268,17 @@ class TorChorDocumentService
     }
 
     /**
+     * จำนวนหน้า PDF หลัง render (ใช้ตรวจว่าฉบับละ 1 หน้า / ชุดละ 6 หน้า)
+     */
+    public function pageCount(Transaction $tx, ?string $docCode = null): int
+    {
+        $pdf = $this->makePdf($this->buildPayload($tx, $docCode));
+        $pdf->output();
+
+        return (int) $pdf->getDomPDF()->getCanvas()->get_page_count();
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     private function makePdf(array $payload): DomPdfWrapper

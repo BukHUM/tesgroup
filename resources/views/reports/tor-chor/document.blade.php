@@ -20,85 +20,91 @@
 
         @page {
             size: A5 landscape;
-            margin: 6mm 7mm 5mm 7mm;
+            margin: 4mm 5mm 3.5mm 5mm;
         }
 
         * { box-sizing: border-box; }
 
         body {
             font-family: thsarabun, DejaVu Sans, sans-serif;
-            font-size: 10.5pt;
+            font-size: 9.5pt;
             color: #111;
             margin: 0;
             padding: 0;
-            line-height: 1.3;
+            line-height: 1.2;
         }
 
         .page {
             page-break-after: always;
-            position: relative;
+            page-break-inside: avoid;
+            overflow: hidden;
         }
         .page:last-child { page-break-after: auto; }
 
+        .top-row {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1px;
+        }
+        .top-row td { vertical-align: top; padding: 0; }
         .doc-no-block {
             text-align: right;
-            font-size: 10pt;
-            line-height: 1.25;
-            margin-bottom: 2px;
+            font-size: 9pt;
+            line-height: 1.15;
+            white-space: nowrap;
         }
-        .doc-no-block .code { font-weight: bold; font-size: 11pt; }
+        .doc-no-block .code { font-weight: bold; font-size: 10pt; }
 
         .title-wrap {
             text-align: center;
-            margin: 0 0 3px;
-            padding: 2px 4px;
+            margin: 0 0 2px;
+            padding: 0;
         }
         .title-wrap h1 {
-            font-size: 12.5pt;
+            font-size: 11pt;
             font-weight: bold;
             margin: 0;
-            line-height: 1.25;
+            line-height: 1.15;
         }
 
         .company-line {
-            font-size: 10pt;
-            margin: 0 0 4px;
-            padding-bottom: 2px;
+            font-size: 9pt;
+            margin: 0 0 2px;
+            padding-bottom: 1px;
             border-bottom: 1px solid #333;
         }
 
-        .veh-table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 4px; }
-        .veh-table td { padding: 1px 2px; vertical-align: top; }
+        .veh-table { width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 2px; }
+        .veh-table td { padding: 0 2px; vertical-align: top; }
 
         .cert-text {
-            font-size: 9.5pt;
-            margin: 0 0 3px;
-            line-height: 1.3;
+            font-size: 8.5pt;
+            margin: 1px 0 1px;
+            line-height: 1.15;
         }
 
-        table.grid { width: 100%; border-collapse: collapse; margin: 0 0 4px; font-size: 9.5pt; }
-        table.grid th, table.grid td { border: 1px solid #333; padding: 2px 3px; vertical-align: middle; }
+        table.grid { width: 100%; border-collapse: collapse; margin: 0 0 2px; font-size: 8.5pt; }
+        table.grid th, table.grid td { border: 1px solid #333; padding: 1px 2px; vertical-align: middle; }
         table.grid th {
             font-weight: bold;
             text-align: center;
-            font-size: 9pt;
-            line-height: 1.2;
+            font-size: 8pt;
+            line-height: 1.1;
         }
         .right { text-align: right; }
         .center { text-align: center; }
-        .small { font-size: 8.5pt; color: #333; }
 
         .sign-img {
-            max-height: 32px;
-            max-width: 110px;
+            max-height: 22px;
+            max-width: 90px;
             height: auto;
             width: auto;
             display: block;
             margin: 0 auto;
         }
         .sign-img-inline {
-            max-height: 28px;
-            max-width: 100px;
+            max-height: 20px;
+            max-width: 85px;
             height: auto;
             width: auto;
             vertical-align: middle;
@@ -106,17 +112,18 @@
         }
         .sign-line {
             display: inline-block;
-            min-width: 90px;
+            min-width: 70px;
             border-bottom: 1px dotted #555;
-            height: 18px;
+            height: 12px;
             vertical-align: bottom;
         }
 
-        .confirm-meta { width: 100%; border-collapse: collapse; font-size: 10pt; margin-top: 2px; }
-        .confirm-meta td { padding: 1px 3px; vertical-align: middle; }
+        .confirm-meta { width: 100%; border-collapse: collapse; font-size: 9pt; margin-top: 0; }
+        .confirm-meta td { padding: 0 2px; vertical-align: middle; }
 
-        .disposal-box { margin-top: 2px; }
-        .section-title { font-weight: bold; font-size: 10.5pt; margin: 0 0 1px; }
+        .disposal-box { margin-top: 1px; }
+        .section-title { font-weight: bold; font-size: 9.5pt; margin: 0; }
+        .factory-meta { font-size: 8pt; line-height: 1.15; }
     </style>
 </head>
 <body>
@@ -127,10 +134,15 @@
         $facDate = $fac_confirm_at !== '—' ? $fac_confirm_at : ($visit_date ?: '');
     @endphp
     <div class="page">
-        <div class="doc-no-block">
-            เลขที่ <strong>{{ $doc_no }}</strong><br>
-            <span class="code">{{ $meta['code'] }}</span>
-        </div>
+        <table class="top-row">
+            <tr>
+                <td></td>
+                <td class="doc-no-block" style="width:28%">
+                    เลขที่ <strong>{{ $doc_no }}</strong>
+                    &nbsp; <span class="code">{{ $meta['code'] }}</span>
+                </td>
+            </tr>
+        </table>
 
         <div class="title-wrap">
             <h1>{{ $meta['title'] }} {{ $meta['copy_note'] }}</h1>
@@ -201,12 +213,7 @@
             <tbody>
                 <tr>
                     <td class="center">{{ $doc_date }}</td>
-                    <td>
-                        {{ $hospital_name }}
-                        @if($hospital_address)
-                            <div class="small">{{ $hospital_address }}</div>
-                        @endif
-                    </td>
+                    <td>{{ $hospital_name }}</td>
                     <td class="center">{{ $time_in }}</td>
                     <td class="center">{{ $time_out }}</td>
                     <td class="right">{{ number_format((float) $total_weight, 2) }}</td>
@@ -243,15 +250,16 @@
 
         <div class="disposal-box">
             <p class="section-title">สถานที่กำจัด {{ $factory_name }}</p>
-            @if($factory_address)
-                <div class="small">ที่อยู่ {{ $factory_address }}</div>
-            @endif
-            <div class="small">
+            <div class="factory-meta">
+                @if($factory_address)
+                    ที่อยู่ {{ $factory_address }}
+                    &nbsp;
+                @endif
                 โทรศัพท์ {{ $factory_phone ?: '........................' }}
                 &nbsp; โทรสาร {{ !empty($factory_fax) ? $factory_fax : '........................' }}
             </div>
 
-            <p class="cert-text" style="margin-top:4px">
+            <p class="cert-text">
                 <strong>คำรับรองของผู้กำจัด :</strong>
                 ข้าพเจ้าขอรับรองว่าได้รับมูลฝอยติดเชื้อตามที่ระบุข้างต้นนี้
                 ปริมาณสุทธิ <strong>{{ number_format($netKg, 2) }}</strong> กิโลกรัม
