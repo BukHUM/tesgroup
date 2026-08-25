@@ -156,7 +156,7 @@ flowchart TD
 | กฎ | รายละเอียด |
 |----|-------------|
 | Primary row | รายการที่ `doc_date = วันปลายทาง` และ `hospital_id` เดียวกัน, `inactive=0`, ยังไม่ `completed_at` — **เลือกรายการที่มี `recurrence_series_id` / สร้างล่วงหน้าก่อน** ถ้ามีหลายแถวให้กำหนด tie-break (เช่น `time_in` เร็วสุด, หรือ `id` น้อยสุด) |
-| หมายเหตุบน primary | append ใน `note` (หรือฟิลด์ใหม่) เช่น `[รวมรายการ] จาก #ref วันที่ YYYY-MM-DD โดย {ชื่อพนักงาน} เมื่อ {datetime}` |
+| หมายเหตุบน primary | append ใน `note` เช่น `[รวมรายการ] จาก TN-xxxx (dd/mm), TN-yyyy (dd/mm) และอีก N รายการ โดย {ชื่อพนักงาน} เมื่อ {datetime} ({เหตุผล})` — **หนึ่ง batch = หนึ่งบรรทัด** (`App\Support\BacklogMergeNote`) และคุมความยาวไม่ให้เกิน varchar(255) ด้วย `App\Support\TransactionNote` (บรรทัดเก่าที่ถูกตัดขึ้น `…` — รายละเอียดเต็มอยู่ใน resolution log) |
 | Source row | ตั้ง `inactive=1` **หรือ** ฟิลด์ `backlog_resolved_at` + `merged_into_transaction_id` — **ไม่นับใน backlog** แต่ยัง audit ได้ |
 | ไม่ merge ถ้า target locked | ถ้ารายการปลายทาง `completed_at` / เริ่มดำเนินการแล้ว → แจ้ง error / ให้เลือกวันอื่น |
 | Recurrence | merge **หลายรายการพร้อมกันได้** — แต่ละ source บันทึก log แยกแถว (group ด้วย `batch_id`) |

@@ -7,11 +7,13 @@ use App\Models\TransactionBacklogResolution;
 use App\Models\TransactionWorker;
 use App\Models\User;
 use App\Support\AuditLogRecorder;
+use App\Support\BacklogMergeNote;
 use App\Support\BacklogResolutionPolicy;
 use App\Support\TransactionBacklogReason;
 use App\Support\TransactionBacklogScope;
 use App\Support\TransactionEditEligibility;
 use App\Support\TransactionListStatus;
+use App\Support\TransactionNote;
 use App\Support\TransactionRefNo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -76,7 +78,7 @@ class TransactionBacklogResolutionService
         $allowInProgressCancel = $action === 'cancel'
             && BacklogResolutionPolicy::canForceCancelInProgress($resolver);
 
-        /** @var array<string, Transaction> $batchTargets hospital_id|date => primary row */
+        /** @var array<string, array{target: Transaction, base_note: string, refs: list<string>}> $batchTargets hospital_id|date => ปลายทาง + หมายเหตุเดิมก่อน batch นี้ */
         $batchTargets = [];
 
         /** @var list<array{source_id: int, result: array<string, mixed>}> $pendingNotifications */
@@ -261,7 +263,7 @@ class TransactionBacklogResolutionService
     }
 
     /**
-     * @param  array<string, Transaction>  $batchTargets
+     * @param  array<string, array{target: Transaction, base_note: string, refs: list<string>}>  $batchTargets
      * @return array<string, mixed>
      */
     private function applyMerge(
@@ -276,19 +278,45 @@ class TransactionBacklogResolutionService
         array &$batchTargets,
     ): array {
         $cacheKey = $source->hospital_id.'|'.$targetDocDate->toDateString();
-        $target = $batchTargets[$cacheKey] ?? $this->findPrimaryTarget($source, $targetDocDate);
-
+        $state = $batchTargets[$cacheKey] ?? null;
         $storedAction = $action;
-        if (! $target) {
-            $target = $this->createMergeTarget($source, $targetDocDate, $resolver, $reasonCode, $reasonNote);
-            $storedAction = 'reschedule';
-        } else {
-            $this->appendMergeNote($target, $source, $resolver, $reasonCode, $reasonNote);
-            $target->update_by = $resolver->id;
-            $target->save();
+
+        if ($state === null) {
+            $target = $this->findPrimaryTarget($source, $targetDocDate);
+            if (! $target) {
+                $target = $this->createMergeTarget($source, $targetDocDate, $resolver);
+                $storedAction = 'reschedule';
+            }
+
+            $state = [
+                'target' => $target,
+                'base_note' => trim((string) ($target->note ?? '')),
+                'refs' => [],
+            ];
         }
 
-        $batchTargets[$cacheKey] = $target;
+        $target = $state['target'];
+        $state['refs'][] = BacklogMergeNote::refLabel(
+            TransactionRefNo::display($source->ref_no, $source->id),
+            $source->doc_date?->format('d/m'),
+        );
+
+        $baseNote = $state['base_note'];
+        $target->note = TransactionNote::appendLine(
+            $baseNote,
+            BacklogMergeNote::line(
+                $state['refs'],
+                trim((string) ($resolver->full_name ?: $resolver->uname)),
+                TransactionBacklogReason::label($reasonCode),
+                $reasonNote,
+                now()->format('Y-m-d H:i'),
+                TransactionNote::MAX_LENGTH - ($baseNote === '' ? 0 : mb_strlen($baseNote) + 1),
+            ),
+        );
+        $target->update_by = $resolver->id;
+        $target->save();
+
+        $batchTargets[$cacheKey] = $state;
 
         $now = now();
         $source->inactive = 1;
@@ -359,8 +387,6 @@ class TransactionBacklogResolutionService
         Transaction $source,
         Carbon $targetDocDate,
         User $resolver,
-        string $reasonCode,
-        ?string $reasonNote,
     ): Transaction {
         $payload = [
             'inactive' => 0,
@@ -372,7 +398,7 @@ class TransactionBacklogResolutionService
             'driver_id' => $source->driver_id,
             'car_id' => $source->car_id,
             'waste_type_id' => $source->waste_type_id,
-            'note' => $this->mergeNoteLine($source, $resolver, $reasonCode, $reasonNote),
+            'note' => null,
             'created_by' => $resolver->id,
             'update_by' => $resolver->id,
             'time_in' => $source->time_in,
@@ -403,37 +429,6 @@ class TransactionBacklogResolutionService
                 'inactive' => 0,
             ]);
         }
-    }
-
-    private function appendMergeNote(
-        Transaction $target,
-        Transaction $source,
-        User $resolver,
-        string $reasonCode,
-        ?string $reasonNote,
-    ): void {
-        $line = $this->mergeNoteLine($source, $resolver, $reasonCode, $reasonNote);
-        $existing = trim((string) ($target->note ?? ''));
-        $target->note = $existing === '' ? $line : $existing."\n".$line;
-    }
-
-    private function mergeNoteLine(
-        Transaction $source,
-        User $resolver,
-        string $reasonCode,
-        ?string $reasonNote,
-    ): string {
-        $ref = TransactionRefNo::display($source->ref_no, $source->id);
-        $oldDate = $source->doc_date?->format('Y-m-d') ?? '-';
-        $name = trim((string) ($resolver->full_name ?: $resolver->uname));
-        $reason = TransactionBacklogReason::label($reasonCode);
-        $line = "[รวมรายการ] จาก {$ref} วันที่ {$oldDate} โดย {$name} เมื่อ ".now()->format('Y-m-d H:i')." ({$reason})";
-
-        if ($reasonNote !== null && trim($reasonNote) !== '') {
-            $line .= ' — '.trim($reasonNote);
-        }
-
-        return $line;
     }
 
     private function storeResolution(

@@ -17,11 +17,13 @@ class TransactionBacklogResolutionTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
-
-        if (! in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
-            $this->markTestSkipped('Backlog resolution DB tests require MySQL.');
+        // ต้องเช็คก่อน parent::setUp() — migration ของโปรเจกต์รันได้เฉพาะ MySQL
+        $connection = $_ENV['DB_CONNECTION'] ?? $_SERVER['DB_CONNECTION'] ?? getenv('DB_CONNECTION');
+        if (! in_array((string) $connection, ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Backlog resolution DB tests require MySQL (phpunit.mysql.xml).');
         }
+
+        parent::setUp();
     }
 
     protected function tearDown(): void
@@ -100,6 +102,48 @@ class TransactionBacklogResolutionTest extends TestCase
         $this->assertSame((int) $target->id, (int) $result['resolutions'][0]['target_transaction_id']);
     }
 
+    public function test_merge_batch_keeps_note_within_column_limit(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-14 10:00:00'));
+
+        [$user, $firstSource] = $this->seedBacklogTransaction(docDate: '2026-06-01');
+        $sourceIds = [$firstSource->id];
+        foreach (['2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05', '2026-06-08', '2026-06-09'] as $docDate) {
+            $sourceIds[] = $this->makeTransaction($user, $firstSource->hospital_id, $docDate)->id;
+        }
+
+        $target = $this->makeTransaction($user, $firstSource->hospital_id, '2026-06-14');
+        $target->note = 'ห้ามเข้าก่อน 09:00 — โทรแจ้งเจ้าหน้าที่ก่อน';
+        $target->save();
+
+        $result = app(TransactionBacklogResolutionService::class)->apply(
+            $sourceIds,
+            'merge_to_today',
+            'customer_postpone',
+            null,
+            null,
+            $user,
+            'web',
+            sendLine: false,
+        );
+
+        $this->assertSame(7, $result['processed']);
+
+        $target->refresh();
+        $note = (string) $target->note;
+
+        $this->assertLessThanOrEqual(255, mb_strlen($note));
+        $this->assertStringContainsString('[รวมรายการ]', $note);
+        $this->assertStringContainsString('ลูกค้าเลื่อนนัด', $note);
+        $this->assertStringContainsString('และอีก 1 รายการ', $note);
+        // ทุก source ต้องชี้มาที่ปลายทางเดียวกัน — ไม่มีบรรทัดหมายเหตุซ้ำต่อรายการ
+        $this->assertSame(1, mb_substr_count($note, '[รวมรายการ]'));
+        $this->assertSame(
+            7,
+            Transaction::query()->where('merged_into_transaction_id', $target->id)->count()
+        );
+    }
+
     /**
      * @return array{0: User, 1: Transaction}
      */
@@ -118,10 +162,15 @@ class TransactionBacklogResolutionTest extends TestCase
             $this->markTestSkipped('Requires seeded hospital.');
         }
 
-        $source = Transaction::create([
+        return [$user, $this->makeTransaction($user, $hospital->id, $docDate)];
+    }
+
+    private function makeTransaction(User $user, int $hospitalId, string $docDate): Transaction
+    {
+        return Transaction::create([
             'inactive' => 0,
             'doc_date' => $docDate,
-            'hospital_id' => $hospital->id,
+            'hospital_id' => $hospitalId,
             'factory_id' => 1,
             'driver_id' => $user->id,
             'car_id' => 1,
@@ -132,7 +181,5 @@ class TransactionBacklogResolutionTest extends TestCase
             'time_in' => '080000',
             'time_out' => '090000',
         ]);
-
-        return [$user, $source];
     }
 }
