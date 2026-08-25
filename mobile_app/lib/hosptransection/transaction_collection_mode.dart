@@ -4,8 +4,10 @@ class TransactionCollectionMode {
 
   static const bagVirtualQrcode = '01-0000000';
   static const bagDisplayLabel = 'ถุงติดเชื้อ';
-  /// ป้ายแสดงบน UI หน้าชั่ง/ตารางรอบ (ขยะโยน)
-  static const bagUiLabel = 'ขยะโยน';
+  /// ป้ายแสดงบน UI หน้าชั่ง/ตารางรอบ
+  static const bagUiLabel = bagDisplayLabel;
+  /// ป้ายเก่าในรายการที่บันทึกไว้แล้ว — ยังต้องรู้จักตอนแสดงผล
+  static const bagLegacyUiLabel = 'ขยะโยน';
   /// คอลัมน์รหัสในตารางสรุป — ถุงไม่มี QR จึงแสดงค่านี้
   static const bagCodeDisplay = '000';
 
@@ -28,8 +30,10 @@ class TransactionCollectionMode {
     return q == bagVirtualQrcode ||
         q == bagDisplayLabel ||
         q == bagUiLabel ||
+        q == bagLegacyUiLabel ||
         q.startsWith(bagDisplayLabel) ||
-        q.startsWith(bagUiLabel);
+        q.startsWith(bagUiLabel) ||
+        q.startsWith(bagLegacyUiLabel);
   }
 
   static String bagRoundLabel(int bagCount) {
@@ -40,7 +44,7 @@ class TransactionCollectionMode {
     return '$bagUiLabel x$n';
   }
 
-  /// ป้ายแสดงบน UI — ขยะโยน (รวมข้อมูลเก่า ถุงติดเชื้อ / 01-0000000 / x1)
+  /// ป้ายแสดงบน UI — ถุงติดเชื้อ (รวมข้อมูลเก่า ขยะโยน / 01-0000000 / x1)
   static String bagRoundDisplayLabel(String? label) {
     final q = (label ?? '').trim();
     if (q.isEmpty || isBagDetailQrcode(q)) {

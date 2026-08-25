@@ -35,11 +35,15 @@ void main() {
       TransactionCollectionMode.isBagDetailQrcode('01-0000123'),
       isFalse,
     );
+    expect(
+      TransactionCollectionMode.isBagDetailQrcode('ขยะโยน'),
+      isTrue,
+    );
   });
 
   test('bagCountFromLabel parses round labels', () {
-    expect(TransactionCollectionMode.bagRoundLabel(1), 'ขยะโยน');
-    expect(TransactionCollectionMode.bagRoundLabel(3), 'ขยะโยน x3');
+    expect(TransactionCollectionMode.bagRoundLabel(1), 'ถุงติดเชื้อ');
+    expect(TransactionCollectionMode.bagRoundLabel(3), 'ถุงติดเชื้อ x3');
     expect(TransactionCollectionMode.bagCountFromLabel('ถุงติดเชื้อ x3'), 3);
     expect(TransactionCollectionMode.bagCountFromLabel('ถุงติดเชื้อ'), 1);
     expect(TransactionCollectionMode.bagCountFromLabel('ขยะโยน'), 1);
@@ -47,15 +51,19 @@ void main() {
     expect(TransactionCollectionMode.bagCountFromLabel('01-0000123'), 0);
     expect(
       TransactionCollectionMode.bagRoundDisplayLabel('ถุงติดเชื้อ x1'),
-      'ขยะโยน',
+      'ถุงติดเชื้อ',
     );
     expect(
       TransactionCollectionMode.bagRoundDisplayLabel('01-0000000'),
-      'ขยะโยน',
+      'ถุงติดเชื้อ',
     );
     expect(
       TransactionCollectionMode.bagRoundDisplayLabel('ถุงติดเชื้อ x3'),
-      'ขยะโยน',
+      'ถุงติดเชื้อ',
+    );
+    expect(
+      TransactionCollectionMode.bagRoundDisplayLabel('ขยะโยน'),
+      'ถุงติดเชื้อ',
     );
   });
 }

@@ -298,7 +298,7 @@ void main() {
     expect(ui.showCollect, isTrue);
     expect(ui.enableCollect, isTrue);
     expect(ui.collectLabel, 'ชั่งถุง');
-    expect(ui.collectSubtitle, 'ขยะโยน · จำนวน 10 ถุง');
+    expect(ui.collectSubtitle, 'ถุงติดเชื้อ · จำนวน 10 ถุง');
   });
 
   test('readOnlyMonitor hides all actions', () {

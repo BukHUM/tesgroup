@@ -25,10 +25,10 @@ void main() {
     expect(summary.totalBags, 5);
     expect(summary.totalRounds, 2);
     expect(summary.totalWeightKg, 35.75);
-    expect(summary.rounds.first.label, 'ขยะโยน');
+    expect(summary.rounds.first.label, 'ถุงติดเชื้อ');
   });
 
-  test('BagWeighRoundSummary shows ขยะโยน for virtual tank and x1 labels', () {
+  test('BagWeighRoundSummary shows ถุงติดเชื้อ for virtual tank and x1 labels', () {
     final summary = BagWeighRoundSummary.fromLines([
       HospTransectionModel(
         qrcode: '01-0000000',
@@ -44,7 +44,7 @@ void main() {
 
     expect(summary.totalBags, 2);
     expect(summary.totalRounds, 2);
-    expect(summary.rounds.map((r) => r.label), ['ขยะโยน', 'ขยะโยน']);
+    expect(summary.rounds.map((r) => r.label), ['ถุงติดเชื้อ', 'ถุงติดเชื้อ']);
   });
 
   testWidgets('BagWeighRoundsCard shows rounds totals and delete affordance', (
@@ -79,12 +79,12 @@ void main() {
     );
 
     expect(find.textContaining('รายการที่บันทึกแล้ว 2 รายการ'), findsOneWidget);
-    expect(find.textContaining('ขยะโยน'), findsWidgets);
+    expect(find.textContaining('ถุงติดเชื้อ'), findsWidgets);
     expect(find.textContaining('01-0000000'), findsNothing);
-    expect(find.text('รอบ 1 · ขยะโยน'), findsOneWidget);
-    expect(find.text('รอบ 2 · ขยะโยน'), findsOneWidget);
+    expect(find.text('รอบ 1 · ถุงติดเชื้อ'), findsOneWidget);
+    expect(find.text('รอบ 2 · ถุงติดเชื้อ'), findsOneWidget);
     expect(find.textContaining('รวม 2 รายการ'), findsOneWidget);
-    expect(find.textContaining('ถุง'), findsNothing);
+    expect(find.textContaining('จำนวนถุง'), findsNothing);
     expect(find.byIcon(Icons.delete_forever), findsNWidgets(2));
     expect(find.text('รายการ'), findsOneWidget);
     expect(find.text('น้ำหนักรวม'), findsOneWidget);
@@ -129,9 +129,9 @@ void main() {
     expect(find.text('บันทึกรอบนี้'), findsNothing);
     expect(find.text('น้ำหนักรอบล่าสุด'), findsOneWidget);
     expect(find.textContaining('น้ำหนักจากเครื่องชั่ง'), findsNothing);
-    expect(find.textContaining('ขยะโยน'), findsWidgets);
+    expect(find.textContaining('ถุงติดเชื้อ'), findsWidgets);
     expect(find.textContaining('รายการที่บันทึกแล้ว 1 รายการ'), findsOneWidget);
-    expect(find.text('รอบ 1 · ขยะโยน'), findsOneWidget);
+    expect(find.text('รอบ 1 · ถุงติดเชื้อ'), findsOneWidget);
     expect(find.text('จำนวนถุงรอบนี้'), findsNothing);
     expect(find.byType(TextField), findsNothing);
   });

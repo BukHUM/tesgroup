@@ -347,7 +347,7 @@ class _BagWeighPageState extends State<BagWeighPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              'ขยะโยน · ชั่งได้หลายรายการแล้วรวมน้ำหนัก — ไม่ต้องสแกนถัง',
+              '${TransactionCollectionMode.bagUiLabel} · ชั่งได้หลายรายการแล้วรวมน้ำหนัก — ไม่ต้องสแกนถัง',
               style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600, height: 1.4),
             ),
             const SizedBox(height: 16),

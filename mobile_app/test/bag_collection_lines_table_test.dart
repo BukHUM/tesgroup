@@ -46,8 +46,8 @@ void main() {
       ),
     );
 
-    expect(find.text('รอบ 1 · ขยะโยน'), findsNWidgets(2));
-    expect(find.text('รอบ 2 · ขยะโยน'), findsNWidgets(2));
+    expect(find.text('รอบ 1 · ถุงติดเชื้อ'), findsNWidgets(2));
+    expect(find.text('รอบ 2 · ถุงติดเชื้อ'), findsNWidgets(2));
     expect(find.text('25.00'), findsNWidgets(2));
     expect(find.text('40.00'), findsNWidgets(2));
     expect(find.textContaining('01-0000000'), findsNothing);
