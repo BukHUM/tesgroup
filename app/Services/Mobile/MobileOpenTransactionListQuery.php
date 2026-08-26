@@ -8,6 +8,7 @@ use App\Support\FactoryVisitWeighing;
 use App\Support\SchemaCache;
 use App\Support\TransactionBacklogScope;
 use App\Support\TransactionCollectionMode;
+use App\Support\TransactionInProgressScope;
 use App\Support\TransactionTankSql;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -532,6 +533,7 @@ class MobileOpenTransactionListQuery
             $query->whereNull('a.backlog_resolved_at');
         }
         DriverWeighCompleteScope::excludeCompleted($query, 'a');
+        TransactionInProgressScope::excludeStarted($query, 'a');
 
         if (self::appliesEmployeePersonnelScope($user)) {
             MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
@@ -553,6 +555,7 @@ class MobileOpenTransactionListQuery
         $query = DB::table('tb_transaction as a');
         TransactionBacklogScope::applyPastBacklogConstraints($query, $today, 'a');
         DriverWeighCompleteScope::excludeCompleted($query, 'a');
+        TransactionInProgressScope::excludeStarted($query, 'a');
 
         self::constrainActiveHospital($query, 'a');
         if (self::appliesEmployeePersonnelScope($user)) {

@@ -316,6 +316,122 @@ class MobileBacklogStatsDriverCompleteTest extends TestCase
         $this->assertStringContainsString("fv_stats.status IN ('tare_weighed'", $sql);
     }
 
+    public function test_departed_backlog_row_drops_out_of_backlog_count(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        DB::table('tb_transaction')->where('id', 2)->update([
+            'departure_started_at' => '2026-07-30 08:10:00',
+        ]);
+
+        $this->assertSame(2, $this->pastPendingCount($user));
+    }
+
+    public function test_checked_out_backlog_row_drops_out_of_backlog_count(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        DB::table('tb_transaction')->where('id', 2)->update([
+            'departure_started_at' => '2026-07-29 08:10:00',
+            'checked_in_at' => '2026-07-29 09:20:00',
+            'hospital_checked_out_at' => '2026-07-29 10:05:00',
+        ]);
+
+        $this->assertSame(2, $this->pastPendingCount($user));
+    }
+
+    /**
+     * งานค้างที่เช็คเอาท์แล้วต้องไปโผล่ใน「กำลังดำเนินการ」ไม่ใช่หายไปจากทุกการ์ด
+     */
+    public function test_checked_out_backlog_row_counts_as_in_progress(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        DB::table('tb_transaction')->where('id', 2)->update([
+            'departure_started_at' => '2026-07-29 08:10:00',
+            'checked_in_at' => '2026-07-29 09:20:00',
+            'hospital_checked_out_at' => '2026-07-29 10:05:00',
+        ]);
+
+        $buckets = app(MobileHomeCollectionStatsService::class)
+            ->todayBucketCounts($user, MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES);
+
+        $this->assertSame(1, $buckets['in_progress']);
+        $this->assertSame(0, $buckets['completed']);
+        $this->assertSame(0, $buckets['remaining']);
+    }
+
+    public function test_untouched_backlog_row_is_not_counted_as_in_progress(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        $buckets = app(MobileHomeCollectionStatsService::class)
+            ->todayBucketCounts($user, MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES);
+
+        $this->assertSame(0, $buckets['in_progress']);
+        $this->assertSame(0, $buckets['remaining']);
+    }
+
+    /**
+     * งานค้างที่ชั่งทั้งคันเสร็จแล้วเป็นงานของฝ่ายอนุมัติ ไม่ใช่งานที่คนขับทำอยู่
+     */
+    public function test_driver_weighed_backlog_row_is_not_carried_into_in_progress(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        DB::table('tb_transaction')->where('id', 2)->update([
+            'departure_started_at' => '2026-07-29 08:10:00',
+            'hospital_checked_out_at' => '2026-07-29 10:05:00',
+        ]);
+        $this->attachFactoryVisit(2, FactoryVisitStatus::PENDING_APPROVAL);
+
+        $buckets = app(MobileHomeCollectionStatsService::class)
+            ->todayBucketCounts($user, MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES);
+
+        $this->assertSame(0, $buckets['in_progress']);
+        $this->assertSame(0, $buckets['completed']);
+    }
+
+    public function test_scoped_backlog_count_also_excludes_started_rows(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        DB::table('tb_transaction')->where('id', 2)->update([
+            'checked_in_at' => '2026-07-29 09:20:00',
+        ]);
+
+        $scopeCount = new \ReflectionMethod(
+            MobileHomeCollectionStatsService::class,
+            'countPastPendingForScope',
+        );
+        $scopeCount->setAccessible(true);
+
+        $this->assertSame(2, $scopeCount->invoke(
+            app(MobileHomeCollectionStatsService::class),
+            $user,
+            MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES,
+        ));
+    }
+
+    /**
+     * ต้องเข้าตามกำหนด ใช้ JSON function ของ MySQL — ตรวจที่ SQL แทน
+     */
+    public function test_scheduled_due_query_excludes_started_rows(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        $sql = app(MobileOpenTransactionListQuery::class)
+            ->hospitalScheduledDueQuery($user)
+            ->toSql();
+
+        $this->assertStringContainsString(
+            'NOT ((a.departure_started_at IS NOT NULL'
+                .' OR a.checked_in_at IS NOT NULL'
+                .' OR a.hospital_checked_out_at IS NOT NULL))',
+            $sql,
+        );
+    }
+
     private function attachFactoryVisit(
         int $transactionId,
         string $status,

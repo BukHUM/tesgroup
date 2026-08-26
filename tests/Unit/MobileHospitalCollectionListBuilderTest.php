@@ -126,6 +126,58 @@ class MobileHospitalCollectionListBuilderTest extends TestCase
         $this->assertTrue($out[0]->pending_backlog);
     }
 
+    /**
+     * งานย้อนหลังที่เช็คเอาท์แล้วยังต้องอยู่ในรายการ แต่ไม่ใช่งานค้างอีก
+     */
+    public function test_started_backlog_row_is_listed_without_backlog_flags(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00'));
+
+        $dayJson = json_encode([
+            'enabled' => true,
+            'slots' => [['from' => '09:00', 'to' => '10:00']],
+        ]);
+
+        $rows = [
+            (object) [
+                'id' => 11,
+                'doc_date' => '2026-06-01',
+                'hospital_name' => 'Checked out backlog',
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => $dayJson,
+                'departure_started_at' => '2026-06-01 08:10:00',
+                'checked_in_at' => '2026-06-01 09:20:00',
+                'hospital_checked_out_at' => '2026-06-01 10:05:00',
+            ],
+            (object) [
+                'id' => 12,
+                'doc_date' => '2026-06-01',
+                'hospital_name' => 'Untouched backlog',
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => $dayJson,
+                'departure_started_at' => null,
+                'checked_in_at' => null,
+                'hospital_checked_out_at' => null,
+            ],
+        ];
+
+        $out = (new MobileHospitalCollectionListBuilder)->build($rows, null, null);
+
+        $byId = [];
+        foreach ($out as $item) {
+            $byId[(string) $item->id] = $item;
+        }
+
+        $this->assertArrayHasKey('11', $byId);
+        $this->assertFalse($byId['11']->pending_backlog);
+        $this->assertFalse($byId['11']->scheduled_due);
+
+        $this->assertTrue($byId['12']->pending_backlog);
+        $this->assertTrue($byId['12']->scheduled_due);
+    }
+
     public function test_excludes_driver_completed_backlog_from_list(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00'));

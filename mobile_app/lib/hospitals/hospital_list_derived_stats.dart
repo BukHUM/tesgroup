@@ -25,7 +25,6 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
   List<HospitalsModel> items,
   String serverToday,
 ) {
-  final today = effectiveServerToday(serverToday);
   var todayAllCount = 0;
   var completed = 0;
   var inProgress = 0;
@@ -33,30 +32,18 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
   var scheduledDue = 0;
   var pendingBacklog = 0;
 
+  // นับผ่าน matchesHospitalStatsFilter ตัวเดียว เพื่อให้ตัวเลขการ์ดกับรายการที่กรอง
+  // ออกมาตรงกันเสมอ และไม่ต้องมีนิยามซ้ำสองชุด
+  bool hits(HospitalsModel e, HospitalStatsFilter filter) =>
+      matchesHospitalStatsFilter(e, serverToday, filter);
+
   for (final e in items) {
-    final doc = normalizeDocYmd(e.docdate);
-    if (doc == today) {
-      todayAllCount++;
-      if (e.isDriverStatsCompleted) {
-        completed++;
-      }
-      if (e.isOperationallyInProgress) {
-        inProgress++;
-      }
-      if (isOpenCollectionJob(e) &&
-          !e.hasDeparted &&
-          !e.isDriverStatsCompleted) {
-        remaining++;
-      }
-    }
-    if (e.scheduledDueStat ||
-        matchesHospitalStatsFilter(e, serverToday, HospitalStatsFilter.scheduledDue)) {
-      scheduledDue++;
-    }
-    if (e.pendingBacklogStat ||
-        matchesHospitalStatsFilter(e, serverToday, HospitalStatsFilter.pendingBacklog)) {
-      pendingBacklog++;
-    }
+    if (hits(e, HospitalStatsFilter.allToday)) todayAllCount++;
+    if (hits(e, HospitalStatsFilter.completed)) completed++;
+    if (hits(e, HospitalStatsFilter.inProgress)) inProgress++;
+    if (hits(e, HospitalStatsFilter.remaining)) remaining++;
+    if (hits(e, HospitalStatsFilter.scheduledDue)) scheduledDue++;
+    if (hits(e, HospitalStatsFilter.pendingBacklog)) pendingBacklog++;
   }
 
   return HospitalListDerivedStats(

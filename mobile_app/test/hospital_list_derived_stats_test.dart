@@ -33,6 +33,37 @@ void main() {
     expect(stats.remaining, 1);
   });
 
+  test('started backlog row moves from pendingBacklog to inProgress', () {
+    final checkedOut = row(
+      id: '9',
+      docdate: '2026-06-01',
+      status: 'en_route_factory',
+      listGroup: 'scheduled',
+    );
+    checkedOut.pendingBacklogStat = true;
+    checkedOut.scheduledDueStat = true;
+
+    final untouched = row(
+      id: '10',
+      docdate: '2026-06-01',
+      status: 'pending',
+      listGroup: 'scheduled',
+    );
+    untouched.pendingBacklogStat = true;
+
+    final stats = deriveHospitalCollectionStats([
+      row(id: '1', docdate: today, status: 'pending'),
+      checkedOut,
+      untouched,
+    ], today);
+
+    expect(stats.inProgress, 1);
+    expect(stats.pendingBacklog, 1);
+    expect(stats.scheduledDue, 0);
+    expect(stats.remaining, 1);
+    expect(stats.todayAllCount, 2);
+  });
+
   test('total equals sum of today buckets', () {
     final fromList = deriveHospitalCollectionStats(
       [

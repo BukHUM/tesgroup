@@ -54,7 +54,7 @@ extension HospitalStatsFilterLabels on HospitalStatsFilter {
       case HospitalStatsFilter.completed:
         return 'รายการวันนี้ — เสร็จสิ้น';
       case HospitalStatsFilter.inProgress:
-        return 'รายการวันนี้ — กำลังดำเนินการ';
+        return 'กำลังดำเนินการ';
       case HospitalStatsFilter.remaining:
         return 'รายการวันนี้ — คงเหลือ';
       case HospitalStatsFilter.overdue:
@@ -96,6 +96,21 @@ bool isOpenCollectionJob(HospitalsModel e) {
   return !e.isDriverStatsCompleted;
 }
 
+/// งานย้อนหลังที่คนขับเริ่มลงมือแล้วแต่ยังไม่จบ — ยกมาเป็นงานที่ทำอยู่วันนี้
+/// ต้องตรงกับ TransactionInProgressScope ฝั่งเซิร์ฟเวอร์
+bool isCarriedOverInProgress(HospitalsModel e, String today) {
+  final doc = normalizeDocYmd(e.docdate);
+  return doc.isNotEmpty &&
+      doc.compareTo(today) < 0 &&
+      e.isOperationallyInProgress;
+}
+
+/// อยู่ในชุดงานของวันนี้ — doc_date วันนี้ หรืองานค้างที่ยกมาทำต่อ
+bool belongsToTodayWorkSet(HospitalsModel e, String today) {
+  return normalizeDocYmd(e.docdate) == today ||
+      isCarriedOverInProgress(e, today);
+}
+
 bool matchesHospitalStatsFilter(
   HospitalsModel e,
   String serverToday,
@@ -106,11 +121,11 @@ bool matchesHospitalStatsFilter(
 
   switch (filter) {
     case HospitalStatsFilter.allToday:
-      return doc == today;
+      return belongsToTodayWorkSet(e, today);
     case HospitalStatsFilter.completed:
       return doc == today && e.isDriverStatsCompleted;
     case HospitalStatsFilter.inProgress:
-      return doc == today && e.isOperationallyInProgress;
+      return belongsToTodayWorkSet(e, today) && e.isOperationallyInProgress;
     case HospitalStatsFilter.remaining:
       return doc == today && isOpenCollectionJob(e) && !e.hasDeparted;
     case HospitalStatsFilter.overdue:
@@ -121,7 +136,7 @@ bool matchesHospitalStatsFilter(
     case HospitalStatsFilter.scheduledDue:
       // อย่าใช้ time_out เป็นเงื่อนไขตัด — เป็นเวลาออกตามแผนจากเว็บ ไม่ใช่สถานะปิดงาน
       // ต้องสอดคล้อง countHospitalScheduledDueForUser / scheduled_due จาก API
-      if (!isOpenCollectionJob(e)) {
+      if (!isOpenCollectionJob(e) || e.hasDeparted) {
         return false;
       }
       if (e.scheduledDueStat) {
@@ -132,7 +147,8 @@ bool matchesHospitalStatsFilter(
           doc.isNotEmpty &&
           doc.compareTo(today) < 0;
     case HospitalStatsFilter.pendingBacklog:
-      if (!isOpenCollectionJob(e)) {
+      // เริ่มลงมือแล้วถือเป็นกำลังดำเนินการ ไม่ใช่งานค้างอีก
+      if (!isOpenCollectionJob(e) || e.hasDeparted) {
         return false;
       }
       if (e.pendingBacklogStat) {

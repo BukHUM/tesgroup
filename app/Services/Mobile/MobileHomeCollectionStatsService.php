@@ -10,6 +10,7 @@ use App\Support\FactoryOpsIndexTransactions;
 use App\Support\FactoryVisitStatus;
 use App\Support\SchemaCache;
 use App\Support\TransactionBacklogScope;
+use App\Support\TransactionInProgressScope;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -50,35 +51,7 @@ class MobileHomeCollectionStatsService
         $personnelScoped = $scope === self::SCOPE_EMPLOYEE
             && MobileOpenTransactionListQuery::appliesEmployeePersonnelScope($user);
 
-        $todayBase = DB::table('tb_transaction')
-            ->where('inactive', 0)
-            ->where('hospital_id', '>', 0)
-            ->whereDate('doc_date', $today);
-        self::constrainActiveHospital($todayBase);
-        $this->applyScope($todayBase, $user, $scope);
-
-        $driverDoneSql = $this->driverWeighCompleteSql('tb_transaction');
-
-        $row = (clone $todayBase)->selectRaw("
-                COALESCE(SUM(CASE
-                    WHEN completed_at IS NOT NULL OR ({$driverDoneSql}) THEN 1
-                    ELSE 0 END), 0) as completed,
-                COALESCE(SUM(CASE
-                    WHEN completed_at IS NULL
-                        AND NOT ({$driverDoneSql})
-                        AND (
-                            departure_started_at IS NOT NULL
-                            OR checked_in_at IS NOT NULL
-                            OR hospital_checked_out_at IS NOT NULL
-                        ) THEN 1 ELSE 0 END), 0) as in_progress,
-                COALESCE(SUM(CASE
-                    WHEN completed_at IS NULL
-                        AND NOT ({$driverDoneSql})
-                        AND departure_started_at IS NULL
-                        AND checked_in_at IS NULL
-                        AND hospital_checked_out_at IS NULL
-                    THEN 1 ELSE 0 END), 0) as remaining
-            ")->first();
+        $buckets = $this->todayBucketCounts($user, $scope);
 
         $overdueBase = DB::table('tb_transaction')
             ->where('inactive', 0)
@@ -116,9 +89,9 @@ class MobileHomeCollectionStatsService
 
         $factoryOps = $this->factoryOpsCounts($user, $scope, $today);
 
-        $completed = (int) ($row->completed ?? 0);
-        $inProgress = (int) ($row->in_progress ?? 0);
-        $remaining = (int) ($row->remaining ?? 0);
+        $completed = $buckets['completed'];
+        $inProgress = $buckets['in_progress'];
+        $remaining = $buckets['remaining'];
         $total = $completed + $inProgress + $remaining;
 
         return [
@@ -153,6 +126,83 @@ class MobileHomeCollectionStatsService
     public function driverWeighCompleteSql(string $transactionAlias = 'tb_transaction'): string
     {
         return DriverWeighCompleteScope::sql($transactionAlias);
+    }
+
+    /**
+     * ชุดงานของวันนี้ — งาน doc_date วันนี้ บวกงานย้อนหลังที่คนขับเริ่มลงมือแล้วแต่ยังไม่จบ
+     *
+     * งานค้างที่เริ่มลงมือแล้วต้องยกมาที่นี่ ไม่งั้นมันจะไม่โผล่ใน「กำลังดำเนินการ」
+     * แล้วไปค้างอยู่ที่「เก็บขนค้าง」ตลอด — ต้องตรงกับ TransactionInProgressScope ฝั่งแอป
+     */
+    public function todayWorkSetQuery(User $user, string $scope): Builder
+    {
+        $today = now()->format('Y-m-d');
+        $driverDoneSql = $this->driverWeighCompleteSql('tb_transaction');
+        $startedSql = TransactionInProgressScope::sql('tb_transaction');
+        $hasBacklogResolvedAt = SchemaCache::hasColumn('tb_transaction', 'backlog_resolved_at');
+
+        $query = DB::table('tb_transaction')
+            ->where('inactive', 0)
+            ->where('hospital_id', '>', 0)
+            ->where(function (Builder $dateScope) use (
+                $today,
+                $driverDoneSql,
+                $startedSql,
+                $hasBacklogResolvedAt,
+            ): void {
+                $dateScope->whereDate('doc_date', $today)
+                    ->orWhere(function (Builder $carried) use (
+                        $today,
+                        $driverDoneSql,
+                        $startedSql,
+                        $hasBacklogResolvedAt,
+                    ): void {
+                        $carried->whereDate('doc_date', '<', $today)
+                            ->whereNull('completed_at')
+                            ->whereRaw($startedSql)
+                            ->whereRaw('NOT ('.$driverDoneSql.')');
+                        if ($hasBacklogResolvedAt) {
+                            $carried->whereNull('backlog_resolved_at');
+                        }
+                    });
+            });
+
+        self::constrainActiveHospital($query);
+        $this->applyScope($query, $user, $scope);
+
+        return $query;
+    }
+
+    /**
+     * นับ เสร็จสิ้น / กำลังดำเนินการ / คงเหลือ ของชุดงานวันนี้
+     *
+     * @return array{completed: int, in_progress: int, remaining: int}
+     */
+    public function todayBucketCounts(User $user, string $scope): array
+    {
+        $driverDoneSql = $this->driverWeighCompleteSql('tb_transaction');
+        $startedSql = TransactionInProgressScope::sql('tb_transaction');
+
+        $row = $this->todayWorkSetQuery($user, $scope)->selectRaw("
+                COALESCE(SUM(CASE
+                    WHEN completed_at IS NOT NULL OR ({$driverDoneSql}) THEN 1
+                    ELSE 0 END), 0) as completed,
+                COALESCE(SUM(CASE
+                    WHEN completed_at IS NULL
+                        AND NOT ({$driverDoneSql})
+                        AND {$startedSql} THEN 1 ELSE 0 END), 0) as in_progress,
+                COALESCE(SUM(CASE
+                    WHEN completed_at IS NULL
+                        AND NOT ({$driverDoneSql})
+                        AND NOT {$startedSql}
+                    THEN 1 ELSE 0 END), 0) as remaining
+            ")->first();
+
+        return [
+            'completed' => (int) ($row->completed ?? 0),
+            'in_progress' => (int) ($row->in_progress ?? 0),
+            'remaining' => (int) ($row->remaining ?? 0),
+        ];
     }
 
     /**
@@ -269,6 +319,7 @@ class MobileHomeCollectionStatsService
         $query = DB::table('tb_transaction as a');
         TransactionBacklogScope::applyPastBacklogConstraints($query, $today, 'a');
         DriverWeighCompleteScope::excludeCompleted($query, 'a');
+        TransactionInProgressScope::excludeStarted($query, 'a');
 
         MobileOpenTransactionListQuery::constrainActiveHospital($query, 'a');
         $this->applyScope($query, $user, $scope, 'a');
@@ -301,6 +352,7 @@ class MobileHomeCollectionStatsService
             $query->whereNull('a.backlog_resolved_at');
         }
         DriverWeighCompleteScope::excludeCompleted($query, 'a');
+        TransactionInProgressScope::excludeStarted($query, 'a');
 
         $this->applyScope($query, $user, $scope, 'a');
 

@@ -5,6 +5,7 @@ namespace App\Services\Mobile;
 use App\Services\CollectionCancelRequestService;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\SchemaCache;
+use App\Support\TransactionInProgressScope;
 
 /**
  * Filters open hospital transactions for mobile list (schedule + today).
@@ -42,7 +43,8 @@ class MobileHospitalCollectionListBuilder
             $scheduleLabel = HospitalCollectionSchedule::slotsLabelFromDayRow($dayRow);
 
             $listGroup = $docDate === $today ? 'today' : 'scheduled';
-            $isBacklog = $docDate < $today;
+            // งานย้อนหลังที่เริ่มลงมือแล้วนับเป็น「กำลังดำเนินการ」ไม่ใช่งานค้าง
+            $isBacklog = $docDate < $today && ! TransactionInProgressScope::hasStarted($item);
 
             unset($item['collection_schedule'], $item['collection_day_json']);
             $item['schedule_time_label'] = $hasScheduleToday ? $scheduleLabel : '';

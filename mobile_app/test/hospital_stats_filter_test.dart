@@ -171,12 +171,6 @@ void main() {
         status: 'pending',
         listGroup: 'scheduled',
       ),
-      row(
-        id: '4',
-        docdate: '2026-05-20',
-        status: 'in_progress',
-        listGroup: 'today',
-      ),
       row(id: '3', docdate: '2026-05-22', status: 'completed', listGroup: 'scheduled'),
     ];
     final out = applyHospitalStatsFilter(
@@ -184,8 +178,94 @@ void main() {
       today,
       HospitalStatsFilter.pendingBacklog,
     );
-    expect(out.length, 2);
-    expect(out.map((e) => e.id).toList(), ['2', '4']);
+    expect(out.map((e) => e.id).toList(), ['2']);
+  });
+
+  test('pendingBacklog drops rows the driver already started', () {
+    final checkedOut = row(
+      id: '4',
+      docdate: '2026-05-20',
+      status: 'en_route_factory',
+      listGroup: 'scheduled',
+    );
+    checkedOut.pendingBacklogStat = true;
+
+    final out = applyHospitalStatsFilter(
+      [checkedOut],
+      today,
+      HospitalStatsFilter.pendingBacklog,
+    );
+
+    expect(out, isEmpty);
+  });
+
+  test('scheduledDue drops rows the driver already started', () {
+    final checkedOut = row(
+      id: '5',
+      docdate: '2026-05-20',
+      status: 'en_route_factory',
+      listGroup: 'scheduled',
+    );
+    checkedOut.scheduledDueStat = true;
+    checkedOut.scheduleTimeLabel = '09:00–11:00';
+
+    final out = applyHospitalStatsFilter(
+      [checkedOut],
+      today,
+      HospitalStatsFilter.scheduledDue,
+    );
+
+    expect(out, isEmpty);
+  });
+
+  test('inProgress carries over started backlog rows', () {
+    final checkedOut = row(
+      id: '6',
+      docdate: '2026-05-20',
+      status: 'en_route_factory',
+      listGroup: 'scheduled',
+    );
+    checkedOut.pendingBacklogStat = true;
+
+    final items = [
+      row(id: '1', docdate: today, status: 'pending'),
+      checkedOut,
+    ];
+
+    expect(
+      applyHospitalStatsFilter(items, today, HospitalStatsFilter.inProgress)
+          .map((e) => e.id)
+          .toList(),
+      ['6'],
+    );
+    // ต้องนับใน「ทั้งหมด」ด้วย ไม่งั้นผลรวมกล่องย่อยจะไม่ตรง
+    expect(
+      applyHospitalStatsFilter(items, today, HospitalStatsFilter.allToday)
+          .map((e) => e.id)
+          .toList(),
+      ['1', '6'],
+    );
+  });
+
+  test('untouched backlog row is not carried into inProgress', () {
+    final items = [
+      row(id: '7', docdate: '2026-05-20', status: 'pending'),
+    ];
+
+    expect(
+      applyHospitalStatsFilter(items, today, HospitalStatsFilter.inProgress),
+      isEmpty,
+    );
+    expect(
+      applyHospitalStatsFilter(items, today, HospitalStatsFilter.allToday),
+      isEmpty,
+    );
+    expect(
+      applyHospitalStatsFilter(items, today, HospitalStatsFilter.pendingBacklog)
+          .map((e) => e.id)
+          .toList(),
+      ['7'],
+    );
   });
 
   test('normalizeDocYmd converts Buddhist era year to gregorian', () {
