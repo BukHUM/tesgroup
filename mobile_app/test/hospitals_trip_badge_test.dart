@@ -18,6 +18,44 @@ void main() {
     expect(find.text('เที่ยว 2'), findsOneWidget);
   });
 
+  testWidgets('transaction meta shows waste type next to trip', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HospitalsHubListUi.transactionMeta(
+            HospitalsModel(
+              docdate: '2026-08-26',
+              orderno: 'TN-2608260018',
+              tripNo: 1,
+              wastename: 'มูลฝอยติดเชื้อ',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('เที่ยว 1'), findsOneWidget);
+    expect(find.text('มูลฝอยติดเชื้อ'), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+  });
+
+  testWidgets('transaction meta hides waste badge when name is empty', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HospitalsHubListUi.transactionMeta(
+            HospitalsModel(docdate: '2026-08-26', orderno: 'TN-1', tripNo: 1),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('เที่ยว 1'), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+  });
+
   test('fromJsonToList reads trip lock fields', () {
     final row = HospitalsModel.fromJsonToList({
       'id': 9,
@@ -53,5 +91,6 @@ void main() {
     expect(row.tripNo, 3);
     expect(row.tripLocked, isTrue);
     expect(row.tripLockMessage, 'รอเที่ยว 2 เสร็จก่อน');
+    expect(row.wasteTypeDisplayLabel, 'W');
   });
 }

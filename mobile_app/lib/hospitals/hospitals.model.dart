@@ -3,125 +3,144 @@ import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/utils/transaction_ref_no.dart';
 
 class HospitalsModel {
-    String id;
-    String docdate;
-    String refno;
-    String hospitalid;
-    String hospitalname;
-    String hosptlat;
-    String hostlong;
-    String factoryid;
-    String factoryname;
-    String faclat;
-    String faclong;
-    String wastetypeid;
-    String wastename;
-    String tankids;
-    String note;
-    String orderno;
-    String dtgroup;
-    String sumwg;
-    String facaddress;
-    String timein;
-    String timeout;
-    String carid;
-    String carno;
-    String tankcar;
-    String qty;
-    /// เป้าหมายถังจาก transaction.qty เท่านั้น (0 = ไม่ได้กำหนด)
-    String transactionQty;
-    String zoneid;
-    String tankhos;
-    /// pending | departing | in_progress | en_route_factory | completed
-    String status;
-    /// scheduled = ตามเวลานัดวันนี้, today = รายการ doc_date วันนี้
-    String listGroup;
-    String scheduleTimeLabel;
-    String checkedInAt;
-    /// เวลาเริ่มเดินทางจาก API (`departure_started_at`)
-    String departureStartedAt;
-    String driverId;
-    /// ตรงสถิติ「ต้องเข้าตามกำหนด」จาก API (งานค้าง + มีตารางเก็บวันนี้)
-    bool scheduledDueStat;
-    /// งานค้าง doc_date ก่อนวันนี้ (ตรง pending_backlog)
-    bool pendingBacklogStat;
-    bool checkoutReady;
-    String checkoutHint;
-    /// ชั่งทั้งคัน (gross → นำถังลง → tare) เสร็จแล้ว — ปิดปุ่มชั่งทั้งคัน/นำถังลง
-    bool factoryWeighingComplete;
-    CollectionCancelRequestInfo? cancelRequest;
-    int tripNo;
-    bool tripLocked;
-    String tripLockHint;
+  String id;
+  String docdate;
+  String refno;
+  String hospitalid;
+  String hospitalname;
+  String hosptlat;
+  String hostlong;
+  String factoryid;
+  String factoryname;
+  String faclat;
+  String faclong;
+  String wastetypeid;
+  String wastename;
+  String tankids;
+  String note;
+  String orderno;
+  String dtgroup;
+  String sumwg;
+  String facaddress;
+  String timein;
+  String timeout;
+  String carid;
+  String carno;
+  String tankcar;
+  String qty;
 
-    HospitalsModel({
-      this.id = '',
-      this.docdate = '',
-      this.refno = '',
-      this.hospitalid = '',
-      this.hospitalname = '',
-      this.hosptlat = '',
-      this.hostlong = '',
-      this.factoryid = '',
-      this.factoryname = '',
-      this.faclat = '',
-      this.faclong = '',
-      this.wastetypeid = '',
-      this.wastename = '',
-      this.tankids = '',
-      this.note = '',
-      this.orderno = '',
-      this.dtgroup = '',
-      this.sumwg = '',
-      this.facaddress = '',
-      this.timein = '',
-      this.timeout = '',
-      this.carid = '',
-      this.carno = '',
-      this.tankcar = '',
-      this.qty = '',
-      this.transactionQty = '',
-      this.zoneid = '',
-      this.tankhos = '',
-      this.status = 'pending',
-      this.listGroup = 'today',
-      this.scheduleTimeLabel = '',
-      this.checkedInAt = '',
-      this.departureStartedAt = '',
-      this.driverId = '',
-      this.scheduledDueStat = false,
-      this.pendingBacklogStat = false,
-      this.checkoutReady = false,
-      this.checkoutHint = '',
-      this.factoryWeighingComplete = false,
-      this.cancelRequest,
-      this.tripNo = 1,
-      this.tripLocked = false,
-      this.tripLockHint = '',
-    });
+  /// เป้าหมายถังจาก transaction.qty เท่านั้น (0 = ไม่ได้กำหนด)
+  String transactionQty;
+  String zoneid;
+  String tankhos;
 
-    String get tripLockMessage {
-      final hint = tripLockHint.trim();
-      return hint.isNotEmpty ? hint : 'รอเที่ยวก่อน';
+  /// pending | departing | in_progress | en_route_factory | completed
+  String status;
+
+  /// scheduled = ตามเวลานัดวันนี้, today = รายการ doc_date วันนี้
+  String listGroup;
+  String scheduleTimeLabel;
+  String checkedInAt;
+
+  /// เวลาเริ่มเดินทางจาก API (`departure_started_at`)
+  String departureStartedAt;
+  String driverId;
+
+  /// ตรงสถิติ「ต้องเข้าตามกำหนด」จาก API (งานค้าง + มีตารางเก็บวันนี้)
+  bool scheduledDueStat;
+
+  /// งานค้าง doc_date ก่อนวันนี้ (ตรง pending_backlog)
+  bool pendingBacklogStat;
+  bool checkoutReady;
+  String checkoutHint;
+
+  /// ชั่งทั้งคัน (gross → นำถังลง → tare) เสร็จแล้ว — ปิดปุ่มชั่งทั้งคัน/นำถังลง
+  bool factoryWeighingComplete;
+  CollectionCancelRequestInfo? cancelRequest;
+  int tripNo;
+  bool tripLocked;
+  String tripLockHint;
+
+  HospitalsModel({
+    this.id = '',
+    this.docdate = '',
+    this.refno = '',
+    this.hospitalid = '',
+    this.hospitalname = '',
+    this.hosptlat = '',
+    this.hostlong = '',
+    this.factoryid = '',
+    this.factoryname = '',
+    this.faclat = '',
+    this.faclong = '',
+    this.wastetypeid = '',
+    this.wastename = '',
+    this.tankids = '',
+    this.note = '',
+    this.orderno = '',
+    this.dtgroup = '',
+    this.sumwg = '',
+    this.facaddress = '',
+    this.timein = '',
+    this.timeout = '',
+    this.carid = '',
+    this.carno = '',
+    this.tankcar = '',
+    this.qty = '',
+    this.transactionQty = '',
+    this.zoneid = '',
+    this.tankhos = '',
+    this.status = 'pending',
+    this.listGroup = 'today',
+    this.scheduleTimeLabel = '',
+    this.checkedInAt = '',
+    this.departureStartedAt = '',
+    this.driverId = '',
+    this.scheduledDueStat = false,
+    this.pendingBacklogStat = false,
+    this.checkoutReady = false,
+    this.checkoutHint = '',
+    this.factoryWeighingComplete = false,
+    this.cancelRequest,
+    this.tripNo = 1,
+    this.tripLocked = false,
+    this.tripLockHint = '',
+  });
+
+  String get tripLockMessage {
+    final hint = tripLockHint.trim();
+    return hint.isNotEmpty ? hint : 'รอเที่ยวก่อน';
+  }
+
+  /// ประเภทขยะจากรายการเก็บขน (`tb_waste_type.waste_name`)
+  String get wasteTypeDisplayLabel {
+    final name = wastename.trim();
+    if (name.isEmpty || name.toLowerCase() == 'null') {
+      return '';
     }
+    return name;
+  }
 
-    bool isAssignedToUser(int userId) {
-      if (userId <= 0) {
-        return false;
-      }
-      return (int.tryParse(driverId) ?? 0) == userId;
+  bool isAssignedToUser(int userId) {
+    if (userId <= 0) {
+      return false;
     }
+    return (int.tryParse(driverId) ?? 0) == userId;
+  }
 
-    // dt_group(){
-    //   return 'hos';
-    // }
-    groupid(){
-      String id = '';
-      if(dtgroup=='hos'){id=hospitalid;}
-      if(dtgroup=='fac'){id=factoryid;}
-      return id;
+  // dt_group(){
+  //   return 'hos';
+  // }
+  groupid() {
+    String id = '';
+    if (dtgroup == 'hos') {
+      id = hospitalid;
     }
-
+    if (dtgroup == 'fac') {
+      id = factoryid;
+    }
+    return id;
+  }
 
   List<HospitalsModel> toMyLIST(dynamic json, dynamic newData, String dtgroup) {
     final List<HospitalsModel> data = <HospitalsModel>[];
@@ -135,6 +154,7 @@ class HospitalsModel {
     }
     return data;
   }
+
   factory HospitalsModel.fromJsonToList(dynamic json, String dtgroup) {
     final idStr = json['id'].toString();
     return HospitalsModel(
@@ -149,8 +169,8 @@ class HospitalsModel {
       factoryname: json['factory_name'].toString(),
       faclat: json['fac_lat'].toString(),
       faclong: json['fac_long'].toString(),
-      wastetypeid: json['waste_type_id'].toString(),
-      wastename: json['waste_name'].toString(),
+      wastetypeid: json['waste_type_id']?.toString() ?? '',
+      wastename: json['waste_name']?.toString() ?? '',
       tankids: json['tank_ids'].toString(),
       note: json['note'].toString(),
       orderno: TransactionRefNo.display(json['ref_no']?.toString(), idStr),
@@ -177,7 +197,9 @@ class HospitalsModel {
       checkoutReady: _parseBool(json['checkout_ready']),
       checkoutHint: json['checkout_hint']?.toString() ?? '',
       factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
-      cancelRequest: CollectionCancelRequestInfo.tryParse(json['cancel_request']),
+      cancelRequest: CollectionCancelRequestInfo.tryParse(
+        json['cancel_request'],
+      ),
       tripNo: _parseTripNo(json['trip_no']),
       tripLocked: _parseBool(json['trip_locked']),
       tripLockHint: json['trip_lock_hint']?.toString() ?? '',
@@ -193,6 +215,7 @@ class HospitalsModel {
     }
     return status == 'in_progress' || status == 'completed';
   }
+
   bool get hasDeparted =>
       status == 'departing' ||
       status == 'in_progress' ||
@@ -207,55 +230,54 @@ class HospitalsModel {
   bool get isDriverStatsCompleted => isCompleted || factoryWeighingComplete;
 
   /// กำลังดำเนินการ — ตั้งแต่กดออกเดินทางจนถึงก่อนชั่งทั้งคัน/เสร็จสิ้น
-  bool get isOperationallyInProgress =>
-      !isDriverStatsCompleted && hasDeparted;
-    Map<String, dynamic> toJson() {
+  bool get isOperationallyInProgress => !isDriverStatsCompleted && hasDeparted;
+  Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
-      data['id']=id;
-      data['doc_date']=docdate;
-      data['ref_no']=refno;
-      data['hospital_id']=hospitalid;
-      data['hospital_name']=hospitalname;
-      data['hospt_lat']=hosptlat;
-      data['host_long']=hostlong;
-      data['factory_id']=factoryid;
-      data['factory_name']=factoryname;
-      data['fac_lat']=faclat;
-      data['fac_long']=faclong;
-      data['waste_type_id']=wastetypeid;
-      data['waste_name']=wastename;
-      data['tank_ids']=tankids;
-      data['note']=note;
-      data['orderno']=orderno;
-      data['dt_group']=dtgroup;
-      data['sum_wg']=sumwg;
-      data['fac_address']=facaddress;
-      data['time_in']=timein;
-      data['time_out']=timeout;
-      data['car_id']=carid;
-      data['car_no']=carno;
-      data['tankcar']=tankcar;
-      data['qty']=qty;
-      data['transaction_qty']=transactionQty;
-      data['zone_id']=zoneid;
-      data['tankhos']=tankhos;
-      data['status']=status;
-      data['list_group']=listGroup;
-      data['schedule_time_label']=scheduleTimeLabel;
-      data['checked_in_at']=checkedInAt;
-      data['departure_started_at']=departureStartedAt;
-      data['driver_id']=driverId;
-      data['scheduled_due']=scheduledDueStat;
-      data['pending_backlog']=pendingBacklogStat;
-      data['checkout_ready']=checkoutReady;
-      data['checkout_hint']=checkoutHint;
-      data['factory_weighing_complete']=factoryWeighingComplete;
-      if (cancelRequest != null) {
-        data['cancel_request'] = cancelRequest!.toJson();
-      }
-      data['trip_no'] = tripNo;
-      data['trip_locked'] = tripLocked;
-      data['trip_lock_hint'] = tripLockHint;
+    data['id'] = id;
+    data['doc_date'] = docdate;
+    data['ref_no'] = refno;
+    data['hospital_id'] = hospitalid;
+    data['hospital_name'] = hospitalname;
+    data['hospt_lat'] = hosptlat;
+    data['host_long'] = hostlong;
+    data['factory_id'] = factoryid;
+    data['factory_name'] = factoryname;
+    data['fac_lat'] = faclat;
+    data['fac_long'] = faclong;
+    data['waste_type_id'] = wastetypeid;
+    data['waste_name'] = wastename;
+    data['tank_ids'] = tankids;
+    data['note'] = note;
+    data['orderno'] = orderno;
+    data['dt_group'] = dtgroup;
+    data['sum_wg'] = sumwg;
+    data['fac_address'] = facaddress;
+    data['time_in'] = timein;
+    data['time_out'] = timeout;
+    data['car_id'] = carid;
+    data['car_no'] = carno;
+    data['tankcar'] = tankcar;
+    data['qty'] = qty;
+    data['transaction_qty'] = transactionQty;
+    data['zone_id'] = zoneid;
+    data['tankhos'] = tankhos;
+    data['status'] = status;
+    data['list_group'] = listGroup;
+    data['schedule_time_label'] = scheduleTimeLabel;
+    data['checked_in_at'] = checkedInAt;
+    data['departure_started_at'] = departureStartedAt;
+    data['driver_id'] = driverId;
+    data['scheduled_due'] = scheduledDueStat;
+    data['pending_backlog'] = pendingBacklogStat;
+    data['checkout_ready'] = checkoutReady;
+    data['checkout_hint'] = checkoutHint;
+    data['factory_weighing_complete'] = factoryWeighingComplete;
+    if (cancelRequest != null) {
+      data['cancel_request'] = cancelRequest!.toJson();
+    }
+    data['trip_no'] = tripNo;
+    data['trip_locked'] = tripLocked;
+    data['trip_lock_hint'] = tripLockHint;
     return data;
   }
 
@@ -319,7 +341,9 @@ class HospitalsModel {
       checkoutReady: _parseBool(json['checkout_ready']),
       checkoutHint: json['checkout_hint']?.toString() ?? '',
       factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
-      cancelRequest: CollectionCancelRequestInfo.tryParse(json['cancel_request']),
+      cancelRequest: CollectionCancelRequestInfo.tryParse(
+        json['cancel_request'],
+      ),
       tripNo: _parseTripNo(json['trip_no']),
       tripLocked: _parseBool(json['trip_locked']),
       tripLockHint: json['trip_lock_hint']?.toString() ?? '',
@@ -335,7 +359,4 @@ class HospitalsModel {
     }
     return out;
   }
-
-
-
 }

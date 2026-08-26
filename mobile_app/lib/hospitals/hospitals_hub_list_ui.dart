@@ -21,10 +21,7 @@ class HospitalsHubListUi {
   /// ระยะหลังบรรทัดอัปเดตล่าสุดถึงหัวข้อรายการ (ไม่ซ้อน padding)
   static const double updatedToListGap = 8;
 
-  static EdgeInsets hubHorizontalInset({
-    double top = 0,
-    double bottom = 0,
-  }) {
+  static EdgeInsets hubHorizontalInset({double top = 0, double bottom = 0}) {
     return EdgeInsets.fromLTRB(
       AppTheme.screenPaddingH,
       top,
@@ -63,6 +60,7 @@ class HospitalsHubListUi {
           children: [
             Text(transactionDateRefLine(d), style: metaStyle),
             _tripBadge(d),
+            if (d.wasteTypeDisplayLabel.isNotEmpty) _wasteTypeBadge(d),
           ],
         ),
       ],
@@ -87,6 +85,32 @@ class HospitalsHubListUi {
           fontWeight: FontWeight.w700,
           color: locked ? const Color(0xFFE65100) : const Color(0xFF6A1B9A),
         ),
+      ),
+    );
+  }
+
+  static Widget _wasteTypeBadge(HospitalsModel d) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEBEE),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFFEF9A9A)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.delete_outline, size: 12, color: Color(0xFFC62828)),
+          const SizedBox(width: 4),
+          Text(
+            d.wasteTypeDisplayLabel,
+            style: AppTheme.prompt(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFFC62828),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -206,7 +230,8 @@ class HospitalsHubListUi {
       return const SizedBox.shrink();
     }
 
-    final message = 'ต้องดำเนินการ${parts.join(' และ ')}ให้เสร็จทั้งหมดก่อน '
+    final message =
+        'ต้องดำเนินการ${parts.join(' และ ')}ให้เสร็จทั้งหมดก่อน '
         'ถึงจะเห็นรายการเก็บขนวันปัจจุบัน';
 
     return Padding(
@@ -254,9 +279,7 @@ class HospitalsHubListUi {
         decoration: BoxDecoration(
           color: AppTheme.warningContainer,
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: Border.all(
-            color: AppTheme.warning.withValues(alpha: 0.45),
-          ),
+          border: Border.all(color: AppTheme.warning.withValues(alpha: 0.45)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,9 +323,7 @@ class HospitalsHubListUi {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              border: Border.all(
-                color: AppTheme.error.withValues(alpha: 0.35),
-              ),
+              border: Border.all(color: AppTheme.error.withValues(alpha: 0.35)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,16 +356,13 @@ class HospitalsHubListUi {
 
   @Deprecated('Use collectionGateHintBanner')
   static Widget overdueGateHintBanner() => collectionGateHintBanner(
-        scheduledDueBlocked: true,
-        backlogBlocked: false,
-      );
+    scheduledDueBlocked: true,
+    backlogBlocked: false,
+  );
 
   static List<Widget> hubListLoadingShell(HospitalStatsFilter filter) {
     return <Widget>[
-      sectionHeader(
-        filter.listTitle,
-        icon: filter.hubSectionIcon,
-      ),
+      sectionHeader(filter.listTitle, icon: filter.hubSectionIcon),
       Padding(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.screenPaddingH,
@@ -390,8 +408,8 @@ class HospitalsHubListUi {
         allSelected
             ? 'ล้างการเลือก'
             : selectedCount > 0
-                ? 'เลือกทั้งหมด ($selectedCount)'
-                : 'เลือกทั้งหมด',
+            ? 'เลือกทั้งหมด ($selectedCount)'
+            : 'เลือกทั้งหมด',
         style: AppTheme.prompt(
           fontSize: 13,
           fontWeight: FontWeight.w600,
@@ -445,10 +463,7 @@ class HospitalsHubListUi {
           child: Text(
             'ไม่มีรายการตามตัวกรองนี้',
             textAlign: TextAlign.center,
-            style: AppTheme.prompt(
-              fontSize: 15,
-              color: AppTheme.gray600,
-            ),
+            style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
           ),
         )
       else
@@ -466,7 +481,8 @@ class HospitalsHubListUi {
     bool allSelected = false,
     VoidCallback? onSelectAll,
   }) {
-    final partial = statsExpectedCount != null &&
+    final partial =
+        statsExpectedCount != null &&
         statsLoadedCount != null &&
         statsExpectedCount > 0 &&
         statsLoadedCount < statsExpectedCount;
