@@ -125,4 +125,35 @@ class MobileHospitalCollectionListBuilderTest extends TestCase
         $this->assertFalse($out[0]->scheduled_due);
         $this->assertTrue($out[0]->pending_backlog);
     }
+
+    public function test_excludes_driver_completed_backlog_from_list(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00'));
+
+        $rows = [
+            (object) [
+                'id' => 7,
+                'doc_date' => '2026-06-01',
+                'hospital_name' => 'Done backlog',
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => null,
+                'factory_weighing_complete' => true,
+            ],
+            (object) [
+                'id' => 8,
+                'doc_date' => '2026-06-01',
+                'hospital_name' => 'Open backlog',
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => null,
+                'factory_weighing_complete' => false,
+            ],
+        ];
+
+        $out = (new MobileHospitalCollectionListBuilder)->build($rows, null, null);
+
+        $this->assertCount(1, $out);
+        $this->assertSame('8', (string) $out[0]->id);
+    }
 }

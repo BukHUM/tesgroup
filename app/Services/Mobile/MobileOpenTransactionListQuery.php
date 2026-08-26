@@ -3,6 +3,8 @@
 namespace App\Services\Mobile;
 
 use App\Models\User;
+use App\Support\DriverWeighCompleteScope;
+use App\Support\FactoryVisitWeighing;
 use App\Support\SchemaCache;
 use App\Support\TransactionBacklogScope;
 use App\Support\TransactionCollectionMode;
@@ -498,6 +500,14 @@ class MobileOpenTransactionListQuery
      */
     public function countHospitalScheduledDueForUser(User $user): int
     {
+        return (int) $this->hospitalScheduledDueQuery($user)->count();
+    }
+
+    /**
+     * @return Builder query for「ต้องเข้าตามกำหนด」— แยกไว้ให้ทดสอบ SQL ได้
+     */
+    public function hospitalScheduledDueQuery(User $user): Builder
+    {
         $today = now()->format('Y-m-d');
         $isoDay = (int) now()->isoWeekday();
         $dayPath = '$.days."'.$isoDay.'"';
@@ -518,6 +528,10 @@ class MobileOpenTransactionListQuery
             ->whereDate('a.doc_date', '<', $today)
             ->whereRaw("{$scheduleEnabledSql} IN ('true', '1')")
             ->whereRaw("{$scheduleSlotsSql} > 0");
+        if (SchemaCache::hasColumn('tb_transaction', 'backlog_resolved_at')) {
+            $query->whereNull('a.backlog_resolved_at');
+        }
+        DriverWeighCompleteScope::excludeCompleted($query, 'a');
 
         if (self::appliesEmployeePersonnelScope($user)) {
             MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
@@ -525,7 +539,7 @@ class MobileOpenTransactionListQuery
             self::constrainWorkRouteForUser($query, $user, 'a');
         }
 
-        return (int) $query->count();
+        return $query;
     }
 
     /**
@@ -538,6 +552,7 @@ class MobileOpenTransactionListQuery
         /** @var Builder $query */
         $query = DB::table('tb_transaction as a');
         TransactionBacklogScope::applyPastBacklogConstraints($query, $today, 'a');
+        DriverWeighCompleteScope::excludeCompleted($query, 'a');
 
         self::constrainActiveHospital($query, 'a');
         if (self::appliesEmployeePersonnelScope($user)) {
@@ -958,7 +973,7 @@ class MobileOpenTransactionListQuery
 
         $lockedTxnIds = [];
         if ($txnIds !== []) {
-            $lockedTxnIds = \App\Support\FactoryVisitWeighing::completeTransactionIdSet($txnIds);
+            $lockedTxnIds = FactoryVisitWeighing::completeTransactionIdSet($txnIds);
         }
 
         foreach ($rows as $row) {

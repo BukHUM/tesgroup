@@ -366,23 +366,22 @@ class UserController extends Controller
             }
 
             if ($shiftDirection === 'in' && $target['type'] === 'emp' && $auth !== null) {
-                $checkinMode = trim((string) ($validated['checkin_mode'] ?? ''));
-                if ($checkinMode === 'emp') {
-                    $empViolation = app(MobileCheckinEmployeeGuard::class)->validateScan(
-                        MobileAuthUserResolver::toUser($auth),
-                        (int) $auth->id,
-                        (int) $target['user_id'],
-                        $target,
-                    );
-                    if ($empViolation !== null) {
-                        return response()->json([
-                            'fnsuccess' => 'false',
-                            'message' => $empViolation,
-                            'checkin' => [],
-                            'tankcar' => [],
-                            'appver' => $this->getAppVersion(),
-                        ], 200);
-                    }
+                // ตรวจทีมจากชนิด QR ที่ resolve ได้จริง ไม่พึ่ง checkin_mode:
+                // ปุ่มสแกนรวดจงใจไม่ส่ง mode แต่ต้องใช้กฎทีมเดียวกับปุ่มสแกนพนักงาน
+                $empViolation = app(MobileCheckinEmployeeGuard::class)->validateScan(
+                    MobileAuthUserResolver::toUser($auth),
+                    (int) $auth->id,
+                    (int) $target['user_id'],
+                    $target,
+                );
+                if ($empViolation !== null) {
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => $empViolation,
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ], 200);
                 }
             }
 

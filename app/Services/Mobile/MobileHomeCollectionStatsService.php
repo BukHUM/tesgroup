@@ -5,6 +5,7 @@ namespace App\Services\Mobile;
 use App\Models\Dashboard;
 use App\Models\User;
 use App\Services\CollectionCancelRequestService;
+use App\Support\DriverWeighCompleteScope;
 use App\Support\FactoryOpsIndexTransactions;
 use App\Support\FactoryVisitStatus;
 use App\Support\SchemaCache;
@@ -151,35 +152,7 @@ class MobileHomeCollectionStatsService
      */
     public function driverWeighCompleteSql(string $transactionAlias = 'tb_transaction'): string
     {
-        if (
-            ! SchemaCache::hasTable('tb_factory_visit')
-            || ! SchemaCache::hasTable('tb_factory_visit_transaction')
-        ) {
-            return '0';
-        }
-
-        $statuses = implode(',', array_map(
-            static fn (string $s): string => "'".$s."'",
-            [
-                FactoryVisitStatus::TARE_WEIGHED,
-                FactoryVisitStatus::PENDING_APPROVAL,
-                FactoryVisitStatus::APPROVED,
-                FactoryVisitStatus::CLOSED,
-            ],
-        ));
-
-        return "EXISTS (
-            SELECT 1
-            FROM tb_factory_visit_transaction fvt_stats
-            INNER JOIN tb_factory_visit fv_stats
-                ON fv_stats.id = fvt_stats.factory_visit_id
-                AND fv_stats.inactive = 0
-            WHERE fvt_stats.transaction_id = {$transactionAlias}.id
-              AND (
-                fv_stats.tare_weight_kg IS NOT NULL
-                OR fv_stats.status IN ({$statuses})
-              )
-        )";
+        return DriverWeighCompleteScope::sql($transactionAlias);
     }
 
     /**
@@ -295,6 +268,7 @@ class MobileHomeCollectionStatsService
 
         $query = DB::table('tb_transaction as a');
         TransactionBacklogScope::applyPastBacklogConstraints($query, $today, 'a');
+        DriverWeighCompleteScope::excludeCompleted($query, 'a');
 
         MobileOpenTransactionListQuery::constrainActiveHospital($query, 'a');
         $this->applyScope($query, $user, $scope, 'a');
@@ -323,6 +297,10 @@ class MobileHomeCollectionStatsService
             ->whereDate('a.doc_date', '<', $today)
             ->whereRaw("{$scheduleEnabledSql} IN ('true', '1')")
             ->whereRaw("{$scheduleSlotsSql} > 0");
+        if (SchemaCache::hasColumn('tb_transaction', 'backlog_resolved_at')) {
+            $query->whereNull('a.backlog_resolved_at');
+        }
+        DriverWeighCompleteScope::excludeCompleted($query, 'a');
 
         $this->applyScope($query, $user, $scope, 'a');
 

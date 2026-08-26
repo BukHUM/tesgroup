@@ -16,7 +16,7 @@ final class MobileHomeCollectionStatsCache
      */
     public function statsForUser(int $userId, bool $forceRefresh = false): array
     {
-        $key = 'mobile_home_stats:v4:'.$userId.':'.now()->format('Y-m-d');
+        $key = 'mobile_home_stats:v5:'.$userId.':'.now()->format('Y-m-d');
 
         if ($forceRefresh) {
             $this->forgetForUser($userId);
@@ -30,6 +30,7 @@ final class MobileHomeCollectionStatsCache
     public function forgetForUser(int $userId): void
     {
         $day = now()->format('Y-m-d');
+        Cache::forget('mobile_home_stats:v5:'.$userId.':'.$day);
         Cache::forget('mobile_home_stats:v4:'.$userId.':'.$day);
         Cache::forget('mobile_home_stats:v3:'.$userId.':'.$day);
         Cache::forget('mobile_home_stats:v2:'.$userId.':'.$day);

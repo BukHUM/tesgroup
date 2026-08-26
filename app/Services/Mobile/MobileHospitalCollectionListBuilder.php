@@ -32,6 +32,11 @@ class MobileHospitalCollectionListBuilder
                 continue;
             }
 
+            // งานค้างที่คนขับชั่งทั้งคันเสร็จแล้ว — ไม่แสดงในรายการ/สถิติค้างอีก
+            if ($docDate < $today && $this->isClosedForBacklogList($item)) {
+                continue;
+            }
+
             $dayRow = $this->resolveTodayDayRow($item, $isoDay);
             $hasScheduleToday = HospitalCollectionSchedule::hasEnabledSlotsForDay($dayRow);
             $scheduleLabel = HospitalCollectionSchedule::slotsLabelFromDayRow($dayRow);
@@ -157,6 +162,22 @@ class MobileHospitalCollectionListBuilder
             $id = (int) ($item->id ?? 0);
             $item->cancel_request = $byTx[$id] ?? null;
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function isClosedForBacklogList(array $item): bool
+    {
+        if (! empty($item['completed_at'])) {
+            return true;
+        }
+
+        if (! empty($item['backlog_resolved_at'])) {
+            return true;
+        }
+
+        return ! empty($item['factory_weighing_complete']);
     }
 
     private function distanceKm(?float $lat1, ?float $lon1, mixed $lat2, mixed $lon2): float
