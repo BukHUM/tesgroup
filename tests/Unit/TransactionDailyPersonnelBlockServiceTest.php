@@ -176,6 +176,34 @@ class TransactionDailyPersonnelBlockServiceTest extends TestCase
     }
 
     #[Test]
+    public function repeated_conflict_lookups_on_same_date_query_transactions_once(): void
+    {
+        Transaction::query()->create([
+            'ref_no' => 'TN-MEMO-001',
+            'doc_date' => '2026-08-26',
+            'driver_id' => 900,
+            'inactive' => 0,
+        ]);
+
+        $headerQueries = 0;
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$headerQueries): void {
+            $sql = strtolower(preg_replace('/\s+/', ' ', $query->sql) ?? '');
+            if (str_starts_with(ltrim($sql), 'select')
+                && preg_match('/from [`"]?tb_transaction[`"]?/i', $sql) === 1
+                && ! str_contains($sql, 'tb_transaction_worker')) {
+                $headerQueries++;
+            }
+        });
+
+        $this->service->findConflict(900, '2026-08-26');
+        $this->service->findConflict(901, '2026-08-26');
+        $this->service->findConflict(902, '2026-08-26');
+        $this->service->blockedUserIdsOnDate('2026-08-26');
+
+        $this->assertSame(1, $headerQueries);
+    }
+
+    #[Test]
     public function worker_can_reuse_across_trips_of_same_driver_but_not_other_driver(): void
     {
         $trip1 = Transaction::query()->create([

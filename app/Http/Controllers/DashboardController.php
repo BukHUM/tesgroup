@@ -80,11 +80,19 @@ class DashboardController extends Controller
         ];
 
         if ($active->code === Dashboard::CODE_EXECUTIVE) {
-            $viewData['executive'] = $this->executive->build($period);
+            $viewData['executive'] = cache()->remember(
+                'dashboard_executive_'.$period.'_'.now()->format('Y-m-d'),
+                60,
+                fn () => $this->executive->build($period),
+            );
         }
 
         if ($active->code === Dashboard::CODE_ADMIN) {
-            $viewData['admin_routes'] = $this->operations->build($user, true)['routes'];
+            $viewData['admin_routes'] = cache()->remember(
+                'dashboard_admin_routes_'.now()->format('Y-m-d'),
+                60,
+                fn () => $this->operations->routePanels($user, true),
+            );
         }
 
         return view('dashboard.index', $viewData);
@@ -285,7 +293,7 @@ class DashboardController extends Controller
 
     public function clearCache(): JsonResponse
     {
-        $prefixes = ['dashboard_stats_', 'dashboard_activities_', 'dashboard_alerts_'];
+        $prefixes = ['dashboard_stats_', 'dashboard_activities_', 'dashboard_alerts_', 'dashboard_executive_', 'dashboard_admin_routes_'];
         foreach ($prefixes as $prefix) {
             cache()->forget($prefix.now()->format('Y-m-d'));
         }

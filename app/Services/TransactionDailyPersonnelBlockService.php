@@ -15,6 +15,9 @@ class TransactionDailyPersonnelBlockService
 {
     private static ?bool $supportsLegacyWorkerColumns = null;
 
+    /** @var array<string, array<int, array{transaction_id: int, driver_id: int, role: string, role_label: string, ref_display: string}>> */
+    private array $assignmentMapMemo = [];
+
     /**
      * @param  list<int>  $excludeTransactionIds
      * @return list<int>
@@ -90,6 +93,11 @@ class TransactionDailyPersonnelBlockService
             fn (int $id) => $id > 0,
         ));
 
+        $memoKey = $docDate.'|'.implode(',', $excludeTransactionIds);
+        if (isset($this->assignmentMapMemo[$memoKey])) {
+            return $this->assignmentMapMemo[$memoKey];
+        }
+
         $query = Transaction::query()
             ->where('inactive', 0)
             ->whereDate('doc_date', $docDate)
@@ -112,7 +120,7 @@ class TransactionDailyPersonnelBlockService
             $this->appendLegacyAssignments($transaction, $map, $txId, $driverId, $refDisplay);
         }
 
-        return $map;
+        return $this->assignmentMapMemo[$memoKey] = $map;
     }
 
     /**

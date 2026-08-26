@@ -5,6 +5,7 @@ namespace App\Services\Dashboard;
 use App\Models\ParentZone;
 use App\Models\User;
 use App\Support\DashboardTransactionScopes;
+use App\Support\SchemaCache;
 use App\Support\TransactionTables;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,12 +29,8 @@ class DashboardOperationsService
      */
     public function build(User $user, bool $previewAllRoutes, ?int $selectedRouteId = null): array
     {
-        $routeIds = $previewAllRoutes ? null : $user->workRouteIds();
-        $routes = $this->loadRoutes($routeIds);
-        $routeIdList = $routes->pluck('id')->map(fn ($id) => (int) $id)->all();
-
         $today = now()->format('Y-m-d');
-        $routeStats = $this->statsPerRoute($routeIdList, $today);
+        [$routes, $routeIdList, $routeStats] = $this->routeStatsBundle($user, $previewAllRoutes, $today);
 
         $resolvedRouteId = $this->resolveSelectedRouteId($selectedRouteId, $routes, $routeStats);
         $filterRouteIds = $resolvedRouteId !== null ? [$resolvedRouteId] : ($routeIdList ?: null);
@@ -41,27 +38,7 @@ class DashboardOperationsService
         $summary = $this->stats->forPeriod('today', $filterRouteIds);
         $factoryVisitStats = $this->factoryVisits->forDate($today, $filterRouteIds);
 
-        $routePanels = $routes->map(function (ParentZone $route) use ($routeStats, $factoryVisitStats) {
-            $id = (int) $route->id;
-            $stats = $routeStats[$id] ?? $this->emptyRouteStats();
-            $factoryStats = $factoryVisitStats['by_route'][$id] ?? $this->emptyFactoryRouteStats();
-
-            return [
-                'id' => $id,
-                'label' => $route->routeListLabel(),
-                'route_code_label' => $route->routeCodeLabel(),
-                'stats' => $stats,
-                'factory_stats' => $factoryStats,
-                'transactions_url' => route('transactions.index', [
-                    'route_parent_zone_id' => $id,
-                    'start_date' => now()->format('Y-m-d'),
-                    'end_date' => now()->format('Y-m-d'),
-                ], false),
-                'factory_visits_url' => route('factory-visits.index', [
-                    'date' => now()->format('Y-m-d'),
-                ], false),
-            ];
-        })->values()->all();
+        $routePanels = $this->mapRoutePanels($routes, $routeStats, $factoryVisitStats, $today);
 
         $routeOptions = array_map(fn (array $panel) => [
             'id' => (int) $panel['id'],
@@ -81,6 +58,62 @@ class DashboardOperationsService
             'selected_route' => $selectedPanel,
             'factory_visits' => $factoryVisitStats,
         ];
+    }
+
+    /**
+     * ตารางสรุปสายงานบนแดชบอร์ดแอดมิน — ไม่โหลดคิวรถปฏิบัติงาน
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function routePanels(User $user, bool $previewAllRoutes): array
+    {
+        $today = now()->format('Y-m-d');
+        [$routes, , $routeStats] = $this->routeStatsBundle($user, $previewAllRoutes, $today);
+
+        return $this->mapRoutePanels($routes, $routeStats, ['by_route' => []], $today);
+    }
+
+    /**
+     * @return array{0: Collection<int, ParentZone>, 1: list<int>, 2: array<int, array<string, int>>}
+     */
+    private function routeStatsBundle(User $user, bool $previewAllRoutes, string $today): array
+    {
+        $routeIds = $previewAllRoutes ? null : $user->workRouteIds();
+        $routes = $this->loadRoutes($routeIds);
+        $routeIdList = $routes->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return [$routes, $routeIdList, $this->statsPerRoute($routeIdList, $today)];
+    }
+
+    /**
+     * @param  Collection<int, ParentZone>  $routes
+     * @param  array<int, array<string, int>>  $routeStats
+     * @param  array{by_route?: array<int, array<string, mixed>>}  $factoryVisitStats
+     * @return list<array<string, mixed>>
+     */
+    private function mapRoutePanels(Collection $routes, array $routeStats, array $factoryVisitStats, string $today): array
+    {
+        return $routes->map(function (ParentZone $route) use ($routeStats, $factoryVisitStats, $today) {
+            $id = (int) $route->id;
+            $stats = $routeStats[$id] ?? $this->emptyRouteStats();
+            $factoryStats = $factoryVisitStats['by_route'][$id] ?? $this->emptyFactoryRouteStats();
+
+            return [
+                'id' => $id,
+                'label' => $route->routeListLabel(),
+                'route_code_label' => $route->routeCodeLabel(),
+                'stats' => $stats,
+                'factory_stats' => $factoryStats,
+                'transactions_url' => route('transactions.index', [
+                    'route_parent_zone_id' => $id,
+                    'start_date' => $today,
+                    'end_date' => $today,
+                ], false),
+                'factory_visits_url' => route('factory-visits.index', [
+                    'date' => $today,
+                ], false),
+            ];
+        })->values()->all();
     }
 
     /**
@@ -119,7 +152,7 @@ class DashboardOperationsService
         $query = ParentZone::query()
             ->active()
             ->whereNotNull('parent_id')
-            ->with('parentZone:id,parent_zone_name,parent_zone_code')
+            ->with($this->routeLabelEagerLoads())
             ->orderBy('parent_zone_code');
 
         if ($routeIds !== null && $routeIds !== []) {
@@ -127,6 +160,20 @@ class DashboardOperationsService
         }
 
         return $query->get();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function routeLabelEagerLoads(): array
+    {
+        $with = ['parentZone:id,parent_zone_name,parent_zone_code'];
+        if (SchemaCache::hasTable('tb_parent_zone_thailand_province')
+            && SchemaCache::hasTable('tb_thailand_province')) {
+            $with[] = 'thailandProvinces:id,name_th';
+        }
+
+        return $with;
     }
 
     /**

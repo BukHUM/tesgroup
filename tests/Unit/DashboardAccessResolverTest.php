@@ -81,6 +81,45 @@ class DashboardAccessResolverTest extends TestCase
         $this->assertGreaterThanOrEqual(3, $this->resolver->allowedFor($fresh)->count());
     }
 
+    public function test_resolve_active_with_preview_does_not_requery_when_code_is_already_allowed(): void
+    {
+        $adminRole = Role::query()->create([
+            'name' => 'Admin',
+            'description' => 'test',
+            'hierarchy_level' => 100000,
+            'inactive' => 0,
+            'permissions' => json_encode([]),
+            'web_permissions' => json_encode(['dashboard' => true]),
+            'allow_web_login' => 1,
+            'allow_mobile_login' => 1,
+        ]);
+
+        $user = User::query()->create([
+            'email' => 'admin-preview@test.local',
+            'password' => 'password',
+            'uname' => 'adminpreview',
+            'full_name' => 'Admin Preview',
+            'inactive' => 0,
+        ]);
+        $user->roles()->attach($adminRole->id);
+        $fresh = $user->fresh(['roles']);
+        $allowed = $this->resolver->allowedFor($fresh);
+
+        $dashboardQueries = 0;
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$dashboardQueries): void {
+            $sql = strtolower(preg_replace('/\s+/', ' ', $query->sql) ?? '');
+            if (preg_match('/from [`"]?tb_dashboards[`"]?/i', $sql) === 1) {
+                $dashboardQueries++;
+            }
+        });
+
+        $request = \Illuminate\Http\Request::create('/dashboard', 'GET', ['dashboard' => Dashboard::CODE_DEFAULT]);
+        $active = $this->resolver->resolveActive($fresh, $request, $allowed);
+
+        $this->assertSame(Dashboard::CODE_DEFAULT, $active?->code);
+        $this->assertSame(0, $dashboardQueries);
+    }
+
     public function test_super_admin_role_name_is_treated_as_admin(): void
     {
         $superRole = Role::query()->create([

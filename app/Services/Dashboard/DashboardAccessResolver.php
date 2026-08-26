@@ -50,7 +50,7 @@ class DashboardAccessResolver
         }
 
         $previewCode = $request?->query('dashboard') ?? session(self::SESSION_KEY);
-        if ($previewCode && $this->canAccess($user, (string) $previewCode)) {
+        if ($previewCode && $this->canAccess($user, (string) $previewCode, $allowed)) {
             $dashboard = $allowed->firstWhere('code', $previewCode)
                 ?? ($user->isAdmin() ? Dashboard::query()->active()->where('code', $previewCode)->first() : null);
             if ($dashboard) {
@@ -74,7 +74,15 @@ class DashboardAccessResolver
 
     public function canAccess(User $user, string $code, ?Collection $allowed = null): bool
     {
+        if ($allowed !== null && $allowed->contains(fn (Dashboard $d) => $d->code === $code)) {
+            return true;
+        }
+
         if ($user->isAdmin()) {
+            if ($allowed !== null) {
+                return false;
+            }
+
             return Dashboard::query()->active()->where('code', $code)->exists();
         }
 

@@ -5,6 +5,7 @@ namespace App\Services\Dashboard;
 use App\Models\ParentZone;
 use App\Models\User;
 use App\Services\Factory\FactoryTruckOperationsService;
+use App\Support\SchemaCache;
 use Illuminate\Support\Collection;
 
 class DashboardDefaultService
@@ -64,7 +65,7 @@ class DashboardDefaultService
         $query = ParentZone::query()
             ->active()
             ->whereNotNull('parent_id')
-            ->with('parentZone:id,parent_zone_name,parent_zone_code')
+            ->with($this->routeLabelEagerLoads())
             ->orderBy('parent_zone_code');
 
         if ($scopeRouteIds !== null && $scopeRouteIds !== []) {
@@ -72,6 +73,20 @@ class DashboardDefaultService
         }
 
         return $query->get();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function routeLabelEagerLoads(): array
+    {
+        $with = ['parentZone:id,parent_zone_name,parent_zone_code'];
+        if (SchemaCache::hasTable('tb_parent_zone_thailand_province')
+            && SchemaCache::hasTable('tb_thailand_province')) {
+            $with[] = 'thailandProvinces:id,name_th';
+        }
+
+        return $with;
     }
 
     /**

@@ -295,30 +295,17 @@ class TransactionController extends Controller
             'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
         ]);
 
-        $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
-        $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
-        $this->assertFactoryMatchesRouteRegion(
+        $this->assertRouteHospitalAndFactory(
             (int) $request->route_parent_zone_id,
             (int) $request->hospital_id,
             (int) $request->factory_id
         );
-        $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
         if ($request->filled('car_id') && (int) $request->car_id > 0) {
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
         }
         $this->assertDistinctWorkerSlots($request);
         $this->assertDailyCrewConsistency($request);
-
-        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
-            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
-            if ($workerId > 0) {
-                $this->assertPersonnelMatchesRoute(
-                    (int) $request->route_parent_zone_id,
-                    $workerId,
-                    'worker_id'.$workerSlot
-                );
-            }
-        }
+        $this->assertPersonnelOnRequestRoute($request);
 
         $hospital = Hospital::query()
             ->select('id', 'hospital_name', 'contract_end_date', 'collection_schedule_strict')
@@ -461,7 +448,7 @@ class TransactionController extends Controller
         $wasteTypeId = (int) $request->waste_type_id;
         foreach ($created as $tx) {
             $tankService->afterSave($tx, null, $wasteTypeId);
-            $personnelService->afterSave($tx->fresh(), $personnelPayload);
+            $personnelService->afterSave($tx, $personnelPayload);
         }
 
         $transaction = $created[0];
@@ -806,22 +793,19 @@ class TransactionController extends Controller
             'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
         ]);
 
-        $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
-        $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+        $this->assertRouteHospitalAndFactory(
+            (int) $request->route_parent_zone_id,
+            (int) $request->hospital_id,
+            (int) $request->factory_id
+        );
         $this->assertHospitalAvailableForDates(
             (int) $request->hospital_id,
             [$request->date('doc_date')->toDateString()],
             (int) $transaction->id,
         );
-        $this->assertFactoryMatchesRouteRegion(
-            (int) $request->route_parent_zone_id,
-            (int) $request->hospital_id,
-            (int) $request->factory_id
-        );
         if ($request->filled('car_id') && (int) $request->car_id > 0) {
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
         }
-        $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
         $this->assertDistinctWorkerSlots($request);
         $this->assertDailyCrewConsistency($request, (int) $transaction->id);
         $this->assertPersonnelAvailableForDates(
@@ -829,16 +813,7 @@ class TransactionController extends Controller
             [$request->date('doc_date')->toDateString()],
             $this->excludeTransactionIdsForPersonnelCheck($request, $transaction),
         );
-        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
-            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
-            if ($workerId > 0) {
-                $this->assertPersonnelMatchesRoute(
-                    (int) $request->route_parent_zone_id,
-                    $workerId,
-                    'worker_id'.$workerSlot
-                );
-            }
-        }
+        $this->assertPersonnelOnRequestRoute($request);
 
         $scope = (string) $request->input('edit_scope', 'single');
         $payload = $this->transactionUpdatePayloadFromRequest($request);
@@ -1397,8 +1372,11 @@ class TransactionController extends Controller
             'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
         ]);
 
-        $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
-        $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+        $this->assertRouteHospitalAndFactory(
+            (int) $request->route_parent_zone_id,
+            (int) $request->hospital_id,
+            (int) $request->factory_id
+        );
         $this->assertDailyCrewConsistency($request, (int) $transaction->id);
 
         $beforeState = app(TransactionEditHistoryService::class)->captureState($transaction);
@@ -1762,20 +1740,30 @@ class TransactionController extends Controller
 
     private function assertRouteIsWorkLine(int $routeParentZoneId): void
     {
-        $zone = ParentZone::query()->active()->find($routeParentZoneId);
-        if (! $zone || ! $zone->isRoute()) {
-            throw ValidationException::withMessages([
-                'route_parent_zone_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค) ไม่ใช่เฉพาะภูมิภาค',
-            ]);
-        }
+        $this->assertRouteHospitalAndFactory($routeParentZoneId, 0, 0);
     }
 
     private function assertHospitalMatchesRoute(int $routeParentZoneId, int $hospitalId): void
     {
+        $this->assertRouteHospitalAndFactory($routeParentZoneId, $hospitalId, 0);
+    }
+
+    /**
+     * โหลดสายงาน + รพ. ครั้งเดียว แล้วตรวจโรงกำจัด (ข้ามข้อที่ id = 0)
+     */
+    private function assertRouteHospitalAndFactory(int $routeParentZoneId, int $hospitalId, int $factoryId): void
+    {
         $route = ParentZone::query()->active()->with('hospitalTypes')->find($routeParentZoneId);
-        if (! $route) {
+        if (! $route || ! $route->isRoute()) {
+            throw ValidationException::withMessages([
+                'route_parent_zone_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค) ไม่ใช่เฉพาะภูมิภาค',
+            ]);
+        }
+
+        if ($hospitalId < 1) {
             return;
         }
+
         $hospital = Hospital::query()->active()->find($hospitalId);
         if (! $hospital) {
             return;
@@ -1785,6 +1773,23 @@ class TransactionController extends Controller
                 'hospital_id' => $route->isAllRegionsRoute()
                     ? 'โรงพยาบาลที่เลือกไม่อยู่ในประเภทที่สายงานนี้รองรับ'
                     : 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานหรือภูมิภาคของสายนี้',
+            ]);
+        }
+
+        if ($factoryId < 1) {
+            return;
+        }
+
+        if (! Factory::query()->active()->whereKey($factoryId)->exists()) {
+            return;
+        }
+
+        $contractFactoryIds = $this->linkedFactoryIdsForHospital($hospitalId);
+        $service = app(TransactionFactorySelectionService::class);
+
+        if (! $service->factoryIsAllowed($route, $hospital, $contractFactoryIds, $factoryId)) {
+            throw ValidationException::withMessages([
+                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในรายการที่อนุญาตสำหรับโรงพยาบาลและสายงานนี้',
             ]);
         }
     }
@@ -2013,20 +2018,65 @@ class TransactionController extends Controller
 
     private function assertPersonnelMatchesRoute(int $routeParentZoneId, int $userId, string $field = 'driver_id'): void
     {
-        $user = User::query()->active()->with(['workRoutes:id'])->find($userId);
-        if (! $user) {
+        $this->assertPersonnelMatchesRouteBatch($routeParentZoneId, [$field => $userId]);
+    }
+
+    /**
+     * @param  array<string, int>  $fieldToUserId
+     */
+    private function assertPersonnelOnRequestRoute(Request $request): void
+    {
+        $fields = ['driver_id' => (int) $request->input('driver_id', 0)];
+        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
+            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
+            if ($workerId > 0) {
+                $fields['worker_id'.$workerSlot] = $workerId;
+            }
+        }
+
+        $this->assertPersonnelMatchesRouteBatch((int) $request->route_parent_zone_id, $fields);
+    }
+
+    /**
+     * @param  array<string, int>  $fieldToUserId
+     */
+    private function assertPersonnelMatchesRouteBatch(int $routeParentZoneId, array $fieldToUserId): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $fieldToUserId),
+            fn (int $id) => $id > 0,
+        )));
+        if ($ids === []) {
             return;
         }
-        $routeIds = $user->workRouteIds();
-        if ($routeIds === []) {
-            throw ValidationException::withMessages([
-                $field => 'บุคลากรที่เลือกยังไม่ได้ผูกสายงาน',
-            ]);
-        }
-        if (! in_array($routeParentZoneId, $routeIds, true)) {
-            throw ValidationException::withMessages([
-                $field => 'บุคลากรที่เลือกไม่ได้อยู่ในสายงานนี้',
-            ]);
+
+        $users = User::query()
+            ->active()
+            ->with(['workRoutes:id'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        foreach ($fieldToUserId as $field => $userId) {
+            $userId = (int) $userId;
+            if ($userId < 1) {
+                continue;
+            }
+            $user = $users->get($userId);
+            if (! $user) {
+                continue;
+            }
+            $routeIds = $user->workRouteIds();
+            if ($routeIds === []) {
+                throw ValidationException::withMessages([
+                    $field => 'บุคลากรที่เลือกยังไม่ได้ผูกสายงาน',
+                ]);
+            }
+            if (! in_array($routeParentZoneId, $routeIds, true)) {
+                throw ValidationException::withMessages([
+                    $field => 'บุคลากรที่เลือกไม่ได้อยู่ในสายงานนี้',
+                ]);
+            }
         }
     }
 
@@ -2111,7 +2161,7 @@ class TransactionController extends Controller
         return $this->redirectToRelative($path, $flashKey, $message);
     }
 
-  /**
+    /**
      * @return array<int, list<int>>
      */
     private function factoryIdsLinkedToHospitals(): array
@@ -2125,29 +2175,16 @@ class TransactionController extends Controller
         return $linked;
     }
 
+    /**
+     * @return list<int>
+     */
+    private function linkedFactoryIdsForHospital(int $hospitalId): array
+    {
+        return $this->factoryIdsLinkedToHospitals()[$hospitalId] ?? [];
+    }
+
     private function assertFactoryMatchesRouteRegion(int $routeParentZoneId, int $hospitalId, int $factoryId): void
     {
-        $route = ParentZone::query()->active()->find($routeParentZoneId);
-        if (! $route || ! $route->isRoute()) {
-            return;
-        }
-
-        $hospital = Hospital::query()->active()->find($hospitalId);
-        if (! $hospital) {
-            return;
-        }
-
-        if (! Factory::query()->active()->whereKey($factoryId)->exists()) {
-            return;
-        }
-
-        $contractFactoryIds = $this->factoryIdsLinkedToHospitals()[$hospitalId] ?? [];
-        $service = app(TransactionFactorySelectionService::class);
-
-        if (! $service->factoryIsAllowed($route, $hospital, $contractFactoryIds, $factoryId)) {
-            throw ValidationException::withMessages([
-                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในรายการที่อนุญาตสำหรับโรงพยาบาลและสายงานนี้',
-            ]);
-        }
+        $this->assertRouteHospitalAndFactory($routeParentZoneId, $hospitalId, $factoryId);
     }
 }
