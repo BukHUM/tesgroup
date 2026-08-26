@@ -1,0 +1,16 @@
+// Gradle 9 removed RepositoryHandler.jcenter(). Old Flutter plugins still call it.
+import org.gradle.api.internal.artifacts.dsl.DefaultRepositoryHandler
+
+DefaultRepositoryHandler.metaClass.jcenter = { Object[] args ->
+    delegate.mavenCentral()
+}
+
+gradle.beforeProject { project ->
+    def aliasJcenter = { handler ->
+        handler.metaClass.jcenter = { Object[] args ->
+            handler.mavenCentral()
+        }
+    }
+    aliasJcenter(project.buildscript.repositories)
+    aliasJcenter(project.repositories)
+}

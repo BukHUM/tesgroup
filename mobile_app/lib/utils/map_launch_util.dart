@@ -1,29 +1,29 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:map_launcher/map_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Icon for an installed map app.
 ///
-/// [AvailableMap.icon] is already `packages/map_launcher/assets/icons/….svg`.
-/// Passing `package: 'map_launcher'` to [Image.asset] / [SvgPicture.asset]
-/// makes Flutter look up `packages/map_launcher/packages/map_launcher/…`.
+/// map_launcher 6 ships icons as raw PNG bytes on [SupportedMap.iconBytes]
+/// instead of bundled SVG assets, so there is no asset path to package-qualify.
 class TesMapLauncherIcon extends StatelessWidget {
   const TesMapLauncherIcon({
     super.key,
-    required this.iconAsset,
+    required this.iconBytes,
     this.size = 30,
   });
 
-  final String iconAsset;
+  final Uint8List iconBytes;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return SvgPicture.asset(
-      iconAsset,
+    return Image.memory(
+      iconBytes,
       height: size,
       width: size,
     );
@@ -32,6 +32,9 @@ class TesMapLauncherIcon extends StatelessWidget {
 
 /// [map_launcher] has no Web implementation → [MissingPluginException].
 /// On Web, open Google Maps in a new browser tab instead.
+///
+/// [description] is accepted for call-site compatibility but no longer reaches
+/// the map app — map_launcher 6 dropped marker descriptions.
 Future<void> tesOpenMapsPickerOrWeb(
   BuildContext context, {
   required String title,
@@ -79,10 +82,14 @@ Future<void> tesOpenMapsPickerOrWeb(
   }
 
   try {
-    final markerTitle = 'บริเวณ: $title';
-    final markerDescription = description;
-    final coords = Coords(lat, lng);
-    final availableMaps = await MapLauncher.installedMaps;
+    final marker = MapLauncher.marker(
+      LocationCoords(lat, lng, title: 'บริเวณ: $title'),
+    );
+    // Keep only apps present on the device: getSupportedMaps also returns
+    // universal-link maps that would merely open a browser tab.
+    final availableMaps = (await marker.getSupportedMaps(MapApp.all))
+        .where((SupportedMap map) => map.isInstalled)
+        .toList();
     if (availableMaps.isEmpty) {
       if (context.mounted) {
         AppUserAlert.toast(
@@ -106,14 +113,10 @@ Future<void> tesOpenMapsPickerOrWeb(
                   ListTile(
                     onTap: () {
                       Navigator.of(sheetContext).pop();
-                      map.showMarker(
-                        coords: coords,
-                        title: markerTitle,
-                        description: markerDescription,
-                      );
+                      map.show();
                     },
-                    title: Text(map.mapName),
-                    leading: TesMapLauncherIcon(iconAsset: map.icon),
+                    title: Text(map.name),
+                    leading: TesMapLauncherIcon(iconBytes: map.iconBytes),
                   ),
               ],
             ),

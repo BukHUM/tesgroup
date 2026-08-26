@@ -15,8 +15,10 @@ class TokenSecureStore {
 
   static const String storageKey = 'LocalToken';
 
+  /// flutter_secure_storage 11 always uses encrypted SharedPreferences and
+  /// migrates entries written by older algorithms on first read.
   static const FlutterSecureStorage _secure = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    aOptions: AndroidOptions(),
   );
 
   /// Android EncryptedSharedPreferences can throw [PlatformException] on read

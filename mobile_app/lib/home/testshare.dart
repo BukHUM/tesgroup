@@ -43,6 +43,8 @@ class _TestShareState extends State<TestShare> {
       name: 'doc011.jpg',
       mimeType: 'image/jpeg',
     );
-    await Share.shareXFiles([xf], text: 'doc 01/1');
+    await SharePlus.instance.share(
+      ShareParams(files: [xf], text: 'doc 01/1'),
+    );
   }
 }

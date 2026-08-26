@@ -206,7 +206,9 @@ class _PrintReceiptState extends State<PrintReceipt> {
         name: name,
         mimeType: 'application/pdf',
       );
-      await Share.shareXFiles([xf], text: 'TES.GROUP slip');
+      await SharePlus.instance.share(
+        ShareParams(files: [xf], text: 'TES.GROUP slip'),
+      );
     } catch (error) {
       printFlowError(
         'share_pdf_failed',

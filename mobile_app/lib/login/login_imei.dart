@@ -102,7 +102,9 @@ Future<MobileDeviceIdentity?> readMobileDeviceIdentity() async {
 
     final candidate = pickAndroidDeviceId(
       androidId: androidId,
-      serialNumber: info.serialNumber,
+      // device_info_plus 13 dropped `serialNumber`; Build.getSerial() needs a
+      // privileged permission on Android 10+, so the serial path is unreachable.
+      serialNumber: '',
       buildId: info.id,
       buildDisplay: info.display,
     );

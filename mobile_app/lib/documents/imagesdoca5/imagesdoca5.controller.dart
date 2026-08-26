@@ -68,7 +68,9 @@ class ImageDocA5Controller {
       name: 'TESGROUP.png',
       mimeType: 'image/png',
     );
-    await Share.shareXFiles([xf], text: 'TES.GROUP');
+    await SharePlus.instance.share(
+      ShareParams(files: [xf], text: 'TES.GROUP'),
+    );
   }
 }
 

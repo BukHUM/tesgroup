@@ -56,11 +56,11 @@ subprojects {
     afterEvaluate {
         val androidExt = extensions.findByName("android") ?: return@afterEvaluate
         try {
-            androidExt.javaClass.getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
+            androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaPrimitiveType)
                 .invoke(androidExt, 36)
         } catch (_: Throwable) {
             try {
-                androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaPrimitiveType)
+                androidExt.javaClass.getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
                     .invoke(androidExt, 36)
             } catch (_: Throwable) {
             }

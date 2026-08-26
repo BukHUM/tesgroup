@@ -88,7 +88,9 @@ class _DebugLogPageState extends State<DebugLogPage> {
           tooltip: 'แชร์',
           onPressed: _text.isEmpty
               ? null
-              : () => Share.share(_text, subject: 'TES mobile log'),
+              : () => SharePlus.instance.share(
+                  ShareParams(text: _text, subject: 'TES mobile log'),
+                ),
           icon: const Icon(Icons.share),
         ),
         IconButton(
