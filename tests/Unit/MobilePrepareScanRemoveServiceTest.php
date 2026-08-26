@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\Mobile\MobilePrepareScanRemoveService;
+use App\Support\FactoryVisitStatus;
 use App\Support\SchemaCache;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,8 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
 
         Schema::dropIfExists('tb_checkin');
         Schema::dropIfExists('tb_tank_no_scan');
+        Schema::dropIfExists('tb_factory_visit_transaction');
+        Schema::dropIfExists('tb_factory_visit');
         Schema::dropIfExists('tb_transaction');
 
         Schema::create('tb_checkin', function (Blueprint $table) {
@@ -58,7 +61,37 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('tb_factory_visit', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->string('status', 40)->nullable();
+            $table->decimal('tare_weight_kg', 12, 2)->nullable();
+        });
+
+        Schema::create('tb_factory_visit_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('factory_visit_id');
+            $table->unsignedBigInteger('transaction_id');
+        });
+
         SchemaCache::reset();
+    }
+
+    private function attachFactoryVisit(
+        int $transactionId,
+        string $status,
+        ?float $tareWeightKg = null,
+    ): void {
+        $visitId = DB::table('tb_factory_visit')->insertGetId([
+            'inactive' => 0,
+            'status' => $status,
+            'tare_weight_kg' => $tareWeightKg,
+        ]);
+
+        DB::table('tb_factory_visit_transaction')->insert([
+            'factory_visit_id' => $visitId,
+            'transaction_id' => $transactionId,
+        ]);
     }
 
     public function test_remove_checkin_marks_inactive(): void
@@ -194,6 +227,83 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
 
         $service = app(MobilePrepareScanRemoveService::class);
         $this->assertFalse($service->driverHasStartedCollection($driverId));
+    }
+
+    public function test_weighed_first_trip_does_not_lock_second_trip_after_card_scan(): void
+    {
+        $driverId = 91051;
+        $empId = 91052;
+        $now = now();
+
+        // เที่ยวแรก: ออกเดินทาง เช็คอินหน้างาน ชั่งทั้งคันเสร็จ แต่ยังรออนุมัติโรงกำจัด
+        $firstTripId = DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'driver_id' => $driverId,
+            'doc_date' => $now->toDateString(),
+            'departure_started_at' => $now->copy()->subHours(5),
+            'checked_in_at' => $now->copy()->subHours(4),
+            'completed_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $this->attachFactoryVisit($firstTripId, FactoryVisitStatus::PENDING_APPROVAL, 5200.00);
+
+        // เที่ยวที่ 2: เพิ่งสแกนบัตรพนักงานใบแรก → มีรายการเข้างานค้างทันที
+        DB::table('tb_checkin')->insert([
+            'inactive' => 0,
+            'user_id' => $empId,
+            'checkin_type' => 'emp',
+            'shift_direction' => 'in',
+            'update_by' => $driverId,
+            'checkin_datetime' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $service = app(MobilePrepareScanRemoveService::class);
+        $this->assertFalse(
+            $service->driverHasStartedCollection($driverId),
+            'เที่ยวแรกที่ชั่งเสร็จแล้วต้องไม่ล็อกการสแกนของเที่ยวที่ 2',
+        );
+
+        $result = $service->remove($driverId, 'checkin', [
+            'data_type' => 'emp',
+            'user_id' => $empId,
+        ]);
+        $this->assertTrue($result['ok'], $result['message'] ?? '');
+    }
+
+    public function test_unweighed_trip_in_progress_still_locks_prepare_scan(): void
+    {
+        $driverId = 91061;
+        $empId = 91062;
+        $now = now();
+
+        // เที่ยวที่กำลังทำอยู่ — ถึงโรงกำจัดแล้วแต่ยังชั่งไม่ครบ
+        $tripId = DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'driver_id' => $driverId,
+            'doc_date' => $now->toDateString(),
+            'departure_started_at' => $now->copy()->subHour(),
+            'completed_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $this->attachFactoryVisit($tripId, FactoryVisitStatus::GROSS_WEIGHED);
+
+        DB::table('tb_checkin')->insert([
+            'inactive' => 0,
+            'user_id' => $empId,
+            'checkin_type' => 'emp',
+            'shift_direction' => 'in',
+            'update_by' => $driverId,
+            'checkin_datetime' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $service = app(MobilePrepareScanRemoveService::class);
+        $this->assertTrue($service->driverHasStartedCollection($driverId));
     }
 
     public function test_remove_car_clears_stale_prepare_tanks(): void

@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/utils/services_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

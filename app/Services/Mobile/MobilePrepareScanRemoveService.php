@@ -3,6 +3,7 @@
 namespace App\Services\Mobile;
 
 use App\Support\CheckinTimeColumns;
+use App\Support\DriverWeighCompleteScope;
 use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 
@@ -51,6 +52,10 @@ class MobilePrepareScanRemoveService
      *
      * หลังเช็คเอาท์ครบกะ (ไม่มีรายการเข้างานค้าง) ปลดล็อกให้เริ่มเที่ยวถัดไปได้
      * แม้รายการเที่ยวแรกของวันนี้ยังรออนุมัติโรงกำจัด (completed_at ยังว่าง)
+     *
+     * เที่ยวที่คนขับชั่งทั้งคันเสร็จแล้วก็ไม่ล็อกด้วย — พอสแกนบัตรเริ่มเที่ยวถัดไป
+     * จะมีรายการเข้างานค้างทันที ถ้าไม่ตัดเที่ยวที่เสร็จแล้วออก งานเที่ยวก่อนที่
+     * รออนุมัติโรงกำจัดจะกลับมาล็อกปุ่มสแกนของเที่ยวใหม่
      */
     public function driverHasStartedCollection(int $driverId): bool
     {
@@ -90,6 +95,8 @@ class MobilePrepareScanRemoveService
         if (! $hasLockColumn) {
             return false;
         }
+
+        DriverWeighCompleteScope::excludeCompleted($query);
 
         return $query->exists();
     }
