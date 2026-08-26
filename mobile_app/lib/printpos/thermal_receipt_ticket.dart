@@ -63,11 +63,7 @@ class ThermalReceiptTicket {
     ticket.textAscii('================================');
 
     await _printLabelValue(ticket, 'วันที่บันทึก:', _str(data['DOC_DATE']));
-    await _printLabelValue(
-      ticket,
-      'เลขที่บันทึก:',
-      _paddedDocNo(_str(data['DOC_NO'])),
-    );
+    await _printLabelValue(ticket, 'เลขที่บันทึก:', _str(data['DOC_NO']));
     await _printLabelValue(ticket, 'ทะเบียนรถ:', _str(data['CAR_NO']));
 
     ticket.textAscii('--------------------------------');
@@ -142,10 +138,12 @@ class ThermalReceiptTicket {
       }
     } else if (isBagMode) {
       await _printColumns(ticket, const [
-        ThermalColumnCell('ชั่งครั้งที่', widthPx: 136),
-        ThermalColumnCell('รหัสถุง', widthPx: 88),
-        ThermalColumnCell('น้ำหนักรวม', widthPx: 160, align: TextAlign.right),
-      ]);
+        ThermalColumnCell('ชั่งครั้งที่', widthPx: 88),
+        ThermalColumnCell('รหัสถุง', widthPx: 60),
+        ThermalColumnCell('น้ำหนักถุง', widthPx: 84, align: TextAlign.right),
+        ThermalColumnCell('มูลฝอย', widthPx: 76, align: TextAlign.right),
+        ThermalColumnCell('รวม', widthPx: 76, align: TextAlign.right),
+      ], fontSize: 21);
       ticket.textAscii('--------------------------------');
       var roundIndex = 0;
       for (final item in detailRows) {
@@ -154,14 +152,21 @@ class ThermalReceiptTicket {
         final seq = row.seq.isEmpty ? '$roundIndex' : row.seq;
         final bagCode = row.bagCode.isEmpty ? '000' : row.bagCode;
         await _printColumns(ticket, [
-          ThermalColumnCell(seq, widthPx: 136),
-          ThermalColumnCell(bagCode, widthPx: 88),
+          ThermalColumnCell(seq, widthPx: 88),
+          ThermalColumnCell(bagCode, widthPx: 60),
+          // ไม่มีการชั่งน้ำหนักถุงแยก — แสดง 00 ตามแบบฟอร์ม
+          const ThermalColumnCell('00', widthPx: 84, align: TextAlign.right),
           ThermalColumnCell(
-            sv.fnnum(row.combinedKg, 2),
-            widthPx: 160,
+            sv.fnnum(row.wasteKg, 2),
+            widthPx: 76,
             align: TextAlign.right,
           ),
-        ]);
+          ThermalColumnCell(
+            sv.fnnum(row.combinedKg, 2),
+            widthPx: 76,
+            align: TextAlign.right,
+          ),
+        ], fontSize: 24);
       }
       ticket.textAscii('--------------------------------');
       await _printLabelValue(
@@ -315,12 +320,13 @@ class ThermalReceiptTicket {
 
   static Future<void> _printColumns(
     ThermalEscPosBuilder ticket,
-    List<ThermalColumnCell> columns,
-  ) async {
+    List<ThermalColumnCell> columns, {
+    double fontSize = ThermalThaiLineImage.bodyFontSize,
+  }) async {
     ticket.alignLeft();
     await _printSarabunBitmap(
       ticket,
-      await ThermalThaiLineImage.renderColumns(columns),
+      await ThermalThaiLineImage.renderColumns(columns, fontSize: fontSize),
     );
   }
 
@@ -445,9 +451,4 @@ class ThermalReceiptTicket {
   }
 
   static String _str(dynamic value) => value?.toString() ?? '';
-
-  static String _paddedDocNo(String docNo) {
-    final padded = '000000000$docNo';
-    return padded.substring(padded.length - 9);
-  }
 }

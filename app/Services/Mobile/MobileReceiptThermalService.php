@@ -72,7 +72,9 @@ class MobileReceiptThermalService
             'DOC_DATE' => $transaction->doc_date
                 ? Carbon::parse($transaction->doc_date)->format('d/m/Y')
                 : '',
-            'DOC_NO' => (string) $transaction->id,
+            // ใช้เลขที่เดียวกับรายการเก็บขน (เช่น TN-2608260021)
+            // แทนการนำ primary key ไปเติมศูนย์เป็นเลขเอกสารอีกชุด
+            'DOC_NO' => $transaction->display_ref_no,
             'CAR_NO' => $this->nz($transaction->car?->car_no),
             'DRIVER_NAME' => $this->userDisplayName($driver),
             'WASTE_TYPE_NAME' => $this->wasteTypeName($transaction),

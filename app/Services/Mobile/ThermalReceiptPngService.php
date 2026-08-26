@@ -82,7 +82,7 @@ class ThermalReceiptPngService
         $y = $this->doubleDivider($im, $y, $ink) + 14;
 
         $y = $this->left($im, self::SIZE_BODY, $y, $ink, 'วันที่บันทึก: '.$this->str($data['DOC_DATE'] ?? ''));
-        $y = $this->left($im, self::SIZE_BODY, $y, $ink, 'เลขที่บันทึก: '.$this->paddedDocNo($this->str($data['DOC_NO'] ?? '')));
+        $y = $this->left($im, self::SIZE_BODY, $y, $ink, 'เลขที่บันทึก: '.$this->str($data['DOC_NO'] ?? ''));
         $y = $this->left($im, self::SIZE_BODY, $y, $ink, 'ทะเบียนรถ:   '.$this->str($data['CAR_NO'] ?? ''));
 
         $y = $this->singleDivider($im, $y + 4, $muted) + 10;
@@ -189,10 +189,14 @@ class ThermalReceiptPngService
     private function drawBagTable(\GdImage $im, int $y, int $ink, int $muted, array $rows): int
     {
         $rightEdge = self::W - self::PAD_X;
-        $codeX = self::PAD_X + 220;
+        $codeX = self::PAD_X + 104;
+        $bagWeightRight = self::PAD_X + 290;
+        $wasteRight = self::PAD_X + 405;
         $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, 'ชั่งครั้งที่');
         $this->strokeText($im, self::SIZE_TABLE, $codeX, $y + self::SIZE_TABLE, $ink, 'รหัสถุง');
-        $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, 'น้ำหนักรวม');
+        $this->right($im, self::SIZE_TABLE, $bagWeightRight, $y + self::SIZE_TABLE, $ink, 'น้ำหนักถุง');
+        $this->right($im, self::SIZE_TABLE, $wasteRight, $y + self::SIZE_TABLE, $ink, 'มูลฝอย');
+        $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, 'รวม');
         $y += self::SIZE_TABLE + 12;
         $y = $this->singleDivider($im, $y, $muted) + 8;
 
@@ -206,10 +210,14 @@ class ThermalReceiptPngService
             if ($bagCode === '') {
                 $bagCode = '000';
             }
+            $waste = (float) ($row['WASTE_WEIGHT'] ?? 0);
             $combined = (float) ($row['TANK_WASTE_WEIGHT'] ?? 0);
             $total += $combined;
             $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, $seq);
             $this->strokeText($im, self::SIZE_TABLE, $codeX, $y + self::SIZE_TABLE, $ink, $bagCode);
+            // ไม่มีการชั่งน้ำหนักถุงแยก — แสดง 00 ตามแบบฟอร์ม
+            $this->right($im, self::SIZE_TABLE, $bagWeightRight, $y + self::SIZE_TABLE, $ink, '00');
+            $this->right($im, self::SIZE_TABLE, $wasteRight, $y + self::SIZE_TABLE, $ink, $this->fnnum($waste));
             $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, $this->fnnum($combined));
             $y += self::SIZE_TABLE + 12;
         }
@@ -524,11 +532,6 @@ class ThermalReceiptPngService
     private function str(mixed $value): string
     {
         return trim((string) ($value ?? ''));
-    }
-
-    private function paddedDocNo(string $docNo): string
-    {
-        return substr('000000000'.$docNo, -9);
     }
 
     private function clip(string $text, int $maxChars): string

@@ -50,7 +50,7 @@ void main() {
     return {
       'HOS_NAME': 'โรงพยาบาลทดสอบ',
       'DOC_DATE': '07/07/2026',
-      'DOC_NO': '42',
+      'DOC_NO': 'TN-2607070042',
       'CAR_NO': '51-5030',
       'DRIVER_NAME': 'คนขับ',
       'WORKER2_NAME': 'คนงาน 1',
@@ -168,6 +168,21 @@ void main() {
     expect(summary, isNotEmpty);
     expect(rasterCount(full), greaterThan(rasterCount(summary)));
     expect(full.length, greaterThan(summary.length));
+  });
+
+  test('bag full table renders all five columns within paper width', () async {
+    await ThermalThaiLineImage.ensureFontLoaded();
+    final image = await ThermalThaiLineImage.renderColumns(const [
+      ThermalColumnCell('ชั่งครั้งที่', widthPx: 88),
+      ThermalColumnCell('รหัสถุง', widthPx: 60),
+      ThermalColumnCell('น้ำหนักถุง', widthPx: 84, align: TextAlign.right),
+      ThermalColumnCell('มูลฝอย', widthPx: 76, align: TextAlign.right),
+      ThermalColumnCell('รวม', widthPx: 76, align: TextAlign.right),
+    ], fontSize: 21);
+
+    expect(image.width, ThermalThaiLineImage.paperWidthPx);
+    expect(image.height, lessThanOrEqualTo(40));
+    expect(image.where((pixel) => pixel.luminance < 140), isNotEmpty);
   });
 
   test('buildBytes summary variant is shorter than full', () async {

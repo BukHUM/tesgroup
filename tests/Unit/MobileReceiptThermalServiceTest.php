@@ -178,7 +178,7 @@ class MobileReceiptThermalServiceTest extends TestCase
 
         DB::table('tb_transaction')->insert([
             'id' => 42,
-            'ref_no' => 'TESM518',
+            'ref_no' => 'TN-2607070042',
             'doc_date' => '2026-07-07',
             'hospital_id' => 1,
             'factory_id' => 2,
@@ -260,7 +260,7 @@ class MobileReceiptThermalServiceTest extends TestCase
 
         $this->assertSame('โรงพยาบาลทดสอบ', $payload['HOS_NAME']);
         $this->assertSame('07/07/2026', $payload['DOC_DATE']);
-        $this->assertSame('42', $payload['DOC_NO']);
+        $this->assertSame('TN-2607070042', $payload['DOC_NO']);
         $this->assertSame('51-5030', $payload['CAR_NO']);
         $this->assertSame('คนขับ ทดสอบ', $payload['DRIVER_NAME']);
         $this->assertSame('คนงาน หนึ่ง', $payload['WORKER2_NAME']);
@@ -354,6 +354,8 @@ class MobileReceiptThermalServiceTest extends TestCase
         $this->assertSame(1, $details[0]['SEQ']);
         $this->assertSame('ถุงติดเชื้อ', $details[0]['QRCODE']);
         $this->assertSame('000', $details[0]['BAG_CODE']);
+        $this->assertSame('0.00', $details[0]['TANK_WEIGHT']);
+        $this->assertSame('10.50', $details[0]['WASTE_WEIGHT']);
         $this->assertSame('10.50', $details[0]['TANK_WASTE_WEIGHT']);
         $this->assertSame(2, $details[1]['SEQ']);
         $this->assertSame('000', $details[1]['BAG_CODE']);
