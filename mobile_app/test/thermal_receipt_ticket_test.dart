@@ -58,6 +58,7 @@ void main() {
       'WORKER4_NAME': '',
       'WORKER5_NAME': '',
       'WORKER6_NAME': '',
+      'WASTE_TYPE_NAME': 'ขยะติดเชื้อ',
       'DETAIL_WEIGHT': [
         {
           'SEQ': 1,
@@ -128,7 +129,7 @@ void main() {
   });
 
   test('buildBytes bag mode still works', () async {
-    final bytes = await ThermalReceiptTicket.buildBytes({
+    final payload = {
       ...samplePayload(),
       'IS_BAG_MODE': 'Y',
       'BAG_COUNT': '3',
@@ -136,17 +137,37 @@ void main() {
         {
           'SEQ': 1,
           'QRCODE': 'ถุงติดเชื้อ',
-          'BAG_COUNT': '3',
+          'BAG_CODE': '000',
+          'BAG_COUNT': '1',
           'TANK_WEIGHT': '0.00',
-          'WASTE_WEIGHT': '25.50',
-          'TANK_WASTE_WEIGHT': '25.50',
+          'WASTE_WEIGHT': '10.50',
+          'TANK_WASTE_WEIGHT': '10.50',
+        },
+        {
+          'SEQ': 2,
+          'QRCODE': 'ถุงติดเชื้อ',
+          'BAG_CODE': '000',
+          'BAG_COUNT': '2',
+          'TANK_WEIGHT': '0.00',
+          'WASTE_WEIGHT': '15.00',
+          'TANK_WASTE_WEIGHT': '15.00',
         },
       ],
       'WORKER2_NAME': '',
+    };
+    final full = await ThermalReceiptTicket.buildBytes({
+      ...payload,
+      'RECEIPT_VARIANT': 'full',
+    });
+    final summary = await ThermalReceiptTicket.buildBytes({
+      ...payload,
+      'RECEIPT_VARIANT': 'summary',
     });
 
-    expect(bytes, isNotEmpty);
-    expect(rasterCount(bytes), greaterThanOrEqualTo(3));
+    expect(full, isNotEmpty);
+    expect(summary, isNotEmpty);
+    expect(rasterCount(full), greaterThan(rasterCount(summary)));
+    expect(full.length, greaterThan(summary.length));
   });
 
   test('buildBytes summary variant is shorter than full', () async {
@@ -224,15 +245,12 @@ void main() {
     const wasteW = 72;
     const totalW = 72;
     const qrW = 168;
-    final image = await ThermalThaiLineImage.renderColumns(
-      const [
-        ThermalColumnCell('1. 01-0000000', widthPx: qrW),
-        ThermalColumnCell('12.50', widthPx: tankW, align: TextAlign.right),
-        ThermalColumnCell('0.00', widthPx: wasteW, align: TextAlign.right),
-        ThermalColumnCell('12.50', widthPx: totalW, align: TextAlign.right),
-      ],
-      fontSize: 18,
-    );
+    final image = await ThermalThaiLineImage.renderColumns(const [
+      ThermalColumnCell('1. 01-0000000', widthPx: qrW),
+      ThermalColumnCell('12.50', widthPx: tankW, align: TextAlign.right),
+      ThermalColumnCell('0.00', widthPx: wasteW, align: TextAlign.right),
+      ThermalColumnCell('12.50', widthPx: totalW, align: TextAlign.right),
+    ], fontSize: 18);
 
     expect(image.height, lessThanOrEqualTo(40));
 

@@ -5,12 +5,7 @@ import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// ระยะปุ่มในการ์ด — สอดคล้อง [docs/MOBILE_HOSPITAL_CARD_ACTIONS.md]
-enum HospitalCardActionPhase {
-  notStarted,
-  enRoute,
-  atHospital,
-  legFinished,
-}
+enum HospitalCardActionPhase { notStarted, enRoute, atHospital, legFinished }
 
 /// สถานะปุ่มต่อการ์ด (แสดง / กดได้)
 class HospitalCollectionActionUi {
@@ -59,8 +54,10 @@ class HospitalCollectionActionUi {
   final String? checkOutSubtitle;
   final String? departLabel;
   final String? departSubtitle;
+
   /// คำอธิบายเมื่อนำถังลง/เก็บขนยังกดไม่ได้
   final String? workBlockedHint;
+
   /// ปุ่มหลักหลังเช็คอิน — โหมดถุงเป็น「ชั่งถุง」
   final String? collectLabel;
   final String? collectSubtitle;
@@ -112,11 +109,12 @@ bool isOpenHospitalAtSiteLeg(HospitalsModel e) {
 
 /// id รายการที่กำลังดำเนินขาเดินทาง/อยู่ที่ รพ. (ยังไม่เช็คเอาท์)
 String? resolveActiveDepartureTransactionId(List<HospitalsModel> items) {
-  final trackingId =
-      DriverLocationTrackService.instance.activeTransactionId?.trim();
+  final trackingId = DriverLocationTrackService.instance.activeTransactionId
+      ?.trim();
   if (trackingId != null && trackingId.isNotEmpty) {
     for (final e in items) {
-      if (e.id == trackingId && (isOpenHospitalDepartureLeg(e) || isOpenHospitalAtSiteLeg(e))) {
+      if (e.id == trackingId &&
+          (isOpenHospitalDepartureLeg(e) || isOpenHospitalAtSiteLeg(e))) {
         return e.id;
       }
     }
@@ -185,12 +183,19 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
   bool departureAllowed = true,
   String? departureMissingSubtitle,
   bool readOnlyMonitor = false,
-  /// Super Admin / Demo — ดูรายการเก็บขน + พิมพ์สลิปหลังจบขาได้
+
+  /// Super Admin / Demo — เปิดดูรายละเอียดรายการหลังจบขาได้
   bool allowFinishedReview = false,
+
+  /// ผู้ใช้ mobile ทุกบทบาท — พิมพ์สลิปซ้ำหลังจบขาได้
+  bool allowFinishedReprint = false,
 }) {
+  final phase = phaseFor(d);
   if (readOnlyMonitor) {
-    return const HospitalCollectionActionUi(
-      phase: HospitalCardActionPhase.notStarted,
+    final canReprint =
+        phase == HospitalCardActionPhase.legFinished && allowFinishedReprint;
+    return HospitalCollectionActionUi(
+      phase: phase,
       showDepart: false,
       enableDepart: false,
       showMap: false,
@@ -203,14 +208,17 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
       enableCollect: false,
       showCheckOut: false,
       enableCheckOut: false,
+      showReprint: canReprint,
+      enableReprint: canReprint,
     );
   }
 
-  final phase = phaseFor(d);
-  final tracking =
-      DriverLocationTrackService.instance.isTrackingTransaction(d.id);
+  final tracking = DriverLocationTrackService.instance.isTrackingTransaction(
+    d.id,
+  );
   final departDone = d.hasDeparted || tracking;
-  final otherActive = activeDepartureTransactionId != null &&
+  final otherActive =
+      activeDepartureTransactionId != null &&
       activeDepartureTransactionId != d.id;
   final isBagOnly = TransactionCollectionMode.isBagOnly(d.tankcar);
   final showUnloadForCard = !isBagOnly;
@@ -239,7 +247,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
 
   switch (phase) {
     case HospitalCardActionPhase.legFinished:
-      if (!allowFinishedReview) {
+      if (!allowFinishedReview && !allowFinishedReprint) {
         return const HospitalCollectionActionUi(
           phase: HospitalCardActionPhase.legFinished,
           showDepart: false,
@@ -270,14 +278,14 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableCheckIn: false,
         showUnload: false,
         enableUnload: false,
-        showCollect: true,
-        enableCollect: true,
-        collectLabel: 'ดูรายการเก็บขน',
-        collectSubtitle: weightLabel,
+        showCollect: allowFinishedReview,
+        enableCollect: allowFinishedReview,
+        collectLabel: allowFinishedReview ? 'ดูรายการเก็บขน' : null,
+        collectSubtitle: allowFinishedReview ? weightLabel : null,
         showCheckOut: false,
         enableCheckOut: false,
-        showReprint: true,
-        enableReprint: true,
+        showReprint: allowFinishedReprint || allowFinishedReview,
+        enableReprint: allowFinishedReprint || allowFinishedReview,
       );
     case HospitalCardActionPhase.atHospital:
       final readyCheckout = isHospitalWorkReadyForCheckout(d);
@@ -302,8 +310,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         collectLabel: isBagOnly ? 'ชั่งถุง' : 'เก็บขน',
         collectSubtitle: isBagOnly && workEnabled
             ? (hospitalPlannedBagCount(d) > 0
-                ? '${TransactionCollectionMode.bagUiLabel} · จำนวน ${hospitalPlannedBagCount(d)} ถุง'
-                : '${TransactionCollectionMode.bagUiLabel} · ไม่สแกนถัง')
+                  ? '${TransactionCollectionMode.bagUiLabel} · จำนวน ${hospitalPlannedBagCount(d)} ถุง'
+                  : '${TransactionCollectionMode.bagUiLabel} · ไม่สแกนถัง')
             : null,
         showCheckOut: readyCheckout,
         enableCheckOut: readyCheckout && workEnabled,
@@ -326,8 +334,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         showMap: true,
         enableMap: true,
         showCheckIn: true,
-        enableCheckIn: !checkingProximity &&
-            (bypassProximity || withinCheckInRadius),
+        enableCheckIn:
+            !checkingProximity && (bypassProximity || withinCheckInRadius),
         showUnload: showUnloadForCard,
         enableUnload: false,
         showCollect: true,

@@ -27,6 +27,7 @@ class MobileReceiptThermalServiceTest extends TestCase
         Schema::dropIfExists('tb_factory');
         Schema::dropIfExists('tb_hospital');
         Schema::dropIfExists('tb_user');
+        Schema::dropIfExists('tb_waste_type');
 
         Schema::create('tb_user', function (Blueprint $table) {
             $table->id();
@@ -67,6 +68,13 @@ class MobileReceiptThermalServiceTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('tb_waste_type', function (Blueprint $table) {
+            $table->id();
+            $table->string('waste_name');
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
         Schema::create('tb_transaction', function (Blueprint $table) {
             $table->id();
             $table->string('ref_no', 25)->nullable();
@@ -75,6 +83,7 @@ class MobileReceiptThermalServiceTest extends TestCase
             $table->unsignedBigInteger('factory_id')->nullable();
             $table->unsignedBigInteger('car_id')->nullable();
             $table->unsignedBigInteger('driver_id')->nullable();
+            $table->unsignedBigInteger('waste_type_id')->nullable();
             $table->string('tankcar', 1)->nullable();
             $table->unsignedInteger('qty')->default(0);
             $table->unsignedTinyInteger('inactive')->default(0);
@@ -97,6 +106,7 @@ class MobileReceiptThermalServiceTest extends TestCase
             $table->unsignedTinyInteger('inactive')->default(0);
             $table->unsignedTinyInteger('seq')->default(1);
             $table->unsignedBigInteger('qr_id')->nullable();
+            $table->unsignedBigInteger('waste_type_id')->nullable();
             $table->decimal('tank_weight', 10, 2)->default(0);
             $table->decimal('waste_weight', 10, 2)->default(0);
             $table->decimal('tank_waste_weight', 10, 2)->default(0);
@@ -158,6 +168,14 @@ class MobileReceiptThermalServiceTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        DB::table('tb_waste_type')->insert([
+            'id' => 7,
+            'waste_name' => 'ขยะติดเชื้อ',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
         DB::table('tb_transaction')->insert([
             'id' => 42,
             'ref_no' => 'TESM518',
@@ -166,6 +184,7 @@ class MobileReceiptThermalServiceTest extends TestCase
             'factory_id' => 2,
             'car_id' => 3,
             'driver_id' => 10,
+            'waste_type_id' => 7,
             'inactive' => 0,
             'created_at' => $now,
             'updated_at' => $now,
@@ -252,6 +271,7 @@ class MobileReceiptThermalServiceTest extends TestCase
         $this->assertSame('พขร. ทดสอบ', $payload['TES_EMP_NAME']);
         $this->assertSame('เจ้าหน้าที่ รพ.', $payload['HOS_EMP_NAME']);
         $this->assertSame('ศูนย์กำจัดทดสอบ', $payload['FAC_NAME']);
+        $this->assertSame('ขยะติดเชื้อ', $payload['WASTE_TYPE_NAME']);
         $this->assertSame('full', $payload['RECEIPT_VARIANT']);
         $this->assertStringContainsString('/portal/transactions/42/receipt', $payload['QR_LINK']);
 
@@ -280,25 +300,46 @@ class MobileReceiptThermalServiceTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        DB::table('tb_waste_type')->insert([
+            'id' => 8,
+            'waste_name' => 'ขยะโควิด',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
         DB::table('tb_transaction')->insert([
             'id' => 50,
             'hospital_id' => 1,
             'tankcar' => 'N',
             'qty' => 3,
+            'waste_type_id' => 8,
             'inactive' => 0,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
 
         DB::table('tb_transaction_dtl')->insert([
-            'transaction_id' => 50,
-            'inactive' => 0,
-            'seq' => 1,
-            'tank_weight' => 0,
-            'waste_weight' => 25.5,
-            'tank_waste_weight' => 25.5,
-            'created_at' => $now,
-            'updated_at' => $now,
+            [
+                'transaction_id' => 50,
+                'inactive' => 0,
+                'seq' => 1,
+                'tank_weight' => 0,
+                'waste_weight' => 10.5,
+                'tank_waste_weight' => 10.5,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'transaction_id' => 50,
+                'inactive' => 0,
+                'seq' => 2,
+                'tank_weight' => 0,
+                'waste_weight' => 15,
+                'tank_waste_weight' => 15,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
         ]);
 
         $transaction = Transaction::query()->findOrFail(50);
@@ -306,12 +347,17 @@ class MobileReceiptThermalServiceTest extends TestCase
 
         $this->assertSame('Y', $payload['IS_BAG_MODE']);
         $this->assertSame('3', $payload['BAG_COUNT']);
+        $this->assertSame('ขยะโควิด', $payload['WASTE_TYPE_NAME']);
 
         $details = json_decode((string) $payload['DETAIL_WEIGHT'], true);
-        $this->assertCount(1, $details);
+        $this->assertCount(2, $details);
+        $this->assertSame(1, $details[0]['SEQ']);
         $this->assertSame('ถุงติดเชื้อ', $details[0]['QRCODE']);
-        $this->assertSame('3', $details[0]['BAG_COUNT']);
-        $this->assertSame('25.50', $details[0]['TANK_WASTE_WEIGHT']);
+        $this->assertSame('000', $details[0]['BAG_CODE']);
+        $this->assertSame('10.50', $details[0]['TANK_WASTE_WEIGHT']);
+        $this->assertSame(2, $details[1]['SEQ']);
+        $this->assertSame('000', $details[1]['BAG_CODE']);
+        $this->assertSame('15.00', $details[1]['TANK_WASTE_WEIGHT']);
     }
 
     public function test_resolve_transaction_by_ref_no(): void

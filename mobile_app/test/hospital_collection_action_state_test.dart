@@ -191,23 +191,26 @@ void main() {
     expect(ui.showCollect, isTrue);
   });
 
-  test('after collect return checkoutReady true shows checkout immediately', () {
-    final ui = buildHospitalCollectionActionUi(
-      d: row(
-        status: 'in_progress',
-        checkedInAt: '2026-06-04 10:00',
-        sumwg: '480',
-        checkoutReady: true,
-        checkoutHint: 'แจ้ง LINE ประเมิน',
-      ),
-      activeDepartureTransactionId: '1',
-      withinCheckInRadius: true,
-      checkingProximity: false,
-    );
-    expect(ui.showCheckOut, isTrue);
-    expect(ui.showCollect, isTrue);
-    expect(ui.showUnload, isTrue);
-  });
+  test(
+    'after collect return checkoutReady true shows checkout immediately',
+    () {
+      final ui = buildHospitalCollectionActionUi(
+        d: row(
+          status: 'in_progress',
+          checkedInAt: '2026-06-04 10:00',
+          sumwg: '480',
+          checkoutReady: true,
+          checkoutHint: 'แจ้ง LINE ประเมิน',
+        ),
+        activeDepartureTransactionId: '1',
+        withinCheckInRadius: true,
+        checkingProximity: false,
+      );
+      expect(ui.showCheckOut, isTrue);
+      expect(ui.showCollect, isTrue);
+      expect(ui.showUnload, isTrue);
+    },
+  );
 
   test('resolveActiveDepartureTransactionId from list status', () {
     final active = resolveActiveDepartureTransactionId([
@@ -247,6 +250,36 @@ void main() {
     expect(ui.enableReprint, isTrue);
     expect(ui.showCheckOut, isFalse);
     expect(ui.showDepart, isFalse);
+  });
+
+  test('leg finished allows reprint without finished review permission', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(status: 'completed', sumwg: '198.62'),
+      activeDepartureTransactionId: null,
+      withinCheckInRadius: false,
+      checkingProximity: false,
+      allowFinishedReprint: true,
+    );
+    expect(ui.phase, HospitalCardActionPhase.legFinished);
+    expect(ui.showCollect, isFalse);
+    expect(ui.enableCollect, isFalse);
+    expect(ui.showReprint, isTrue);
+    expect(ui.enableReprint, isTrue);
+  });
+
+  test('read-only monitor can reprint a finished collection', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(status: 'completed'),
+      activeDepartureTransactionId: null,
+      withinCheckInRadius: false,
+      checkingProximity: false,
+      readOnlyMonitor: true,
+      allowFinishedReprint: true,
+    );
+    expect(ui.phase, HospitalCardActionPhase.legFinished);
+    expect(ui.showCollect, isFalse);
+    expect(ui.showReprint, isTrue);
+    expect(ui.enableReprint, isTrue);
   });
 
   test('tripLocked disables depart and work actions', () {

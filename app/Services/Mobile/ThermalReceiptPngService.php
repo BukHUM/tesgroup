@@ -101,6 +101,14 @@ class ThermalReceiptPngService
             $y = $this->left($im, self::SIZE_BODY, $y, $ink, $workerIndex.'.'.$name);
         }
 
+        $y = $this->singleDivider($im, $y + 4, $muted) + 10;
+        $y = $this->left(
+            $im,
+            self::SIZE_BODY,
+            $y,
+            $ink,
+            'ประเภทขยะ : '.$this->str($data['WASTE_TYPE_NAME'] ?? ''),
+        );
         $y = $this->singleDivider($im, $y + 4, $muted) + 12;
         $sectionTitle = $variant === MobileReceiptThermalService::VARIANT_SUMMARY
             ? 'น้ำหนักเก็บขน'
@@ -116,11 +124,11 @@ class ThermalReceiptPngService
 
         if ($variant === MobileReceiptThermalService::VARIANT_SUMMARY) {
             $y = $isBag
-                ? $this->drawBagSummary($im, $y, $ink, $muted, $rows, $this->str($data['BAG_COUNT'] ?? ''))
+                ? $this->drawBagSummary($im, $y, $ink, $muted, $rows)
                 : $this->drawTankSummary($im, $y, $ink, $muted, $rows);
         } else {
             $y = $isBag
-                ? $this->drawBagTable($im, $y, $ink, $muted, $rows, $this->str($data['BAG_COUNT'] ?? ''))
+                ? $this->drawBagTable($im, $y, $ink, $muted, $rows)
                 : $this->drawTankTable($im, $y, $ink, $muted, $rows);
         }
 
@@ -178,23 +186,30 @@ class ThermalReceiptPngService
     /**
      * @param  list<array<string,mixed>>  $rows
      */
-    private function drawBagTable(\GdImage $im, int $y, int $ink, int $muted, array $rows, string $fallbackBag): int
+    private function drawBagTable(\GdImage $im, int $y, int $ink, int $muted, array $rows): int
     {
         $rightEdge = self::W - self::PAD_X;
-        $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, 'จำนวนถุง');
+        $codeX = self::PAD_X + 220;
+        $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, 'ชั่งครั้งที่');
+        $this->strokeText($im, self::SIZE_TABLE, $codeX, $y + self::SIZE_TABLE, $ink, 'รหัสถุง');
         $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, 'น้ำหนักรวม');
         $y += self::SIZE_TABLE + 12;
         $y = $this->singleDivider($im, $y, $muted) + 8;
 
         $total = 0.0;
-        foreach ($rows as $row) {
-            $bag = $this->str($row['BAG_COUNT'] ?? '');
-            if ($bag === '') {
-                $bag = $fallbackBag;
+        foreach ($rows as $index => $row) {
+            $seq = $this->str($row['SEQ'] ?? '');
+            if ($seq === '') {
+                $seq = (string) ($index + 1);
+            }
+            $bagCode = $this->str($row['BAG_CODE'] ?? '');
+            if ($bagCode === '') {
+                $bagCode = '000';
             }
             $combined = (float) ($row['TANK_WASTE_WEIGHT'] ?? 0);
             $total += $combined;
-            $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, $bag);
+            $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, $seq);
+            $this->strokeText($im, self::SIZE_TABLE, $codeX, $y + self::SIZE_TABLE, $ink, $bagCode);
             $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, $this->fnnum($combined));
             $y += self::SIZE_TABLE + 12;
         }
@@ -209,24 +224,16 @@ class ThermalReceiptPngService
     /**
      * @param  list<array<string,mixed>>  $rows
      */
-    private function drawBagSummary(\GdImage $im, int $y, int $ink, int $muted, array $rows, string $fallbackBag): int
+    private function drawBagSummary(\GdImage $im, int $y, int $ink, int $muted, array $rows): int
     {
         $rightEdge = self::W - self::PAD_X;
-        $bag = $fallbackBag;
         $total = 0.0;
         foreach ($rows as $row) {
-            $rowBag = $this->str($row['BAG_COUNT'] ?? '');
-            if ($rowBag !== '') {
-                $bag = $rowBag;
-            }
             $total += (float) ($row['TANK_WASTE_WEIGHT'] ?? 0);
         }
-        if ($bag === '') {
-            $bag = (string) count($rows);
-        }
 
-        $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'จำนวนถุง');
-        $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, $bag);
+        $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'จำนวนครั้งที่ชั่ง');
+        $this->right($im, self::SIZE_BODY, $rightEdge, $y + self::SIZE_BODY, $ink, (string) count($rows));
         $y += self::SIZE_BODY + 10;
         $y = $this->singleDivider($im, $y, $muted) + 8;
         $this->strokeText($im, self::SIZE_BODY, self::PAD_X, $y + self::SIZE_BODY, $ink, 'รวมน้ำหนักถุงติดเชื้อ');

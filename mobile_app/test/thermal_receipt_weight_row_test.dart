@@ -50,4 +50,21 @@ void main() {
     });
     expect(row.isConsistent, isFalse);
   });
+
+  test('maps bag receipt code and round sequence', () {
+    final row = ThermalReceiptWeightRow.fromDetailMap({
+      'SEQ': 2,
+      'QRCODE': 'ถุงติดเชื้อ',
+      'BAG_CODE': '000',
+      'BAG_COUNT': '3',
+      'TANK_WEIGHT': '0.00',
+      'WASTE_WEIGHT': '15.25',
+      'TANK_WASTE_WEIGHT': '15.25',
+    });
+
+    expect(row.seq, '2');
+    expect(row.bagCode, '000');
+    expect(row.bagCount, '3');
+    expect(row.combinedKg, 15.25);
+  });
 }

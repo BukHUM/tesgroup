@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
 import 'package:flutterapp/hospitals/hospital_collection_detail_actions.dart';
 import 'package:flutterapp/hospitals/hospital_collection_status_visual.dart';
 import 'package:flutterapp/hospitals/hospital_list_order.dart';
@@ -17,6 +18,7 @@ class HospitalsHospitalCard extends StatelessWidget {
     required this.bypassProximity,
     this.readOnlyMonitor = false,
     this.allowFinishedReview = false,
+    this.allowFinishedReprint = false,
     required this.onStartDeparture,
     required this.onCheckIn,
     required this.onCheckOut,
@@ -36,6 +38,7 @@ class HospitalsHospitalCard extends StatelessWidget {
   final bool bypassProximity;
   final bool readOnlyMonitor;
   final bool allowFinishedReview;
+  final bool allowFinishedReprint;
   final String? activeDepartureTransactionId;
   final bool selectionMode;
   final bool selected;
@@ -184,7 +187,10 @@ class HospitalsHospitalCard extends StatelessWidget {
               visualDensity: VisualDensity.compact,
             ),
             child: ExpansionTile(
-              enabled: !readOnlyMonitor,
+              enabled:
+                  !readOnlyMonitor ||
+                  (allowFinishedReprint &&
+                      phaseFor(d) == HospitalCardActionPhase.legFinished),
               tilePadding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
               childrenPadding: const EdgeInsets.fromLTRB(
                 AppTheme.gapSm,
@@ -197,25 +203,30 @@ class HospitalsHospitalCard extends StatelessWidget {
                 child: HospitalCollectionStatusLeading(visual: visual),
               ),
               title: _titleColumn(d, visual),
-              children: readOnlyMonitor
+              children:
+                  readOnlyMonitor &&
+                      !(allowFinishedReprint &&
+                          phaseFor(d) == HospitalCardActionPhase.legFinished)
                   ? const <Widget>[]
                   : <Widget>[
-                HospitalCollectionDetailActions(
-                  d: d,
-                  bypassProximity: bypassProximity,
-                  readOnlyMonitor: readOnlyMonitor,
-                  allowFinishedReview: allowFinishedReview,
-                  activeDepartureTransactionId: activeDepartureTransactionId,
-                  onStartDeparture: () => onStartDeparture(d),
-                  onCheckIn: () => onCheckIn(d),
-                  onCheckOut: () => onCheckOut(d),
-                  onOpenMap: () async => onOpenMap(d),
-                  onUnload: () async => onUnload(d),
-                  onCollect: () async => onCollect(d),
-                  onReprint: () => onReprint(d),
-                  onCancelStateChanged: onCancelStateChanged,
-                ),
-              ],
+                      HospitalCollectionDetailActions(
+                        d: d,
+                        bypassProximity: bypassProximity,
+                        readOnlyMonitor: readOnlyMonitor,
+                        allowFinishedReview: allowFinishedReview,
+                        allowFinishedReprint: allowFinishedReprint,
+                        activeDepartureTransactionId:
+                            activeDepartureTransactionId,
+                        onStartDeparture: () => onStartDeparture(d),
+                        onCheckIn: () => onCheckIn(d),
+                        onCheckOut: () => onCheckOut(d),
+                        onOpenMap: () async => onOpenMap(d),
+                        onUnload: () async => onUnload(d),
+                        onCollect: () async => onCollect(d),
+                        onReprint: () => onReprint(d),
+                        onCancelStateChanged: onCancelStateChanged,
+                      ),
+                    ],
             ),
           ),
         ),

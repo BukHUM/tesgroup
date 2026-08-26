@@ -12,6 +12,7 @@ class ThermalReceiptWeightRow {
     required this.wasteKg,
     required this.combinedKg,
     this.bagCount = '',
+    this.bagCode = '',
   });
 
   final String seq;
@@ -20,10 +21,10 @@ class ThermalReceiptWeightRow {
   final double wasteKg;
   final double combinedKg;
   final String bagCount;
+  final String bagCode;
 
   /// True when tare + waste matches gross within 0.02 kg.
-  bool get isConsistent =>
-      (tankKg + wasteKg - combinedKg).abs() <= 0.02;
+  bool get isConsistent => (tankKg + wasteKg - combinedKg).abs() <= 0.02;
 
   static ThermalReceiptWeightRow fromDetailMap(Map<String, dynamic> item) {
     return ThermalReceiptWeightRow(
@@ -33,6 +34,7 @@ class ThermalReceiptWeightRow {
       wasteKg: _num(item['WASTE_WEIGHT']),
       combinedKg: _num(item['TANK_WASTE_WEIGHT']),
       bagCount: _str(item['BAG_COUNT']),
+      bagCode: _str(item['BAG_CODE']),
     );
   }
 

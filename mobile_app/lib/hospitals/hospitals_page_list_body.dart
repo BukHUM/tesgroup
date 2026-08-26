@@ -109,7 +109,8 @@ class HospitalsPageListBody extends StatelessWidget {
   final String? activeDepartureTransactionId;
   final bool backlogSelectionMode;
   final Set<String> selectedBacklogIds;
-  final void Function(HospitalsModel item, bool selected)? onBacklogSelectionChanged;
+  final void Function(HospitalsModel item, bool selected)?
+  onBacklogSelectionChanged;
   final VoidCallback? onSelectAllBacklog;
   final bool allBacklogSelected;
   final int selectedBacklogCount;
@@ -137,8 +138,10 @@ class HospitalsPageListBody extends StatelessWidget {
       model: d,
       bypassProximity: bypassProximity,
       readOnlyMonitor: collectionReadOnlyMonitor && !backlogSelectionMode,
-      allowFinishedReview:
-          MobileAppPolicy.allowFinishedCollectionReview(userinfo),
+      allowFinishedReview: MobileAppPolicy.allowFinishedCollectionReview(
+        userinfo,
+      ),
+      allowFinishedReprint: true,
       activeDepartureTransactionId: activeDepartureTransactionId,
       selectionMode: backlogSelectionMode,
       selected: selectedBacklogIds.contains(d.id),
@@ -173,7 +176,9 @@ class HospitalsPageListBody extends StatelessWidget {
   }) {
     if (slots.isNotEmpty) {
       slots.add(
-        _HosListSlot.widget(SizedBox(height: gapBefore ?? HospitalsHubListUi.blockGap)),
+        _HosListSlot.widget(
+          SizedBox(height: gapBefore ?? HospitalsHubListUi.blockGap),
+        ),
       );
     }
     slots.add(_HosListSlot.widget(block));
@@ -185,19 +190,16 @@ class HospitalsPageListBody extends StatelessWidget {
     double? firstGap,
   }) {
     for (var i = 0; i < blocks.length; i++) {
-      _appendWidget(
-        slots,
-        blocks[i],
-        gapBefore: i == 0 ? firstGap : null,
-      );
+      _appendWidget(slots, blocks[i], gapBefore: i == 0 ? firstGap : null);
     }
   }
 
   void _appendHubFilteredSlots(List<_HosListSlot> slots, {double? firstGap}) {
     final widgets = HospitalsHubListUi.hubFilteredListHeaderWidgets(
       filter: hubListFilter,
-      statsExpectedCount:
-          hubStatsExpectedCount > 0 ? hubStatsExpectedCount : null,
+      statsExpectedCount: hubStatsExpectedCount > 0
+          ? hubStatsExpectedCount
+          : null,
       statsLoadedCount: hubStatsLoadedCount,
       selectionMode: backlogSelectionMode,
       selectedCount: selectedBacklogCount,
@@ -218,10 +220,7 @@ class HospitalsPageListBody extends StatelessWidget {
           child: Text(
             'ไม่มีรายการตามตัวกรองนี้',
             textAlign: TextAlign.center,
-            style: AppTheme.prompt(
-              fontSize: 15,
-              color: AppTheme.gray600,
-            ),
+            style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
           ),
         ),
       );
@@ -374,8 +373,8 @@ class HospitalsPageListBody extends StatelessWidget {
                 networkFailed
                     ? 'ไม่สามารถโหลดรายการได้ — ลองออกเข้าระบบใหม่ หรืออัปเดต API ฝั่งเซิร์ฟเวอร์'
                     : filteredEmpty
-                        ? 'ไม่มีรายการตามตัวกรองนี้'
-                        : 'ไม่มีรายการ',
+                    ? 'ไม่มีรายการตามตัวกรองนี้'
+                    : 'ไม่มีรายการ',
                 textAlign: TextAlign.center,
                 style: AppTheme.prompt(
                   fontSize: 15,
@@ -461,9 +460,7 @@ class HospitalsPageListBody extends StatelessWidget {
       padding: const EdgeInsets.only(
         top: HospitalsHubListUi.belowHeaderGap,
         bottom: AppTheme.gapXl,
-      ).copyWith(
-        bottom: backlogSelectionMode ? 88 : AppTheme.gapXl,
-      ),
+      ).copyWith(bottom: backlogSelectionMode ? 88 : AppTheme.gapXl),
       itemCount: slots.length,
       itemBuilder: (context, index) {
         final slot = slots[index];

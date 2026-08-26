@@ -26,7 +26,7 @@ class ThermalReceiptPngServiceTest extends TestCase
         foreach ([
             'tb_transaction_sign', 'tb_transaction_dtl', 'tb_transaction_worker',
             'tb_transaction', 'tb_tank_qrcde', 'tb_car', 'tb_factory',
-            'tb_hospital', 'tb_user',
+            'tb_hospital', 'tb_user', 'tb_waste_type',
         ] as $t) {
             Schema::dropIfExists($t);
         }
@@ -64,6 +64,12 @@ class ThermalReceiptPngServiceTest extends TestCase
             $table->unsignedTinyInteger('inactive')->default(0);
             $table->timestamps();
         });
+        Schema::create('tb_waste_type', function (Blueprint $table) {
+            $table->id();
+            $table->string('waste_name');
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
         Schema::create('tb_transaction', function (Blueprint $table) {
             $table->id();
             $table->string('ref_no', 25)->nullable();
@@ -72,6 +78,7 @@ class ThermalReceiptPngServiceTest extends TestCase
             $table->unsignedBigInteger('factory_id')->nullable();
             $table->unsignedBigInteger('car_id')->nullable();
             $table->unsignedBigInteger('driver_id')->nullable();
+            $table->unsignedBigInteger('waste_type_id')->nullable();
             $table->string('tankcar', 1)->nullable();
             $table->unsignedInteger('qty')->default(0);
             $table->unsignedTinyInteger('inactive')->default(0);
@@ -92,6 +99,7 @@ class ThermalReceiptPngServiceTest extends TestCase
             $table->unsignedTinyInteger('inactive')->default(0);
             $table->unsignedTinyInteger('seq')->default(1);
             $table->unsignedBigInteger('qr_id')->nullable();
+            $table->unsignedBigInteger('waste_type_id')->nullable();
             $table->decimal('tank_weight', 10, 2)->default(0);
             $table->decimal('waste_weight', 10, 2)->default(0);
             $table->decimal('tank_waste_weight', 10, 2)->default(0);
@@ -115,9 +123,11 @@ class ThermalReceiptPngServiceTest extends TestCase
         DB::table('tb_hospital')->insert(['id' => 1, 'hospital_name' => 'รพ.ทดสอบ', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now]);
         DB::table('tb_factory')->insert(['id' => 2, 'full_name' => 'ศูนย์กำจัดทดสอบ', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now]);
         DB::table('tb_car')->insert(['id' => 3, 'car_no' => '51-5030', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('tb_waste_type')->insert(['id' => 7, 'waste_name' => 'ขยะติดเชื้อ', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now]);
         DB::table('tb_transaction')->insert([
             'id' => 42, 'ref_no' => 'TN-TEST', 'doc_date' => '2026-08-15',
             'hospital_id' => 1, 'factory_id' => 2, 'car_id' => 3, 'tankcar' => 'Y',
+            'waste_type_id' => 7,
             'inactive' => 0, 'created_at' => $now, 'updated_at' => $now,
         ]);
         DB::table('tb_transaction_dtl')->insert([
@@ -147,22 +157,37 @@ class ThermalReceiptPngServiceTest extends TestCase
     {
         $now = now();
         DB::table('tb_hospital')->insert(['id' => 1, 'hospital_name' => 'รพ.ถุง', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('tb_waste_type')->insert(['id' => 8, 'waste_name' => 'ขยะโควิด', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now]);
         DB::table('tb_transaction')->insert([
             'id' => 50, 'hospital_id' => 1, 'tankcar' => 'N', 'qty' => 14,
+            'waste_type_id' => 8,
             'inactive' => 0, 'created_at' => $now, 'updated_at' => $now,
         ]);
         DB::table('tb_transaction_dtl')->insert([
-            'transaction_id' => 50, 'inactive' => 0, 'seq' => 1,
-            'tank_weight' => 0, 'waste_weight' => 397.90, 'tank_waste_weight' => 397.90,
-            'created_at' => $now, 'updated_at' => $now,
+            [
+                'transaction_id' => 50, 'inactive' => 0, 'seq' => 1,
+                'tank_weight' => 0, 'waste_weight' => 190.40, 'tank_waste_weight' => 190.40,
+                'created_at' => $now, 'updated_at' => $now,
+            ],
+            [
+                'transaction_id' => 50, 'inactive' => 0, 'seq' => 2,
+                'tank_weight' => 0, 'waste_weight' => 207.50, 'tank_waste_weight' => 207.50,
+                'created_at' => $now, 'updated_at' => $now,
+            ],
         ]);
 
         $transaction = Transaction::query()->findOrFail(50);
-        $binary = app(ThermalReceiptPngService::class)->renderPngBinary($transaction, 'summary');
+        $service = app(ThermalReceiptPngService::class);
+        $full = $service->renderPngBinary($transaction, 'full');
+        $summary = $service->renderPngBinary($transaction, 'summary');
 
-        $this->assertNotNull($binary);
-        $info = getimagesizefromstring((string) $binary);
-        $this->assertNotFalse($info);
-        $this->assertSame(576, $info[0]);
+        $this->assertNotNull($full);
+        $this->assertNotNull($summary);
+        $fullInfo = getimagesizefromstring((string) $full);
+        $summaryInfo = getimagesizefromstring((string) $summary);
+        $this->assertNotFalse($fullInfo);
+        $this->assertNotFalse($summaryInfo);
+        $this->assertSame(576, $fullInfo[0]);
+        $this->assertLessThan($fullInfo[1], $summaryInfo[1]);
     }
 }

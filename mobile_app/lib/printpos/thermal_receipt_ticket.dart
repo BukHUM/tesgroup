@@ -85,9 +85,10 @@ class ThermalReceiptTicket {
     }
 
     ticket.textAscii('--------------------------------');
+    await _printLeft(ticket, 'ประเภทขยะ : ${_str(data['WASTE_TYPE_NAME'])}');
+    ticket.textAscii('--------------------------------');
     ticket.feed();
-    final isSummary =
-        _str(data['RECEIPT_VARIANT']).toLowerCase() == 'summary';
+    final isSummary = _str(data['RECEIPT_VARIANT']).toLowerCase() == 'summary';
     await _printCenter(
       ticket,
       isSummary ? 'น้ำหนักเก็บขน' : 'รายการเก็บขน',
@@ -109,18 +110,11 @@ class ThermalReceiptTicket {
 
     if (isSummary) {
       if (isBagMode) {
-        var bagLabel = _str(data['BAG_COUNT']);
-        for (final item in detailRows) {
-          final row = ThermalReceiptWeightRow.fromDetailMap(item);
-          if (row.bagCount.isNotEmpty) {
-            bagLabel = row.bagCount;
-            break;
-          }
-        }
-        if (bagLabel.isEmpty) {
-          bagLabel = '${detailRows.length}';
-        }
-        await _printLabelValue(ticket, 'จำนวนถุง', bagLabel);
+        await _printLabelValue(
+          ticket,
+          'จำนวนครั้งที่ชั่ง',
+          '${detailRows.length}',
+        );
         ticket.textAscii('--------------------------------');
         await _printLabelValue(
           ticket,
@@ -128,7 +122,11 @@ class ThermalReceiptTicket {
           sv.fnnum(totalCombined, 2),
         );
       } else {
-        await _printLabelValue(ticket, 'จำนวนถังที่ชั่ง', '${detailRows.length}');
+        await _printLabelValue(
+          ticket,
+          'จำนวนถังที่ชั่ง',
+          '${detailRows.length}',
+        );
         ticket.textAscii('--------------------------------');
         await _printLabelValue(ticket, 'รวมน้ำหนักถัง', sv.fnnum(totalTank, 2));
         await _printLabelValue(
@@ -144,24 +142,23 @@ class ThermalReceiptTicket {
       }
     } else if (isBagMode) {
       await _printColumns(ticket, const [
-        ThermalColumnCell('จำนวนถุง', widthPx: 160),
-        ThermalColumnCell(
-          'น้ำหนักรวม',
-          widthPx: 224,
-          align: TextAlign.right,
-        ),
+        ThermalColumnCell('ชั่งครั้งที่', widthPx: 136),
+        ThermalColumnCell('รหัสถุง', widthPx: 88),
+        ThermalColumnCell('น้ำหนักรวม', widthPx: 160, align: TextAlign.right),
       ]);
       ticket.textAscii('--------------------------------');
+      var roundIndex = 0;
       for (final item in detailRows) {
+        roundIndex++;
         final row = ThermalReceiptWeightRow.fromDetailMap(item);
-        final bagCount = row.bagCount.isNotEmpty
-            ? row.bagCount
-            : _str(data['BAG_COUNT']);
+        final seq = row.seq.isEmpty ? '$roundIndex' : row.seq;
+        final bagCode = row.bagCode.isEmpty ? '000' : row.bagCode;
         await _printColumns(ticket, [
-          ThermalColumnCell(bagCount, widthPx: 160),
+          ThermalColumnCell(seq, widthPx: 136),
+          ThermalColumnCell(bagCode, widthPx: 88),
           ThermalColumnCell(
             sv.fnnum(row.combinedKg, 2),
-            widthPx: 224,
+            widthPx: 160,
             align: TextAlign.right,
           ),
         ]);
@@ -343,13 +340,13 @@ class ThermalReceiptTicket {
     try {
       Uint8List? logoBytes;
       try {
-        logoBytes = (await rootBundle.load('images/HEAD_TES03_thermal.png'))
-            .buffer
-            .asUint8List();
+        logoBytes = (await rootBundle.load(
+          'images/HEAD_TES03_thermal.png',
+        )).buffer.asUint8List();
       } catch (_) {
-        logoBytes = (await rootBundle.load('images/HEAD_TES03.jpg'))
-            .buffer
-            .asUint8List();
+        logoBytes = (await rootBundle.load(
+          'images/HEAD_TES03.jpg',
+        )).buffer.asUint8List();
       }
       final decoded = img.decodeImage(logoBytes);
       if (decoded == null) {

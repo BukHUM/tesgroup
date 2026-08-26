@@ -21,6 +21,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
     this.bypassProximity = false,
     this.readOnlyMonitor = false,
     this.allowFinishedReview = false,
+    this.allowFinishedReprint = false,
     this.activeDepartureTransactionId,
     required this.onStartDeparture,
     required this.onCheckIn,
@@ -36,6 +37,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
   final bool bypassProximity;
   final bool readOnlyMonitor;
   final bool allowFinishedReview;
+  final bool allowFinishedReprint;
   final String? activeDepartureTransactionId;
   final Future<void> Function() onStartDeparture;
   final Future<void> Function() onCheckIn;
@@ -142,16 +144,17 @@ class _HospitalCollectionDetailActionsState
   }
 
   HospitalCollectionActionUi get _ui => buildHospitalCollectionActionUi(
-        d: widget.d,
-        activeDepartureTransactionId: widget.activeDepartureTransactionId,
-        withinCheckInRadius: _withinCheckInRadius,
-        checkingProximity: _checkingProximity,
-        bypassProximity: widget.bypassProximity,
-        readOnlyMonitor: widget.readOnlyMonitor,
-        allowFinishedReview: widget.allowFinishedReview,
-        departureAllowed: MobileAppPolicy.canStartDeparture(null),
-        departureMissingSubtitle: MobileAppPolicy.departureMissingButtonSubtitle(),
-      );
+    d: widget.d,
+    activeDepartureTransactionId: widget.activeDepartureTransactionId,
+    withinCheckInRadius: _withinCheckInRadius,
+    checkingProximity: _checkingProximity,
+    bypassProximity: widget.bypassProximity,
+    readOnlyMonitor: widget.readOnlyMonitor,
+    allowFinishedReview: widget.allowFinishedReview,
+    allowFinishedReprint: widget.allowFinishedReprint,
+    departureAllowed: MobileAppPolicy.canStartDeparture(null),
+    departureMissingSubtitle: MobileAppPolicy.departureMissingButtonSubtitle(),
+  );
 
   void _onDepartPressed() {
     final ui = _ui;
@@ -159,11 +162,7 @@ class _HospitalCollectionDetailActionsState
       final departBlock = MobileAppPolicy.departureBlockMessage(null);
       if (departBlock != null) {
         unawaited(
-          Services().alertOK(
-            context,
-            'ไม่สามารถเริ่มเดินทาง',
-            departBlock,
-          ),
+          Services().alertOK(context, 'ไม่สามารถเริ่มเดินทาง', departBlock),
         );
         return;
       }
@@ -179,8 +178,9 @@ class _HospitalCollectionDetailActionsState
         return;
       }
       if (widget.d.hasDeparted ||
-          DriverLocationTrackService.instance
-              .isTrackingTransaction(widget.d.id)) {
+          DriverLocationTrackService.instance.isTrackingTransaction(
+            widget.d.id,
+          )) {
         unawaited(
           Services().alertOK(
             context,
@@ -224,9 +224,7 @@ class _HospitalCollectionDetailActionsState
         final msg = HospitalProximityResult(
           within: false,
           distanceKm: _distanceKm,
-          errorMessage: _checkingProximity
-              ? 'กำลังตรวจสอบตำแหน่ง…'
-              : null,
+          errorMessage: _checkingProximity ? 'กำลังตรวจสอบตำแหน่ง…' : null,
         ).userMessage;
         unawaited(Services().alertOK(context, 'ไม่สามารถเช็คอินได้', msg));
         if (!_checkingProximity) {
@@ -269,7 +267,8 @@ class _HospitalCollectionDetailActionsState
       result.message,
     );
     if (result.ok) {
-      widget.d.cancelRequest = result.request ??
+      widget.d.cancelRequest =
+          result.request ??
           CollectionCancelRequestInfo(
             id: result.request?.id ?? 0,
             status: 'pending',
@@ -383,9 +382,9 @@ class _HospitalCollectionDetailActionsState
                     label: ui.collectLabel ?? 'เก็บขน',
                     subtitle: ui.enableCollect
                         ? (ui.collectSubtitle ??
-                            (ui.showCheckOut
-                                ? 'ทำต่อ / ลงชื่อ'
-                                : '${Services().fnnum(d.sumwg, 2)} กก'))
+                              (ui.showCheckOut
+                                  ? 'ทำต่อ / ลงชื่อ'
+                                  : '${Services().fnnum(d.sumwg, 2)} กก'))
                         : ui.workBlockedHint,
                     icon: HospitalCollectionActionIcons.collect,
                     gradientColors: AppGradients.factory,
@@ -449,10 +448,7 @@ class _HospitalCollectionDetailActionsState
             icon: const Icon(Icons.cancel_outlined, size: 18),
             label: Text(
               'ขอยกเลิก',
-              style: AppTheme.prompt(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+              style: AppTheme.prompt(fontSize: 14, fontWeight: FontWeight.w700),
             ),
             style: OutlinedButton.styleFrom(
               foregroundColor: const Color(0xFFC62828),

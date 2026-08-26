@@ -75,6 +75,7 @@ class MobileReceiptThermalService
             'DOC_NO' => (string) $transaction->id,
             'CAR_NO' => $this->nz($transaction->car?->car_no),
             'DRIVER_NAME' => $this->userDisplayName($driver),
+            'WASTE_TYPE_NAME' => $this->wasteTypeName($transaction),
             'IS_BAG_MODE' => $isBag ? 'Y' : 'N',
             'BAG_COUNT' => $isBag ? (string) ((int) ($transaction->qty ?? 0)) : '',
             'DETAIL_WEIGHT' => json_encode($details, JSON_UNESCAPED_UNICODE),
@@ -124,6 +125,7 @@ class MobileReceiptThermalService
             'factory',
             'car',
             'driver',
+            'wasteType',
             'transactionWorkers' => static function ($q): void {
                 $q->where('inactive', 0)->orderBy('seq');
             },
@@ -132,6 +134,7 @@ class MobileReceiptThermalService
                 $q->where('inactive', 0)->orderBy('seq')->orderBy('id');
             },
             'details.tank',
+            'details.wasteType',
             'signatures' => static function ($q): void {
                 $q->where('inactive', 0)->orderBy('seq');
             },
@@ -164,8 +167,26 @@ class MobileReceiptThermalService
         return $fields;
     }
 
+    private function wasteTypeName(Transaction $transaction): string
+    {
+        $names = [];
+        $header = $this->nz($transaction->wasteType?->waste_name);
+        if ($header !== '') {
+            $names[] = $header;
+        }
+
+        foreach ($transaction->details as $detail) {
+            $name = $this->nz($detail->wasteType?->waste_name);
+            if ($name !== '' && ! in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+        }
+
+        return implode(', ', $names);
+    }
+
     /**
-     * @return list<array{SEQ: int, QRCODE: string, TANK_WEIGHT: string, WASTE_WEIGHT: string, TANK_WASTE_WEIGHT: string}>
+     * @return list<array{SEQ: int, QRCODE: string, BAG_CODE?: string, BAG_COUNT?: string, TANK_WEIGHT: string, WASTE_WEIGHT: string, TANK_WASTE_WEIGHT: string}>
      */
     private function detailWeightRows(Transaction $transaction): array
     {
@@ -193,28 +214,33 @@ class MobileReceiptThermalService
     }
 
     /**
-     * @return list<array{SEQ: int, QRCODE: string, BAG_COUNT: string, TANK_WEIGHT: string, WASTE_WEIGHT: string, TANK_WASTE_WEIGHT: string}>
+     * @return list<array{SEQ: int, QRCODE: string, BAG_CODE: string, BAG_COUNT: string, TANK_WEIGHT: string, WASTE_WEIGHT: string, TANK_WASTE_WEIGHT: string}>
      */
     private function bagDetailWeightRows(Transaction $transaction): array
     {
-        $total = 0.0;
+        $rows = [];
         foreach ($transaction->details as $detail) {
-            $total += (float) ($detail->tank_waste_weight ?? 0);
+            $seq = (int) ($detail->seq ?? 0);
+            if ($seq <= 0) {
+                $seq = count($rows) + 1;
+            }
+            $bagCount = TransactionCollectionMode::bagCountFromLabel($detail->qrcode);
+            if ($bagCount <= 0) {
+                $bagCount = 1;
+            }
+
+            $rows[] = [
+                'SEQ' => $seq,
+                'QRCODE' => TransactionCollectionMode::BAG_DISPLAY_LABEL,
+                'BAG_CODE' => TransactionCollectionMode::BAG_CODE_DISPLAY,
+                'BAG_COUNT' => (string) $bagCount,
+                'TANK_WEIGHT' => '0.00',
+                'WASTE_WEIGHT' => $this->formatWeight($detail->waste_weight),
+                'TANK_WASTE_WEIGHT' => $this->formatWeight($detail->tank_waste_weight),
+            ];
         }
 
-        $bagCount = (int) ($transaction->qty ?? 0);
-        if ($bagCount <= 0) {
-            $bagCount = $transaction->details->count();
-        }
-
-        return [[
-            'SEQ' => 1,
-            'QRCODE' => TransactionCollectionMode::BAG_DISPLAY_LABEL,
-            'BAG_COUNT' => (string) $bagCount,
-            'TANK_WEIGHT' => '0.00',
-            'WASTE_WEIGHT' => $this->formatWeight($total),
-            'TANK_WASTE_WEIGHT' => $this->formatWeight($total),
-        ]];
+        return $rows;
     }
 
     /**
