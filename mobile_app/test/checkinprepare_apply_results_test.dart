@@ -89,6 +89,25 @@ void main() {
     expect(controller.datas, isEmpty);
   });
 
+  test('empty pending-shift sync unlocks scans for the next trip', () async {
+    final controller = CheckInPrepareController()..collectionLocked = true;
+    final results = CheckInPrepareApplyResults(controller);
+
+    await results.applyCheckInList(
+      const <String, dynamic>{
+        'statusCode': 200,
+        'body':
+            '{"fnsuccess": "true", "checkin": [], "tankcar": [], "collection_locked": true}',
+      },
+      null,
+      (fn) => fn(),
+      replaceAll: true,
+    );
+
+    expect(controller.datas, isEmpty);
+    expect(controller.collectionLocked, isFalse);
+  });
+
   test('incremental multi-row response merges every checkin type', () async {
     final controller = CheckInPrepareController();
     final results = CheckInPrepareApplyResults(controller);

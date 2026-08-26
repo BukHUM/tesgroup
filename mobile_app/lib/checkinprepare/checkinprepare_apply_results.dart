@@ -176,6 +176,10 @@ class CheckInPrepareApplyResults {
       if (dataChkin.containsKey('collection_locked')) {
         controller.collectionLocked = dataChkin['collection_locked'] == true;
       }
+      // กะถูกเช็คเอาท์ครบแล้ว — ปลดล็อกให้สแกนเที่ยวถัดไปได้
+      if (replaceAll && rowsToApply.isEmpty) {
+        controller.collectionLocked = false;
+      }
       controller.datas = replaceAll
           ? List<MapDataLocalCheckIN>.from(rowsToApply)
           : _mergeCheckinRows(

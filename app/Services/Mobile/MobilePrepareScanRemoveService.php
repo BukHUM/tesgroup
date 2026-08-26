@@ -48,10 +48,17 @@ class MobilePrepareScanRemoveService
      *
      * ล็อกเฉพาะงานวันนี้ — งานค้างวันก่อนที่เริ่มแล้วแต่ยังไม่จบ ไม่ควรบล็อกสแกนเตรียมงานวันใหม่
      * (สวิตช์ mobile_block_today_when_backlog_pending คนละเรื่อง: ซ่อนรายการวันนี้ ไม่ได้ล็อกสแกน)
+     *
+     * หลังเช็คเอาท์ครบกะ (ไม่มีรายการเข้างานค้าง) ปลดล็อกให้เริ่มเที่ยวถัดไปได้
+     * แม้รายการเที่ยวแรกของวันนี้ยังรออนุมัติโรงกำจัด (completed_at ยังว่าง)
      */
     public function driverHasStartedCollection(int $driverId): bool
     {
         if ($driverId < 1 || ! SchemaCache::hasTable('tb_transaction')) {
+            return false;
+        }
+
+        if (! $this->driverHasOpenShiftCheckin($driverId)) {
             return false;
         }
 
@@ -85,6 +92,67 @@ class MobilePrepareScanRemoveService
         }
 
         return $query->exists();
+    }
+
+    /**
+     * ยังมีรายการเช็คอินเข้างานวันนี้ที่ยังไม่เช็คเอาท์หรือไม่
+     */
+    private function driverHasOpenShiftCheckin(int $driverId): bool
+    {
+        if ($driverId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
+            return true;
+        }
+
+        $timeCol = CheckinTimeColumns::primary();
+        $inQuery = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->whereDate($timeCol, now()->toDateString());
+
+        if (SchemaCache::hasColumn('tb_checkin', 'update_by')) {
+            $inQuery->where('update_by', $driverId);
+        }
+
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
+            $inQuery->where('shift_direction', 'in');
+        }
+
+        $inRows = $inQuery->get(['checkin_type', 'user_id']);
+        if ($inRows->isEmpty()) {
+            return false;
+        }
+
+        if (! SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
+            return true;
+        }
+
+        $outKeys = [];
+        $outQuery = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->whereDate($timeCol, now()->toDateString())
+            ->where('shift_direction', 'out');
+        if (SchemaCache::hasColumn('tb_checkin', 'update_by')) {
+            $outQuery->where('update_by', $driverId);
+        }
+        foreach ($outQuery->get(['checkin_type', 'user_id']) as $row) {
+            $type = trim((string) ($row->checkin_type ?? ''));
+            $uid = (int) ($row->user_id ?? 0);
+            if ($type !== '' && $uid > 0) {
+                $outKeys[$type.'_'.$uid] = true;
+            }
+        }
+
+        foreach ($inRows as $row) {
+            $type = trim((string) ($row->checkin_type ?? ''));
+            $uid = (int) ($row->user_id ?? 0);
+            if ($type === '' || $uid < 1) {
+                continue;
+            }
+            if (! isset($outKeys[$type.'_'.$uid])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

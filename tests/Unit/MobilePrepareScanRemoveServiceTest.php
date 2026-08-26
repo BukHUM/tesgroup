@@ -103,6 +103,17 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        DB::table('tb_checkin')->insert([
+            'inactive' => 0,
+            'user_id' => 91019,
+            'checkin_type' => 'emp',
+            'shift_direction' => 'in',
+            'update_by' => $driverId,
+            'checkin_datetime' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
         $service = app(MobilePrepareScanRemoveService::class);
         $this->assertTrue($service->driverHasStartedCollection($driverId));
 
@@ -140,6 +151,49 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
         // ไม่มีรายการเช็คอิน — แต่ต้องไม่ติด collection_locked จากงานค้างวันก่อน
         $this->assertArrayNotHasKey('collection_locked', $result);
         $this->assertFalse($result['collection_locked'] ?? false);
+    }
+
+    public function test_checked_out_shift_does_not_lock_next_trip_prepare_scan(): void
+    {
+        $driverId = 91013;
+        $empId = 91014;
+        $now = now();
+
+        DB::table('tb_transaction')->insert([
+            'inactive' => 0,
+            'driver_id' => $driverId,
+            'doc_date' => $now->toDateString(),
+            'departure_started_at' => $now,
+            'checked_in_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_checkin')->insert([
+            [
+                'inactive' => 0,
+                'user_id' => $empId,
+                'checkin_type' => 'emp',
+                'shift_direction' => 'in',
+                'update_by' => $driverId,
+                'checkin_datetime' => $now->copy()->subHours(6),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'inactive' => 0,
+                'user_id' => $empId,
+                'checkin_type' => 'emp',
+                'shift_direction' => 'out',
+                'update_by' => $driverId,
+                'checkin_datetime' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        $service = app(MobilePrepareScanRemoveService::class);
+        $this->assertFalse($service->driverHasStartedCollection($driverId));
     }
 
     public function test_remove_car_clears_stale_prepare_tanks(): void

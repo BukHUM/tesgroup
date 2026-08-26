@@ -440,6 +440,11 @@ class CheckInPrepareController {
 
     if (dt.length == 1) {
       facID = dt.first.factoryid;
+      return;
+    }
+
+    if (facID.trim().isEmpty) {
+      facID = dt.first.factoryid;
     }
   }
 
