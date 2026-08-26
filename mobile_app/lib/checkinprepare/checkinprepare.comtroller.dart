@@ -637,18 +637,22 @@ class CheckInPrepareController {
     if (typeProcess == 'tanktocar' || typeProcess == 'checkin_equip') {
       if (!MobileAppPolicy.bypassHardwareScan(userinfo)) {
         final status = await EquipmentOperationalStatusApi().fetch(activeCtx, qrcode);
-        final proceed = await confirmEquipmentOperationalStatusIfNeeded(
-          activeCtx,
-          status,
-          title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
-        );
-        if (!proceed) {
-          await _scanLog(
-            'scanQr stopped at status sheet type=$typeProcess qr=$qrcode '
-            'status=${status?.status ?? 'unknown'}',
-            level: 'W',
+        final skipSheet = typeProcess == 'tanktocar' &&
+            (status == null || status.canLoadOntoTruck);
+        if (!skipSheet) {
+          final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+            activeCtx,
+            status,
+            title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
           );
-          return;
+          if (!proceed) {
+            await _scanLog(
+              'scanQr stopped at status sheet type=$typeProcess qr=$qrcode '
+              'status=${status?.status ?? 'unknown'}',
+              level: 'W',
+            );
+            return;
+          }
         }
       }
     }
@@ -752,7 +756,7 @@ class CheckInPrepareController {
       try {
         final status =
             await EquipmentOperationalStatusApi().fetch(context, qr);
-        if (status != null && status.needsAttention) {
+        if (status != null && !status.canLoadOntoTruck) {
           final label = status.statusLabel.trim().isNotEmpty
               ? status.statusLabel.trim()
               : status.status;

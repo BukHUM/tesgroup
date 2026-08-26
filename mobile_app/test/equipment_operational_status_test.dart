@@ -34,6 +34,36 @@ void main() {
 
       expect(status.needsAttention, isTrue);
       expect(status.isHardBlock, isTrue);
+      expect(status.canLoadOntoTruck, isFalse);
+    });
+
+    test('returned to factory can load onto truck for the next trip', () {
+      const status = EquipmentOperationalStatus(
+        status: 'at_factory',
+        statusLabel: 'คืนโรงกำจัดแล้ว',
+      );
+
+      expect(status.needsAttention, isTrue);
+      expect(status.isHardBlock, isFalse);
+      expect(status.canLoadOntoTruck, isTrue);
+    });
+
+    test('available can load onto truck', () {
+      const status = EquipmentOperationalStatus(
+        status: 'available',
+        statusLabel: 'พร้อมใช้งาน',
+      );
+
+      expect(status.canLoadOntoTruck, isTrue);
+    });
+
+    test('at customer cannot load onto truck', () {
+      const status = EquipmentOperationalStatus(
+        status: 'at_customer',
+        statusLabel: 'วางที่ลูกค้าแล้ว',
+      );
+
+      expect(status.canLoadOntoTruck, isFalse);
     });
   });
 }

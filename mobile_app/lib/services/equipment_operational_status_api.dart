@@ -23,6 +23,10 @@ class EquipmentOperationalStatus {
   /// แสดง sheet เฉพาะเมื่อไม่ใช่สถานะปกติ (พร้อมใช้งาน)
   bool get needsAttention => !isAvailable;
 
+  /// ถังที่อยู่โรงกำจัด (คืนแล้ว) พร้อมสแกนขึ้นรถเที่ยวใหม่
+  bool get canLoadOntoTruck =>
+      status == 'available' || status == 'at_factory';
+
   bool get isHardBlock =>
       status == 'maintenance' || status == 'inactive';
 

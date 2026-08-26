@@ -133,11 +133,11 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Application build number (footer: 1.0.2 (4) — sync with mobile pubspec +N)
+    | Application build number (footer: 1.0.2 (5) — sync with mobile pubspec +N)
     |--------------------------------------------------------------------------
     */
 
-    'build' => env('APP_BUILD', '4'),
+    'build' => env('APP_BUILD', '5'),
 
     /*
     |--------------------------------------------------------------------------

@@ -1,9 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
-import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/utils/services_models.dart';
 
 /// เก็บ session สแกนเข้างานในเครื่อง (ต่อ user + วันเดียวกัน) — กลับเข้าหน้าใหม่ไม่หาย
 class CheckInPrepareSessionCache {

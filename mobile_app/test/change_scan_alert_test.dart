@@ -78,6 +78,17 @@ void main() {
       expect(tankDropOperationalBlockMessage(atCustomer), contains('หน้างาน'));
     });
 
+    test('at_factory is already returned — not for drop', () {
+      const status = EquipmentOperationalStatus(
+        status: 'at_factory',
+        statusLabel: 'คืนโรงกำจัดแล้ว',
+      );
+      expect(
+        tankDropOperationalBlockMessage(status),
+        contains('คืนโรงกำจัดแล้ว'),
+      );
+    });
+
     test('hard blocks maintenance', () {
       const status = EquipmentOperationalStatus(
         status: 'maintenance',

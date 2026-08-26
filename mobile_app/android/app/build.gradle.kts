@@ -95,9 +95,12 @@ flutter {
  * but the release classpath excludes them — strip those blocks before release Java compile.
  */
 fun readDevOnlyAndroidPluginNames(): Set<String> {
-    val depsFile = rootProject.file("../../.flutter-plugins-dependencies")
+    val depsFile = rootProject.file("../.flutter-plugins-dependencies")
     if (!depsFile.isFile) {
-        return emptySet()
+        throw GradleException(
+            "Flutter plugin manifest not found at ${depsFile.absolutePath}. " +
+                "Run `flutter pub get` in mobile_app before building.",
+        )
     }
     @Suppress("UNCHECKED_CAST")
     val root = JsonSlurper().parseText(depsFile.readText()) as Map<String, Any?>
@@ -128,7 +131,10 @@ val generatedPluginRegistrant =
     file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
 
 tasks.matching { it.name == "compileReleaseJavaWithJavac" }.configureEach {
-    var originalContent: String? = null
+    // Kept on disk rather than in a captured variable so the restore survives
+    // task actions being executed from separate instances.
+    val registrantBackup =
+        layout.buildDirectory.file("tmp/GeneratedPluginRegistrant.java.orig").get().asFile
 
     doFirst {
         if (!generatedPluginRegistrant.isFile) {
@@ -138,13 +144,22 @@ tasks.matching { it.name == "compileReleaseJavaWithJavac" }.configureEach {
         if (devPlugins.isEmpty()) {
             return@doFirst
         }
-        originalContent = generatedPluginRegistrant.readText()
-        generatedPluginRegistrant.writeText(
-            stripDevOnlyPluginRegistrations(originalContent!!, devPlugins),
-        )
+        val original = generatedPluginRegistrant.readText()
+        val stripped = stripDevOnlyPluginRegistrations(original, devPlugins)
+        if (stripped == original) {
+            return@doFirst
+        }
+        registrantBackup.parentFile.mkdirs()
+        registrantBackup.writeText(original)
+        generatedPluginRegistrant.writeText(stripped)
+        logger.lifecycle("Stripped dev-only plugin registrations for release: $devPlugins")
     }
 
     doLast {
-        originalContent?.let { generatedPluginRegistrant.writeText(it) }
+        if (registrantBackup.isFile) {
+            generatedPluginRegistrant.writeText(registrantBackup.readText())
+            registrantBackup.delete()
+            logger.lifecycle("Restored GeneratedPluginRegistrant.java")
+        }
     }
 }

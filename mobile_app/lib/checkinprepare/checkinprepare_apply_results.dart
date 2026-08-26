@@ -11,7 +11,6 @@ import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/utils/services_models.dart';
 
 /// Whether to show the post-check-in「นอกพื้นที่」notice.
 ///

@@ -82,7 +82,7 @@
                         </span>
                     @endif
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 font-mono">
-                        v{{ $deploy['app_version'] ?? config('app.version', '1.0.2') }} ({{ $deploy['app_build'] ?? config('app.build', '4') }})
+                        v{{ $deploy['app_version'] ?? config('app.version', '1.0.2') }} ({{ $deploy['app_build'] ?? config('app.build', '5') }})
                     </span>
                 </div>
 

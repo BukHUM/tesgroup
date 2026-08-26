@@ -1,8 +1,34 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:map_launcher/map_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+/// Icon for an installed map app.
+///
+/// [AvailableMap.icon] is already `packages/map_launcher/assets/icons/….svg`.
+/// Passing `package: 'map_launcher'` to [Image.asset] / [SvgPicture.asset]
+/// makes Flutter look up `packages/map_launcher/packages/map_launcher/…`.
+class TesMapLauncherIcon extends StatelessWidget {
+  const TesMapLauncherIcon({
+    super.key,
+    required this.iconAsset,
+    this.size = 30,
+  });
+
+  final String iconAsset;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SvgPicture.asset(
+      iconAsset,
+      height: size,
+      width: size,
+    );
+  }
+}
 
 /// [map_launcher] has no Web implementation → [MissingPluginException].
 /// On Web, open Google Maps in a new browser tab instead.
@@ -87,12 +113,7 @@ Future<void> tesOpenMapsPickerOrWeb(
                       );
                     },
                     title: Text(map.mapName),
-                    leading: Image.asset(
-                      map.icon,
-                      package: 'map_launcher',
-                      height: 30,
-                      width: 30,
-                    ),
+                    leading: TesMapLauncherIcon(iconAsset: map.icon),
                   ),
               ],
             ),

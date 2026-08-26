@@ -71,7 +71,8 @@ class MobileTokenDeviceMetaTest extends TestCase
         $this->assertSame('1.0.1 (2)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.1'));
         $this->assertSame('1.0.0 (1)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.0'));
         $this->assertSame('1.0.1 (2)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.1 (2)'));
-        $this->assertSame('1.0.2 (4)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.2'));
+        $this->assertSame('1.0.2 (5)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.2'));
+        $this->assertSame('1.0.2 (5)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.2', '5'));
         $this->assertSame('1.0.2 (4)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.2', '4'));
     }
 

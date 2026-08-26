@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/printpos/print_flow_log.dart';
 import 'package:flutterapp/printpos/thermal_esc_pos_builder.dart';
