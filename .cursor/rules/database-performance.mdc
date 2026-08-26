@@ -1,0 +1,81 @@
+---
+description: มาตรฐาน SQL/Eloquent query ให้เร็ว ไม่มี duplicate/heavy query, index ครบ และ schema เป็น normalization
+globs: app/**/*.php,database/**/*.php,routes/**/*.php
+alwaysApply: false
+---
+
+# Database & Query Performance
+
+## เกณฑ์กลางที่ต้องรักษา
+
+- Query เดี่ยวไม่ควรเกิน **100ms** — ถ้าเกินให้ทบทวน index / โครง query ก่อนส่งงาน
+- รวมทั้ง request ไม่ควรเกิน **20 queries** — เกินแปลว่ามี N+1 หรือ query ที่ควรรวม/cache ได้
+- **ห้ามมี duplicate query** (SQL + bindings ซ้ำกัน) ใน request เดียว
+- ถ้าโปรเจกต์มี middleware/log ตรวจ slow query หรือ duplicate query ให้ยึดเกณฑ์ของโปรเจกต์นั้น
+
+## ห้าม N+1 / duplicate query
+
+- วน loop แล้วแตะ relation → ต้อง eager load ด้วย `with()` / `withCount()` เสมอ
+- ข้อมูลที่ใช้ซ้ำหลายจุดใน request เดียว → query ครั้งเดียวแล้วส่งต่อเป็น parameter ไปยัง partial/helper ห้าม query ซ้ำในแต่ละจุด
+- count/ค่าที่ layout กับ controller เรียกซ้ำ → memoize ใน service (property cache ต่อ request)
+- ค่าที่เปลี่ยนช้า (เมนู, สถิติ, config) → ครอบด้วย `Cache::remember` พร้อม TTL ที่เหมาะสม
+
+```php
+// ❌ BAD — query ใน loop (N+1)
+foreach ($orders as $order) {
+    $customer = Customer::find($order->customer_id);
+}
+
+// ✅ GOOD — batch load ครั้งเดียว
+$customers = Customer::whereIn('id', $orders->pluck('customer_id'))->get()->keyBy('id');
+foreach ($orders as $order) {
+    $customer = $customers[$order->customer_id] ?? null;
+}
+```
+
+## Schema introspection ใน runtime
+
+- `Schema::hasTable()` / `Schema::hasColumn()` / `getColumnListing()` ยิง `information_schema` ทุกครั้ง — **ห้ามเรียกซ้ำต่อ request**
+- ถ้าจำเป็นต้องเช็ค schema ใน runtime ให้ผ่าน wrapper กลางที่ cache ผลไว้ (เช่น class `SchemaCache` ที่ memoize + `Cache::remember`) จุดเดียวทั้งโปรเจกต์
+
+## ห้าม heavy query
+
+- ห้าม query แบบไม่จำกัดผลลัพธ์ — หน้า list ต้อง `paginate()`, งาน batch/export/command ต้อง `chunkById()` หรือ `lazy()`
+- ตารางใหญ่ / subquery / report → `select()` เฉพาะคอลัมน์ที่ใช้ อย่าดึงทั้ง row
+- ห้าม `LIKE '%...%'` (leading wildcard) บนตารางใหญ่ — index ใช้ไม่ได้
+- ห้ามครอบฟังก์ชันบนคอลัมน์ที่มี index ใน `WHERE`:
+
+```php
+// ❌ BAD — index ของ created_at ใช้ไม่ได้
+->whereRaw("DATE(created_at) = ?", [$date])
+
+// ✅ GOOD
+->whereBetween('created_at', [$date->copy()->startOfDay(), $date->copy()->endOfDay()])
+```
+
+- รายงาน/สถิติที่รวมข้อมูลจำนวนมาก → สร้าง rollup/summary table ที่ pre-aggregate ด้วย scheduled job แล้วอ่านจากตารางนั้น ห้าม scan ตาราง transaction สดใน request ปกติ
+
+## Index และ Normalization (migration)
+
+- คอลัมน์ที่ใช้ใน `where` / `orderBy` / join / foreign key ต้องมี index — เพิ่มใน migration เดียวกันทันที
+- กรองหลายคอลัมน์พร้อมกันบ่อย ๆ → ใช้ composite index เรียงตามลำดับการกรอง (equality ก่อน range)
+- Schema ใหม่ต้องอยู่ในรูป **3NF**: ไม่เก็บค่าซ้ำข้ามตาราง, ไม่เก็บคอลัมน์ที่คำนวณจากคอลัมน์อื่นได้
+- Denormalize ได้เฉพาะแบบตั้งใจผ่าน rollup table (มี service เขียน + schedule ชัดเจน) เท่านั้น
+- ห้ามเก็บหลายค่าใน 1 คอลัมน์ (comma-separated) → แยกเป็นตาราง pivot
+
+```php
+// ❌ BAD — เก็บ tag หลายค่าในคอลัมน์เดียว
+$table->string('tag_ids'); // "1,5,9"
+
+// ✅ GOOD — ตาราง pivot พร้อม index
+Schema::create('post_tag', function (Blueprint $table) {
+    $table->foreignId('post_id')->constrained()->cascadeOnDelete();
+    $table->foreignId('tag_id')->constrained()->cascadeOnDelete();
+    $table->primary(['post_id', 'tag_id']);
+});
+```
+
+## ตรวจสอบก่อนส่งงาน
+
+- เปิดหน้าที่แก้แล้วดู query log (debugbar, `DB::listen`, หรือ log ของโปรเจกต์) — เช็คจำนวน query, query ซ้ำ, query ช้า
+- Query ที่สงสัยว่าช้า → รัน `EXPLAIN` ยืนยันว่าใช้ index จริง

@@ -1,5 +1,5 @@
 ---
-description: ทดสอบโค้ดหลังแก้ไขให้แน่ใจว่าทำงานได้จริง
+description: ทดสอบโค้ดหลังแก้ไขให้แน่ใจว่าทำงานได้จริง ไม่กระทบฟังก์ชันอื่น
 alwaysApply: true
 ---
 
@@ -11,21 +11,21 @@ alwaysApply: true
 
 1. เลือกวิธีทดสอบที่เหมาะกับงานที่แก้:
    - Logic / Service → `php artisan test --filter=...` หรือ test ไฟล์ที่เกี่ยวข้อง
-   - HTTP / API / Form → Feature test หรือ `curl`/request จริง
-   - UI / flow หน้าเว็บ → Dusk หรือ smoke test หน้าที่แก้ (ดู `docs/LARAVEL_DUSK.md`)
-   - Mobile / Flutter → รัน test หรือ build ที่เกี่ยวข้อง
-2. รันคำสั่งด้วย Shell tool — อย่าเดาว่าผ่าน
-3. ถ้า test ล้ม ให้แก้จนกว่าจะผ่าน หรืออธิบายชัดเจนว่าทดสอบอะไรไม่ได้และทำไร
-4. สรุปงานให้ระบุว่ารันอะไร ผลเป็นอย่างไร
+   - HTTP / API / Form → Feature test หรือยิง request จริง (`curl` / browser)
+   - UI / flow หน้าเว็บ → เปิดหน้าที่แก้ทดสอบจริง หรือ browser test ถ้าโปรเจกต์มี (Dusk ฯลฯ)
+2. รันคำสั่งจริง — อย่าเดาว่าผ่าน
+3. ถ้า test ล้ม ให้แก้จนกว่าจะผ่าน หรืออธิบายชัดเจนว่าทดสอบอะไรไม่ได้และเพราะอะไร
+4. ตรวจว่าไม่กระทบของเดิม — รัน test suite ที่เกี่ยวข้องกับส่วนที่แก้ ไม่ใช่เฉพาะ test ใหม่
+5. สรุปงานให้ระบุว่ารันอะไร ผลเป็นอย่างไร
 
 ## ความปลอดภัยฐานข้อมูล
 
-- ห้ามรัน test ที่ใช้ `RefreshDatabase` / `migrate:fresh` กับ DB จริง (`tesgroup`)
-- ใช้ sqlite `:memory:` (default ใน `phpunit.xml`) หรือ `tesgroup_test` เท่านั้น
-- อ่าน `docs/TESTING_DATABASE_SAFETY.md` ก่อนรัน test บน MySQL
+- **ห้ามรัน test ที่ใช้ `RefreshDatabase` / `migrate:fresh` กับ DB จริงของโปรเจกต์**
+- ใช้ sqlite `:memory:` (ตั้งใน `phpunit.xml`) หรือ DB แยกชื่อลงท้าย `_test` เท่านั้น
+- ก่อนรัน test บน MySQL ให้เช็คว่า connection ใน `phpunit.xml` / `.env.testing` ชี้ DB test จริง ๆ
 
 ## ข้อยกเว้น
 
 - งานถามคำถาม / review โค้ดอย่างเดียว — ไม่ต้องรัน test
 - แก้แค่ comment หรือเอกสาร — ไม่ต้องรัน test
-- สภาพแวดล้อมไม่พร้อม (ไม่มี DB, ChromeDriver ฯลฯ) — ระบุว่าทดสอบอะไรไม่ได้และทำไม
+- สภาพแวดล้อมไม่พร้อม (ไม่มี DB, ChromeDriver ฯลฯ) — ระบุว่าทดสอบอะไรไม่ได้และเพราะอะไร

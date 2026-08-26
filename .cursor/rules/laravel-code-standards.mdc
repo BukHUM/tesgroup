@@ -1,0 +1,31 @@
+---
+description: มาตรฐานโค้ด Laravel — ห้ามโค้ดซ้ำซ้อน แยกความรับผิดชอบชัดเจน ไม่ทิ้ง dead code
+alwaysApply: true
+---
+
+# Laravel Code Standards
+
+## ห้ามโค้ดซ้ำซ้อน (DRY)
+
+- **ก่อนเขียนใหม่ ต้องค้นหาของเดิมก่อน** — search หา helper / service / Blade component / scope ที่ทำงานเดียวกันในโปรเจกต์ ถ้ามีให้ใช้ซ้ำ ห้าม copy-paste logic มาแปะ
+- Logic ที่ใช้มากกว่า 1 จุด → แยกออกเป็น Service / Trait / Helper / Blade component แล้วเรียกใช้ร่วมกัน
+- View ที่มีโครงซ้ำกัน (ตาราง, การ์ด, ฟอร์ม) → แยกเป็น partial / component เดียว ใช้ทั้ง 2 จุด
+- ค่าคงที่ / config ซ้ำหลายไฟล์ → รวมไว้ที่ config file หรือ enum เดียว
+
+## แยกความรับผิดชอบ
+
+- **Controller ต้องบาง**: รับ request → validate → เรียก Service → ส่ง response เท่านั้น
+- Business logic อยู่ใน Service, query ซับซ้อน/ใช้ซ้ำอยู่ใน Model scope หรือ Service
+- Validation ที่ใช้ซ้ำ → Form Request ไม่เขียน rules ซ้ำใน controller หลายตัว
+- การจัดรูปแบบข้อมูลแสดงผล → Helper / Accessor / View component ไม่ทำใน controller
+
+## Dead code
+
+- ลบทันทีเมื่อเลิกใช้: route, controller method, view, partial, import, ฟังก์ชัน JS
+- ห้าม comment โค้ดเก่าทิ้งไว้ "เผื่อใช้" — ใช้ git history แทน
+- ลบ route แล้วต้องลบ method ใน controller ที่ไม่มีคนเรียกด้วย
+
+## เมื่อแก้โค้ดเดิม
+
+- เจอ logic ซ้ำกัน ≥ 2 จุดในไฟล์ที่กำลังแก้ → refactor รวมเป็นจุดเดียวใน PR เดียวกัน (ถ้าขอบเขตไม่บานปลาย)
+- แก้ bug ใน logic ที่ถูก copy ไว้หลายที่ → ต้องแก้ทุกจุด หรือรวมเป็นจุดเดียวแล้วแก้ที่เดียว

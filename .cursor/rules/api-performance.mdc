@@ -1,0 +1,36 @@
+---
+description: มาตรฐาน API ให้เร็วและเบา — กรองใน SQL, response เฉพาะที่ใช้, cache endpoint ที่ถูกเรียกถี่
+globs: app/Http/Controllers/Api/**,routes/api.php
+alwaysApply: false
+---
+
+# API Performance
+
+## Query ฝั่ง server
+
+- กรอง (วันที่, สถานะ, เจ้าของ) ใน **SQL** เสมอ — ห้ามดึงข้อมูลจำนวนมากมากรอง/slice ใน PHP
+- ปฏิบัติตาม rule `database-performance.mdc` เต็มรูปแบบ (N+1, index, pagination)
+- Endpoint แบบ list ต้องรองรับ pagination หรือจำกัดจำนวนแถวเสมอ
+
+## Response ต้องเบา
+
+- ส่งเฉพาะ field ที่ client ใช้จริง — ใช้ API Resource / `select()` ห้าม dump ทั้ง model พร้อม relation
+- ข้อมูลก้อนใหญ่ที่ไม่ได้ใช้บนจอนั้น (raw schedule, blob, nested relation ลึก ๆ) → แยกเป็น endpoint ต่างหาก
+- Master data ที่เปลี่ยนช้า (รายการสาขา, ประเภท, config) → แยก endpoint sync ต่างหาก อย่าพ่วงไปกับ login/response ทุกครั้ง
+
+## Cache ฝั่ง server
+
+- Endpoint ที่ถูกเรียกถี่และผลไม่เปลี่ยนบ่อย → `Cache::remember` พร้อม TTL ที่เหมาะสม (นาที-ชั่วโมงตามความสดของข้อมูล)
+- Cache key ต้องรวม parameter ที่ทำให้ผลต่างกัน (user id, filter)
+- มี write ที่กระทบข้อมูล → **bust cache ทันที** ใน endpoint save/delete ที่เกี่ยวข้อง
+
+## Client (ถ้ามี mobile app / SPA)
+
+- แสดงข้อมูลจาก cache ก่อนแล้วค่อย refresh เบื้องหลัง (stale-while-revalidate) — ห้าม block UI รอ network
+- ห้าม `await` งานช้า (GPS, sensor) ก่อนเรียก read API — ทำคู่ขนานและใส่ timeout
+- Mutation ต้องมี feedback ทันที และมี timeout + ข้อความ error ที่ชัด
+
+## Route hygiene
+
+- เพิ่ม/ลบ route ต้องตรวจว่า client เรียก path ไหนอยู่ (grep ฝั่ง client) และอัปเดตเอกสาร API contract ของโปรเจกต์
+- ลบ route แล้วลบ controller method ที่ไม่มีคนเรียกด้วย
