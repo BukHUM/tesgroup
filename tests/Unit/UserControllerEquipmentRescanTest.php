@@ -22,6 +22,7 @@ class UserControllerEquipmentRescanTest extends TestCase
         parent::setUp();
 
         Schema::dropIfExists('tb_checkin');
+        Schema::dropIfExists('tb_transaction');
         Schema::dropIfExists('tb_inverters');
         Schema::dropIfExists('tb_factory');
         Schema::dropIfExists('tb_car');
@@ -95,6 +96,14 @@ class UserControllerEquipmentRescanTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->date('doc_date')->nullable();
+            $table->timestamp('hospital_checked_out_at')->nullable();
+        });
+
         DB::table('tb_factory')->insert([
             'id' => 1,
             'full_name' => 'Factory A',
@@ -122,6 +131,25 @@ class UserControllerEquipmentRescanTest extends TestCase
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+
+        DB::table('tb_car')->insert([
+            [
+                'id' => 101,
+                'car_no' => '50-9562',
+                'qrcode' => 'CAR-QR-101',
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id' => 102,
+                'car_no' => '51-0002',
+                'qrcode' => 'CAR-QR-102',
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
         ]);
 
         $this->mock(MobileStartWorkFactoryService::class, function ($mock): void {
@@ -222,6 +250,52 @@ class UserControllerEquipmentRescanTest extends TestCase
         $this->assertSame('true', $payload['fnsuccess']);
         $this->assertNotSame([], $payload['checkin']);
         $this->assertSame(2, DB::table('tb_checkin')->count());
+    }
+
+    public function test_next_trip_can_scan_another_car_after_hospital_checkout(): void
+    {
+        $driverId = 288;
+        $morning = now()->startOfDay()->setTime(8, 0);
+        $hospitalCheckout = now()->startOfDay()->setTime(10, 0);
+
+        DB::table('tb_checkin')->insert(CheckinTimeColumns::applyTimestamp([
+            'inactive' => 0,
+            'user_id' => 101,
+            'checkin_type' => 'car',
+            'shift_direction' => 'in',
+            'update_by' => $driverId,
+            'factory_id' => 1,
+            'created_at' => $morning,
+            'updated_at' => $morning,
+        ], $morning));
+        DB::table('tb_transaction')->insert([
+            'inactive' => 0,
+            'driver_id' => $driverId,
+            'doc_date' => now()->toDateString(),
+            'hospital_checked_out_at' => $hospitalCheckout,
+        ]);
+
+        $request = Request::create('/api/checkin', 'POST', [
+            'qrcode' => 'CAR-QR-102',
+            'factory_id' => 1,
+            'latitude' => '13.6174967',
+            'longitude' => '100.4931362',
+        ]);
+        $request->setUserResolver(fn () => User::query()->find($driverId));
+
+        $payload = app(UserController::class)->checkInQrCode($request)->getData(true);
+
+        $this->assertSame('true', $payload['fnsuccess']);
+        $this->assertSame('car', $payload['checkin'][0]['data_type']);
+        $this->assertSame('102', $payload['checkin'][0]['user_id']);
+        $this->assertSame(1, DB::table('tb_checkin')
+            ->where('user_id', 101)
+            ->where('shift_direction', 'out')
+            ->count());
+        $this->assertSame(1, DB::table('tb_checkin')
+            ->where('user_id', 102)
+            ->where('shift_direction', 'in')
+            ->count());
     }
 
     protected function tearDown(): void

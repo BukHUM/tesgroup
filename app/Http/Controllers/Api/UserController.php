@@ -2,28 +2,28 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Support\SchemaCache;
-
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Factory;
 use App\Models\User;
 use App\Services\Mobile\MobileAppVersionService;
-use App\Services\Mobile\MobileAuthUserResolver;
-use App\Services\Mobile\MobileMutationGuard;
-use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\Mobile\MobileAssetWorkRouteGuard;
+use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileCheckinCarGuard;
 use App\Services\Mobile\MobileCheckinEmployeeGuard;
+use App\Services\Mobile\MobileEndDayCheckoutService;
 use App\Services\Mobile\MobileEquipmentQrResolver;
 use App\Services\Mobile\MobileEquipmentScanGuard;
-use App\Services\Mobile\MobileEndDayCheckoutService;
+use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobilePrepareScanRemoveService;
+use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
 use App\Services\Mobile\MobileTeamCheckoutService;
 use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
+use App\Support\SchemaCache;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -420,6 +420,15 @@ class UserController extends Controller
                         ], 200);
                     }
                 }
+
+                // เที่ยวใหม่วันเดียวกัน: รถของเที่ยวก่อนยังมีแถว shift-in ค้างอยู่
+                // ปิดเฉพาะรถที่เช็คอินก่อนเวลาเช็คเอาท์ รพ. ล่าสุด แล้วค่อยตรวจรถคันเดียว
+                app(MobileEndDayCheckoutService::class)->releasePreviousTripCars(
+                    $updateBy,
+                    GeoDistance::parseCoordinate($lat),
+                    GeoDistance::parseCoordinate($lng),
+                    $chkAddress,
+                );
 
                 $carBlock = $this->validateSingleActiveCarCheckin(
                     $updateBy,
@@ -1075,7 +1084,7 @@ class UserController extends Controller
             'full_name' => $label,
             'position' => '',
             'checkin' => $timestamp !== null
-                ? \Illuminate\Support\Carbon::parse($timestamp)->format('Y-m-d H:i:s')
+                ? Carbon::parse($timestamp)->format('Y-m-d H:i:s')
                 : '',
             'data_type' => $dataType,
             'user_id' => (string) $equipmentId,

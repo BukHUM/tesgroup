@@ -2,10 +2,9 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
 use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
+use App\Support\SchemaCache;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -234,6 +233,111 @@ class MobileEndDayCheckoutService
                 return $entity;
             })
             ->values();
+    }
+
+    /**
+     * ปิดรถค้างจากเที่ยวก่อน ก่อนสแกนรถเริ่มเที่ยวใหม่ในวันเดียวกัน
+     *
+     * รถที่เช็คอินก่อนเวลาเช็คเอาท์จาก รพ. ล่าสุดเป็นรถของเที่ยวที่จบแล้ว
+     * ส่วนรถที่เช็คอินหลังเวลานั้นเป็นรถของเที่ยวปัจจุบันและต้องคงกฎรถคันเดียวไว้
+     */
+    public function releasePreviousTripCars(
+        int $driverUserId,
+        ?float $latitude,
+        ?float $longitude,
+        string $locationText,
+    ): int {
+        if (
+            $driverUserId < 1
+            || ! SchemaCache::hasTable('tb_transaction')
+            || ! SchemaCache::hasColumn('tb_transaction', 'hospital_checked_out_at')
+        ) {
+            return 0;
+        }
+
+        $latestHospitalCheckout = DB::table('tb_transaction')
+            ->where('inactive', 0)
+            ->where('driver_id', $driverUserId)
+            ->whereDate('doc_date', now()->toDateString())
+            ->whereNotNull('hospital_checked_out_at')
+            ->max('hospital_checked_out_at');
+
+        if (empty($latestHospitalCheckout)) {
+            return 0;
+        }
+
+        $released = 0;
+        $now = now();
+        foreach (
+            $this->pendingShiftEntities($driverUserId)
+                ->where('checkin_type', 'car')
+                ->values() as $entity
+        ) {
+            $carCheckinAt = $this->latestCarCheckinAt(
+                $driverUserId,
+                (int) ($entity['user_id'] ?? 0),
+            );
+            if (
+                $carCheckinAt === null
+                || strcmp($carCheckinAt, (string) $latestHospitalCheckout) > 0
+            ) {
+                continue;
+            }
+
+            $insertId = $this->insertCheckoutRow(
+                $driverUserId,
+                $entity,
+                $latitude,
+                $longitude,
+                $locationText,
+                $now,
+            );
+            if ($insertId < 1) {
+                continue;
+            }
+
+            $released++;
+            $this->snapshotAssetLocation(
+                'car',
+                (int) $entity['user_id'],
+                $latitude,
+                $longitude,
+                $locationText,
+                $now,
+                'out',
+            );
+        }
+
+        return $released;
+    }
+
+    private function latestCarCheckinAt(int $driverUserId, int $carId): ?string
+    {
+        if ($carId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
+            return null;
+        }
+
+        $timeCol = CheckinTimeColumns::primary();
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            $timeCol = 'checkin_time';
+        }
+
+        $query = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->where('checkin_type', 'car')
+            ->where('user_id', $carId)
+            ->whereDate($timeCol, now()->toDateString());
+
+        if (SchemaCache::hasColumn('tb_checkin', 'update_by')) {
+            $query->where('update_by', $driverUserId);
+        }
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
+            $query->where('shift_direction', 'in');
+        }
+
+        $value = $query->max($timeCol);
+
+        return $value !== null ? (string) $value : null;
     }
 
     /**
