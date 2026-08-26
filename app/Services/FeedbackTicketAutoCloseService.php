@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\FeedbackTicket;
 use App\Models\FeedbackTicketActivity;
+use App\Support\SchemaCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class FeedbackTicketAutoCloseService
 {
@@ -30,10 +32,18 @@ class FeedbackTicketAutoCloseService
      */
     public function resolvedAt(FeedbackTicket $ticket): ?Carbon
     {
-        $activity = $ticket->activities()
-            ->where('type', FeedbackTicketActivity::TYPE_STATUS_CHANGED)
-            ->where('meta->to', FeedbackTicket::STATUS_RESOLVED)
-            ->orderByDesc('created_at')
+        $ticket->loadMissing('activities');
+
+        $activity = $ticket->activities
+            ->filter(function ($row): bool {
+                if ((string) $row->type !== FeedbackTicketActivity::TYPE_STATUS_CHANGED) {
+                    return false;
+                }
+                $meta = is_array($row->meta) ? $row->meta : [];
+
+                return ($meta['to'] ?? null) === FeedbackTicket::STATUS_RESOLVED;
+            })
+            ->sortByDesc(fn ($row) => $row->created_at?->getTimestamp() ?? 0)
             ->first();
 
         if ($activity?->created_at) {
@@ -94,6 +104,10 @@ class FeedbackTicketAutoCloseService
             return ['closed' => 0, 'skipped' => 0];
         }
 
+        if (! SchemaCache::hasTable('tb_feedback_tickets')) {
+            return ['closed' => 0, 'skipped' => 0];
+        }
+
         $now = $now ?? now();
         $closed = 0;
         $skipped = 0;
@@ -103,17 +117,25 @@ class FeedbackTicketAutoCloseService
             ->orderBy('id')
             ->chunkById(50, function ($tickets) use ($now, &$closed, &$skipped) {
                 foreach ($tickets as $ticket) {
-                    $ticket->loadMissing('activities');
-                    if (! $this->isEligibleForAutoClose($ticket, $now)) {
-                        $skipped++;
+                    try {
+                        $ticket->loadMissing('activities');
+                        if (! $this->isEligibleForAutoClose($ticket, $now)) {
+                            $skipped++;
 
-                        continue;
-                    }
+                            continue;
+                        }
 
-                    if ($this->closeTicket($ticket, $now)) {
-                        $closed++;
-                    } else {
+                        if ($this->closeTicket($ticket, $now)) {
+                            $closed++;
+                        } else {
+                            $skipped++;
+                        }
+                    } catch (\Throwable $e) {
                         $skipped++;
+                        Log::warning('feedback auto-close skipped ticket', [
+                            'ticket_id' => $ticket->id ?? null,
+                            'message' => $e->getMessage(),
+                        ]);
                     }
                 }
             });
@@ -176,7 +198,14 @@ class FeedbackTicketAutoCloseService
         });
 
         $ticket->refresh();
-        $this->notificationService->autoClosedBySystem($ticket, $resolvedAt, $hours);
+        try {
+            $this->notificationService->autoClosedBySystem($ticket, $resolvedAt, $hours);
+        } catch (\Throwable $e) {
+            Log::warning('feedback auto-close notification failed', [
+                'ticket_id' => $ticket->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
 
         return true;
     }

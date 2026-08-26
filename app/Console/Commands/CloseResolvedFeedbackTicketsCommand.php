@@ -15,6 +15,18 @@ class CloseResolvedFeedbackTicketsCommand extends Command
 
     public function handle(FeedbackTicketAutoCloseService $autoClose): int
     {
+        try {
+            return $this->runAutoClose($autoClose);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+    }
+
+    private function runAutoClose(FeedbackTicketAutoCloseService $autoClose): int
+    {
         if (! $autoClose->isEnabled() && ! $this->option('dry-run')) {
             $this->warn('การปิดเคสอัตโนมัติถูกปิดใน config (feedback.auto_close.enabled).');
 
@@ -27,7 +39,7 @@ class CloseResolvedFeedbackTicketsCommand extends Command
         }
 
         $hours = $autoClose->resolvedHours();
-        $this->info("ตรวจคำขอสถานะ「แก้ไขแล้ว」ที่ผู้แจ้งไม่ตอบกลับเกิน {$hours} ชม.");
+        $this->info("ตรวจคำขอสถานะแก้ไขแล้ว ที่ผู้แจ้งไม่ตอบกลับเกิน {$hours} ชม.");
 
         if ($this->option('dry-run')) {
             $count = 0;
