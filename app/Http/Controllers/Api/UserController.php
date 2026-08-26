@@ -494,38 +494,41 @@ class UserController extends Controller
                         null,
                         $equipmentTable !== '' ? $equipmentTable : null,
                     );
+                    $holderIsSameDriver = $holder !== null
+                        && (int) ($holder['driver_id'] ?? 0) === $updateBy;
 
-                    // ทีมเดิม (คนที่ถืออยู่) สแกนซ้ำโดยไม่เช็คเอาท์ — ถือว่าสำเร็จแบบ idempotent
-                    if ($holder !== null && (int) ($holder['driver_id'] ?? 0) === $updateBy) {
-                        $existingRow = $this->findPendingEquipmentCheckinRow(
-                            $updateBy,
-                            $equipmentId,
-                            $equipmentTable !== '' ? $equipmentTable : null,
-                        );
-                        if ($existingRow !== null) {
-                            return response()->json([
-                                'fnsuccess' => 'true',
-                                'message' => 'อุปกรณ์นี้อยู่ในรายการของคุณแล้ว',
-                                'already_checked_in' => true,
-                                'checkin' => [$existingRow],
-                                'tankcar' => [],
-                                'appver' => $this->getAppVersion(),
-                            ], 200);
-                        }
+                    if (! $holderIsSameDriver) {
+                        return response()->json([
+                            'fnsuccess' => 'false',
+                            'message' => $equipBlock,
+                            'equipment_conflict' => [
+                                'holder_name' => (string) ($holder['driver_name'] ?? ''),
+                            ],
+                            'checkin' => [],
+                            'tankcar' => [],
+                            'appver' => $this->getAppVersion(),
+                        ], 200);
                     }
 
-                    $payload = [
-                        'fnsuccess' => 'false',
-                        'message' => $equipBlock,
-                        'equipment_conflict' => [
-                            'holder_name' => (string) ($holder['driver_name'] ?? ''),
-                        ],
-                        'checkin' => [],
-                        'tankcar' => [],
-                        'appver' => $this->getAppVersion(),
-                    ];
+                    // ทีมเดิม (คนที่ถืออยู่) สแกนซ้ำโดยไม่เช็คเอาท์ — ถือว่าสำเร็จแบบ idempotent
+                    $existingRow = $this->findPendingEquipmentCheckinRow(
+                        $updateBy,
+                        $equipmentId,
+                        $equipmentTable !== '' ? $equipmentTable : null,
+                    );
+                    if ($existingRow !== null) {
+                        return response()->json([
+                            'fnsuccess' => 'true',
+                            'message' => 'อุปกรณ์นี้อยู่ในรายการของคุณแล้ว',
+                            'already_checked_in' => true,
+                            'checkin' => [$existingRow],
+                            'tankcar' => [],
+                            'appver' => $this->getAppVersion(),
+                        ], 200);
+                    }
 
-                    return response()->json($payload, 200);
+                    // เที่ยวถัดไป: ถืออุปกรณ์ค้างจากเที่ยวก่อนแต่หาแถวค้างที่ตรงชนิดไม่ได้
+                    // บันทึกเข้างานใหม่ต่อ ไม่ปิดกั้นการสแกนเริ่มงาน
                 }
             }
 

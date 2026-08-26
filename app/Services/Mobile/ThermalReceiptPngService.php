@@ -193,8 +193,8 @@ class ThermalReceiptPngService
         $bagWeightRight = self::PAD_X + 290;
         $wasteRight = self::PAD_X + 405;
         $this->strokeText($im, self::SIZE_TABLE, self::PAD_X, $y + self::SIZE_TABLE, $ink, 'ชั่งครั้งที่');
-        $this->strokeText($im, self::SIZE_TABLE, $codeX, $y + self::SIZE_TABLE, $ink, 'รหัสถุง');
-        $this->right($im, self::SIZE_TABLE, $bagWeightRight, $y + self::SIZE_TABLE, $ink, 'น้ำหนักถุง');
+        $this->strokeText($im, self::SIZE_TABLE, $codeX, $y + self::SIZE_TABLE, $ink, 'รหัส');
+        $this->right($im, self::SIZE_TABLE, $bagWeightRight, $y + self::SIZE_TABLE, $ink, 'น้ำหนัก');
         $this->right($im, self::SIZE_TABLE, $wasteRight, $y + self::SIZE_TABLE, $ink, 'มูลฝอย');
         $this->right($im, self::SIZE_TABLE, $rightEdge, $y + self::SIZE_TABLE, $ink, 'รวม');
         $y += self::SIZE_TABLE + 12;

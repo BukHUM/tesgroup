@@ -61,7 +61,7 @@ void main() {
       );
       final cfg = MobileConfigService.instance.config;
       expect(MobileDemoBanner.shouldShowForConfig(cfg), isTrue);
-      expect(MobileDemoBanner.labelForConfig(cfg), 'Demo Mode');
+      expect(MobileDemoBanner.labelForConfig(cfg), 'โหมดฝึกอบรม');
     });
 
     test('shows for demo mode flag', () {

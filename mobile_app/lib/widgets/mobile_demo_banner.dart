@@ -31,7 +31,11 @@ class MobileDemoBanner extends StatelessWidget {
   }
 
   static String labelForConfig(MobileRemoteConfig cfg) {
-    if (MobileAppPolicy.isTrainingMode(null) || cfg.flags.demoModeActive) {
+    // แยกโหมดฝึกอบรมรายคนจาก Demo ทั้งระบบ — กันเข้าใจผิดว่าเปิด demo ไว้
+    if (MobileAppPolicy.isTrainingMode(null)) {
+      return 'โหมดฝึกอบรม';
+    }
+    if (cfg.flags.demoModeActive) {
       return 'Demo Mode';
     }
     if (cfg.shouldShowBanner && cfg.bannerText.trim().isNotEmpty) {
@@ -141,7 +145,8 @@ class MobileDemoBannerAppBarBottom extends StatelessWidget
   Size get preferredSize {
     final extraH = extra?.preferredSize.height ?? 0;
     final cfg = MobileConfigService.instance.config;
-    final show = MobileDemoBanner.shouldShowForConfig(cfg) &&
+    final show =
+        MobileDemoBanner.shouldShowForConfig(cfg) &&
         MobileDemoBanner.labelForConfig(cfg).isNotEmpty;
     return Size.fromHeight((show ? _stripHeight : 0) + extraH);
   }
@@ -152,7 +157,8 @@ class MobileDemoBannerAppBarBottom extends StatelessWidget
       listenable: MobileConfigService.instance,
       builder: (context, _) {
         final cfg = MobileConfigService.instance.config;
-        final show = MobileDemoBanner.shouldShowForConfig(cfg) &&
+        final show =
+            MobileDemoBanner.shouldShowForConfig(cfg) &&
             MobileDemoBanner.labelForConfig(cfg).isNotEmpty;
         return Column(
           mainAxisSize: MainAxisSize.min,

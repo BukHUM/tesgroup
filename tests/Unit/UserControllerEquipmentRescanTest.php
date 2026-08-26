@@ -81,10 +81,12 @@ class UserControllerEquipmentRescanTest extends TestCase
         Schema::create('tb_checkin', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('transaction_id')->nullable();
             $table->string('checkin_type', 20);
             $table->string('shift_direction', 10)->default('in');
             $table->unsignedBigInteger('update_by')->nullable();
             $table->unsignedBigInteger('factory_id')->nullable();
+            $table->string('location')->nullable();
             $table->string('note')->nullable();
             $table->unsignedTinyInteger('inactive')->default(0);
             $table->timestamp('checkin_datetime')->nullable();
@@ -188,6 +190,38 @@ class UserControllerEquipmentRescanTest extends TestCase
         $this->assertFalse($payload['already_checked_in'] ?? false);
         $this->assertSame([], $payload['checkin']);
         $this->assertStringContainsString('ทีมอื่น', (string) ($payload['message'] ?? ''));
+    }
+
+    public function test_next_trip_scan_records_new_checkin_when_pending_row_kind_mismatches(): void
+    {
+        // เที่ยวก่อนถืออุปกรณ์ค้างโดยคนขับคนเดิม แต่ note ไม่บอกชนิด — จับคู่แถวค้างไม่ได้
+        DB::table('tb_checkin')->insert(CheckinTimeColumns::applyTimestamp([
+            'inactive' => 0,
+            'user_id' => 24,
+            'checkin_type' => 'other',
+            'shift_direction' => 'in',
+            'update_by' => 288,
+            'factory_id' => 1,
+            'note' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], now()));
+
+        $controller = app(UserController::class);
+        $request = Request::create('/api/checkin', 'POST', [
+            'qrcode' => 'INV-SEED0024',
+            'factory_id' => 1,
+            'latitude' => '13.6174967',
+            'longitude' => '100.4931362',
+            'checkin_mode' => 'equip',
+        ]);
+        $request->setUserResolver(fn () => User::query()->find(288));
+
+        $payload = $controller->checkInQrCode($request)->getData(true);
+
+        $this->assertSame('true', $payload['fnsuccess']);
+        $this->assertNotSame([], $payload['checkin']);
+        $this->assertSame(2, DB::table('tb_checkin')->count());
     }
 
     protected function tearDown(): void

@@ -55,17 +55,27 @@ class CheckInPrepareSessionCache {
     if (trimmed.isEmpty || userKey.trim().isEmpty) {
       return;
     }
-    await Services().setGlobalVariable(
-      facIdStorageKey(userKey),
-      trimmed,
-    );
+    await Services().setGlobalVariable(facIdStorageKey(userKey), trimmed);
   }
 
   static Future<void> save(CheckInPrepareController controller) async {
     final userKey = controller.sessionUserKey.trim();
-    if (userKey.isEmpty ||
-        controller.facID.trim().isEmpty ||
-        !hasRestorableData(controller)) {
+    if (userKey.isEmpty) {
+      return;
+    }
+    final sessionKey = sessionKeyForUserAndToday(userKey);
+    if (sessionKey.isEmpty) {
+      return;
+    }
+
+    // ลบรายการสแกนออกหมดแล้ว — ต้องล้าง session ที่เก็บไว้
+    // ไม่งั้น restore ตอนรีเฟรชจะดึงรายการที่ลบไปกลับมาแสดงอีก
+    if (!hasRestorableData(controller)) {
+      await Services().setGlobalVariable(sessionKey, '');
+      return;
+    }
+
+    if (controller.facID.trim().isEmpty) {
       return;
     }
     await saveFacId(controller.facID, userKey);
@@ -83,14 +93,7 @@ class CheckInPrepareSessionCache {
           .toList(),
       'pending_tank_qrs': List<String>.from(controller.pendingTankQrsBeforeCar),
     };
-    final sessionKey = sessionKeyForUserAndToday(userKey);
-    if (sessionKey.isEmpty) {
-      return;
-    }
-    await Services().setGlobalVariable(
-      sessionKey,
-      json.encode(payload),
-    );
+    await Services().setGlobalVariable(sessionKey, json.encode(payload));
   }
 
   static Future<bool> restore(CheckInPrepareController controller) async {
@@ -136,9 +139,10 @@ class CheckInPrepareSessionCache {
       if (checkin is List) {
         controller.datas = checkin
             .whereType<Map>()
-            .map((row) => MapDataLocalCheckIN.fromJson(
-                  Map<String, dynamic>.from(row),
-                ))
+            .map(
+              (row) =>
+                  MapDataLocalCheckIN.fromJson(Map<String, dynamic>.from(row)),
+            )
             .toList();
       }
 
@@ -155,8 +159,8 @@ class CheckInPrepareSessionCache {
         ..addAll(
           (map['pending_tank_qrs'] is List)
               ? (map['pending_tank_qrs'] as List)
-                  .map((e) => e.toString().trim())
-                  .where((e) => e.isNotEmpty)
+                    .map((e) => e.toString().trim())
+                    .where((e) => e.isNotEmpty)
               : const <String>[],
         );
       controller.syncNewscanCount();
@@ -164,10 +168,7 @@ class CheckInPrepareSessionCache {
 
       if (controller.carID.isNotEmpty) {
         final sv = Services();
-        await sv.setGlobalVariable(
-          carIdStorageKey(userKey),
-          controller.carID,
-        );
+        await sv.setGlobalVariable(carIdStorageKey(userKey), controller.carID);
         if (controller.carNo.trim().isNotEmpty) {
           await sv.setGlobalVariable(
             carNoStorageKey(userKey),
@@ -210,10 +211,7 @@ class CheckInPrepareSessionCache {
     final y = now.year.toString().padLeft(4, '0');
     final m = now.month.toString().padLeft(2, '0');
     final d = now.day.toString().padLeft(2, '0');
-    await sv.setGlobalVariable(
-      '${sv.keyCheckInPrepareSession}_$y-$m-$d',
-      '',
-    );
+    await sv.setGlobalVariable('${sv.keyCheckInPrepareSession}_$y-$m-$d', '');
   }
 
   static Map<String, dynamic> _tankToJson(TankChangeServiceModel tank) {

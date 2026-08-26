@@ -174,8 +174,8 @@ void main() {
     await ThermalThaiLineImage.ensureFontLoaded();
     final image = await ThermalThaiLineImage.renderColumns(const [
       ThermalColumnCell('ชั่งครั้งที่', widthPx: 88),
-      ThermalColumnCell('รหัสถุง', widthPx: 60),
-      ThermalColumnCell('น้ำหนักถุง', widthPx: 84, align: TextAlign.right),
+      ThermalColumnCell('รหัส', widthPx: 60),
+      ThermalColumnCell('น้ำหนัก', widthPx: 84, align: TextAlign.right),
       ThermalColumnCell('มูลฝอย', widthPx: 76, align: TextAlign.right),
       ThermalColumnCell('รวม', widthPx: 76, align: TextAlign.right),
     ], fontSize: 21);
@@ -285,6 +285,21 @@ void main() {
       }
     }
     expect(rightHalf, greaterThan(leftHalf));
+  });
+
+  test('collection TN code fits on one line without ellipsis', () async {
+    await ThermalThaiLineImage.ensureFontLoaded();
+    const line = 'เลขที่บันทึก: TN-2608260021';
+    final image = await ThermalThaiLineImage.render(
+      line,
+      fontSize: ThermalThaiLineImage.bodyFontSize,
+      maxWidth: ThermalThaiLineImage.paperWidthPx,
+      align: 0,
+    );
+
+    expect(image.width, ThermalThaiLineImage.paperWidthPx);
+    expect(image.height, lessThanOrEqualTo(48));
+    expect(image.where((pixel) => pixel.luminance < 140), isNotEmpty);
   });
 
   test('labelValue puts number on the right edge', () async {

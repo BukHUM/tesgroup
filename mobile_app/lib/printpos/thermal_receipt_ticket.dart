@@ -63,7 +63,8 @@ class ThermalReceiptTicket {
     ticket.textAscii('================================');
 
     await _printLabelValue(ticket, 'วันที่บันทึก:', _str(data['DOC_DATE']));
-    await _printLabelValue(ticket, 'เลขที่บันทึก:', _str(data['DOC_NO']));
+    // รหัส TN-yymmddxxxx ยาวเกินช่องค่าขวา — พิมพ์เต็มบรรทัด ไม่ตัดเป็น …
+    await _printLeft(ticket, 'เลขที่บันทึก: ${_str(data['DOC_NO'])}');
     await _printLabelValue(ticket, 'ทะเบียนรถ:', _str(data['CAR_NO']));
 
     ticket.textAscii('--------------------------------');
@@ -139,8 +140,8 @@ class ThermalReceiptTicket {
     } else if (isBagMode) {
       await _printColumns(ticket, const [
         ThermalColumnCell('ชั่งครั้งที่', widthPx: 88),
-        ThermalColumnCell('รหัสถุง', widthPx: 60),
-        ThermalColumnCell('น้ำหนักถุง', widthPx: 84, align: TextAlign.right),
+        ThermalColumnCell('รหัส', widthPx: 60),
+        ThermalColumnCell('น้ำหนัก', widthPx: 84, align: TextAlign.right),
         ThermalColumnCell('มูลฝอย', widthPx: 76, align: TextAlign.right),
         ThermalColumnCell('รวม', widthPx: 76, align: TextAlign.right),
       ], fontSize: 21);
