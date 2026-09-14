@@ -34,12 +34,10 @@ class PortalTransactionController extends Controller
         abort_if(! $hospital, 404);
 
         $transactions = $this->portalQuery->paginatedForTab($hospitalId, $tab, $filters);
-        $awaitingConfirm = $this->confirmPresenter->batchAwaitingCustomerConfirm(
-            $transactions->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all(),
-        );
-        $portalSyncStates = $this->confirmPresenter->batchPortalSyncStates(
-            $transactions->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all(),
-        );
+        $transactionIds = $transactions->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $awaitingConfirm = $this->confirmPresenter->batchAwaitingCustomerConfirm($transactionIds);
+        $portalSyncStates = $this->confirmPresenter->batchPortalSyncStates($transactionIds);
+        $portalDeferredFlags = $this->confirmPresenter->batchPortalDeferredFlags($transactionIds);
 
         return view('portal.transactions.index', [
             'hospital' => $hospital,
@@ -51,6 +49,7 @@ class PortalTransactionController extends Controller
             'transactions' => $transactions,
             'awaitingConfirm' => $awaitingConfirm,
             'portalSyncStates' => $portalSyncStates,
+            'portalDeferredFlags' => $portalDeferredFlags,
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
         ]);
@@ -67,9 +66,11 @@ class PortalTransactionController extends Controller
         $hospital = $this->portalQuery->hospital($hospitalId);
         $confirmReview = $this->confirmPresenter->forTransaction($row);
         $portalSyncState = $confirmReview['portal_sync_state'] ?? '';
+        $portalDeferred = (($confirmReview['status']['portal_deferred'] ?? false) === true);
         $portalBadge = TransactionListStatus::portalListBadge(
             $row,
             is_string($portalSyncState) && $portalSyncState !== '' ? $portalSyncState : null,
+            $portalDeferred,
         );
 
         return view('portal.transactions.show', [

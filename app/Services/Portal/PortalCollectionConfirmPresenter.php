@@ -42,6 +42,7 @@ class PortalCollectionConfirmPresenter
         $isBag = TransactionCollectionMode::isBagOnly($transaction->tankcar);
         $status = $this->confirmation->statusForTransaction($transactionId);
         $totalKg = $this->totalKg($transactionId);
+        $portalDeferred = ($status['portal_deferred'] ?? false) === true;
         $portalSyncState = PortalSyncState::resolve($transaction, $status, $totalKg);
         $evidenceTimestamps = $this->evidenceTimestamps($transactionId, $status, $totalKg);
         $evidenceLocations = $this->evidenceLocations($transactionId, $status, $totalKg);
@@ -55,9 +56,9 @@ class PortalCollectionConfirmPresenter
         return [
             'status' => $status,
             'portal_sync_state' => $portalSyncState,
-            'portal_sync_label' => PortalSyncState::customerLabelForTransaction($transaction, $portalSyncState),
+            'portal_sync_label' => PortalSyncState::customerLabelForTransaction($transaction, $portalSyncState, $portalDeferred),
             'show_evidence_workflow' => PortalSyncState::shouldShowEvidenceWorkflow($transaction, $portalSyncState),
-            'detail_banner' => PortalSyncState::detailBannerForTransaction($transaction, $portalSyncState),
+            'detail_banner' => PortalSyncState::detailBannerForTransaction($transaction, $portalSyncState, $portalDeferred),
             'evidence_checklist' => PortalSyncState::evidenceChecklist($status, $totalKg),
             'evidence_steps' => $evidenceSteps,
             'is_bag_mode' => $isBag,
@@ -130,6 +131,26 @@ class PortalCollectionConfirmPresenter
      * @param  array<int, int>  $transactionIds
      * @return array<int, bool>
      */
+    public function batchPortalDeferredFlags(array $transactionIds): array
+    {
+        $transactionIds = array_values(array_unique(array_filter(array_map('intval', $transactionIds))));
+        if ($transactionIds === []) {
+            return [];
+        }
+
+        $statuses = $this->confirmation->batchReadOnlyStatusForTransactions($transactionIds);
+        $out = [];
+        foreach ($transactionIds as $id) {
+            $out[$id] = (($statuses[$id]['portal_deferred'] ?? false) === true);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<int, int>  $transactionIds
+     * @return array<int, bool>
+     */
     public function batchAwaitingCustomerConfirm(array $transactionIds): array
     {
         $transactionIds = array_values(array_unique(array_filter(array_map('intval', $transactionIds))));
@@ -143,7 +164,6 @@ class PortalCollectionConfirmPresenter
             ->whereIn('t.id', $transactionIds)
             ->where('t.inactive', 0)
             ->whereNotNull('t.checked_in_at')
-            ->whereNull('t.hospital_checked_out_at')
             ->whereNotNull('h.customer_confirm_pin_hash')
             ->where(function ($query) {
                 $query->whereNull('c.confirmed_at')
@@ -180,7 +200,6 @@ class PortalCollectionConfirmPresenter
             ->where('t.hospital_id', $hospitalId)
             ->where('t.inactive', 0)
             ->whereNotNull('t.checked_in_at')
-            ->whereNull('t.hospital_checked_out_at')
             ->whereNotNull('h.customer_confirm_pin_hash')
             ->where(function ($query) {
                 $query->whereNull('c.confirmed_at')

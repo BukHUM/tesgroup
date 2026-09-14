@@ -12,6 +12,7 @@ void main() {
         home: CustomerConfirmPage(parameters: model, transactionId: 1),
       ),
     );
+    await tester.pump();
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.obscureText, isTrue);
     expect(field.obscuringCharacter, "●");

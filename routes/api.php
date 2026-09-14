@@ -277,6 +277,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::post('/mobile/transaction/{transactionId}/customer-confirm', [MobileTransactionCollectionController::class, 'confirmPin'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/customer-confirm/verify-pin-for-signature', [MobileTransactionCollectionController::class, 'verifyPinForSignature'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/customer-confirm/auto', [MobileTransactionCollectionController::class, 'confirmAuto'])->whereNumber('transactionId');
+    Route::post('/mobile/transaction/{transactionId}/customer-confirm/defer-portal', [MobileTransactionCollectionController::class, 'deferPortal'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/bag-weigh', [MobileTransactionCollectionController::class, 'bagWeigh'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/equipment-on-truck', [MobileTransactionCollectionController::class, 'markEquipmentOnTruck'])->whereNumber('transactionId');
 

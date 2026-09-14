@@ -52,6 +52,14 @@ class SignConfirmFlow {
         return false;
       }
 
+      // ยืนยันพอร์ทัลแล้ว หรือ mark ยืนยันทีหลังแล้ว — ไม่ต้องเปิดแผ่นเซ็น
+      if (await _isCustomerStepDoneWithoutSignature(transactionId)) {
+        return true;
+      }
+      if (!context.mounted) {
+        return false;
+      }
+
       final value = await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => SignaturePage(
@@ -65,6 +73,18 @@ class SignConfirmFlow {
     }
 
     return _autoConfirmCustomer(context, transactionId);
+  }
+
+  Future<bool> _isCustomerStepDoneWithoutSignature(int transactionId) async {
+    try {
+      final envelope = await _api.fetchStatus(transactionId);
+      if (!envelope.success) return false;
+      final data = envelope.data;
+      if (data is! Map) return false;
+      return data['confirmed'] == true || data['portal_deferred'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> openTesConfirm(

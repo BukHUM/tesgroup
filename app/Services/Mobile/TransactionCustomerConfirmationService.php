@@ -30,8 +30,12 @@ class TransactionCustomerConfirmationService
         $photosComplete = $photoCounts['complete'];
         $confirmed = $confirmation->isConfirmed();
         $customerMode = $this->signModes->customerModeForTransactionId($transactionId);
-        $pinActive = $customerMode === MobileSignModeService::MODE_PIN
-            && $this->hospitalHasCustomerPin($transactionId);
+        $pinActive = $this->customerPinActive(
+            $customerMode,
+            $this->hospitalHasCustomerPin($transactionId),
+        );
+        $allowPortalDefer = $this->transactionAllowsPortalDefer($transactionId);
+        $portalDeferred = $confirmation->isPortalDeferred();
 
         return [
             'photo_count' => $photoCounts['count'],
@@ -46,7 +50,12 @@ class TransactionCustomerConfirmationService
             'global_customer_sign_mode' => $this->signModes->customerMode(),
             'pin_active' => $pinActive,
             'awaiting_customer_confirm' => $photosComplete && ! $confirmed && $this->awaitingCustomerAction($customerMode, $pinActive),
-            'portal_confirm_ready' => $photosComplete && ! $confirmed && $customerMode === MobileSignModeService::MODE_PIN && $pinActive,
+            'portal_confirm_ready' => $photosComplete && ! $confirmed && $pinActive,
+            'allow_portal_defer' => $allowPortalDefer,
+            'portal_deferred' => $portalDeferred,
+            'portal_deferred_at' => $confirmation->portal_deferred_at?->toIso8601String(),
+            'can_defer_portal' => $photosComplete && ! $confirmed && ! $portalDeferred && $allowPortalDefer && $pinActive,
+            'customer_step_ready_for_checkout' => $this->customerStepSatisfied($confirmed, $portalDeferred),
             'equipment_on_truck' => $confirmation->equipment_on_truck_at !== null,
             'equipment_on_truck_at' => $confirmation->equipment_on_truck_at?->toIso8601String(),
         ];
@@ -77,10 +86,15 @@ class TransactionCustomerConfirmationService
             ->selectRaw('transaction_id, COUNT(*) as photo_count')
             ->pluck('photo_count', 'transaction_id');
 
+        $txnSelect = ['id', 'hospital_id'];
+        if (SchemaCache::hasColumn('tb_transaction', 'allow_portal_defer')) {
+            $txnSelect[] = 'allow_portal_defer';
+        }
+
         $txnMeta = DB::table('tb_transaction')
             ->whereIn('id', $transactionIds)
             ->where('inactive', 0)
-            ->get(['id', 'hospital_id'])
+            ->get($txnSelect)
             ->keyBy('id');
 
         $hospitalIds = $txnMeta->pluck('hospital_id')->unique()->filter()->map(fn ($id) => (int) $id)->all();
@@ -110,8 +124,12 @@ class TransactionCustomerConfirmationService
             $confirmed = $confirmation !== null && $confirmation->isConfirmed();
             $hospitalId = (int) ($txnMeta->get($transactionId)?->hospital_id ?? 0);
             $customerMode = $customerModes[$hospitalId] ?? $globalMode;
-            $pinActive = $customerMode === MobileSignModeService::MODE_PIN
-                && $hospitalsWithPin->has($hospitalId);
+            $pinActive = $this->customerPinActive(
+                $customerMode,
+                $hospitalsWithPin->has($hospitalId),
+            );
+            $allowPortalDefer = (int) ($txnMeta->get($transactionId)?->allow_portal_defer ?? 0) === 1;
+            $portalDeferred = $confirmation !== null && $confirmation->isPortalDeferred();
 
             $out[$transactionId] = [
                 'photo_count' => $photoCount,
@@ -126,7 +144,12 @@ class TransactionCustomerConfirmationService
                 'global_customer_sign_mode' => $globalMode,
                 'pin_active' => $pinActive,
                 'awaiting_customer_confirm' => $photosComplete && ! $confirmed && $this->awaitingCustomerAction($customerMode, $pinActive),
-                'portal_confirm_ready' => $photosComplete && ! $confirmed && $customerMode === MobileSignModeService::MODE_PIN && $pinActive,
+                'portal_confirm_ready' => $photosComplete && ! $confirmed && $pinActive,
+                'allow_portal_defer' => $allowPortalDefer,
+                'portal_deferred' => $portalDeferred,
+                'portal_deferred_at' => $confirmation?->portal_deferred_at?->toIso8601String(),
+                'can_defer_portal' => $photosComplete && ! $confirmed && ! $portalDeferred && $allowPortalDefer && $pinActive,
+                'customer_step_ready_for_checkout' => $this->customerStepSatisfied($confirmed, $portalDeferred),
                 'equipment_on_truck' => $confirmation?->equipment_on_truck_at !== null,
                 'equipment_on_truck_at' => $confirmation?->equipment_on_truck_at?->toIso8601String(),
             ];
@@ -135,13 +158,54 @@ class TransactionCustomerConfirmationService
         return $out;
     }
 
+    private function customerStepSatisfied(bool $confirmed, bool $portalDeferred): bool
+    {
+        return $confirmed || $portalDeferred;
+    }
+
+    private function transactionAllowsPortalDefer(int $transactionId): bool
+    {
+        if ($transactionId < 1 || ! SchemaCache::hasColumn('tb_transaction', 'allow_portal_defer')) {
+            return false;
+        }
+
+        return (int) (DB::table('tb_transaction')
+            ->where('id', $transactionId)
+            ->where('inactive', 0)
+            ->value('allow_portal_defer') ?? 0) === 1;
+    }
+
+    /**
+     * PIN โรงพยาบาลใช้ได้ทั้งโหมด PIN และลายเซ็น (ปลดล็อกเซ็น / ยืนยันผ่านพอร์ทัล)
+     */
+    private function customerPinActive(string $customerMode, bool $hospitalHasPin): bool
+    {
+        if (! $hospitalHasPin) {
+            return false;
+        }
+
+        return in_array($customerMode, [
+            MobileSignModeService::MODE_PIN,
+            MobileSignModeService::MODE_SIGNATURE,
+        ], true);
+    }
+
     private function awaitingCustomerAction(string $customerMode, bool $pinActive): bool
     {
         return match ($customerMode) {
-            MobileSignModeService::MODE_PIN => $pinActive,
-            MobileSignModeService::MODE_SIGNATURE, MobileSignModeService::MODE_NONE => true,
+            MobileSignModeService::MODE_PIN,
+            MobileSignModeService::MODE_SIGNATURE => $pinActive,
+            MobileSignModeService::MODE_NONE => true,
             default => false,
         };
+    }
+
+    private function allowsPortalPinConfirm(string $customerMode): bool
+    {
+        return in_array($customerMode, [
+            MobileSignModeService::MODE_PIN,
+            MobileSignModeService::MODE_SIGNATURE,
+        ], true);
     }
 
     /**
@@ -167,8 +231,17 @@ class TransactionCustomerConfirmationService
         ?float $latitude = null,
         ?float $longitude = null,
     ): array {
-        if ($this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction)) !== MobileSignModeService::MODE_PIN) {
+        $customerMode = $this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction));
+        if (! $this->allowsPortalPinConfirm($customerMode)) {
             return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งให้ลูกค้ายืนยันด้วย PIN'];
+        }
+
+        // โหมดลายเซ็นบนเครื่องใช้ verifyPin + แผ่นเซ็น — ยืนยันด้วย PIN ตรง ๆ ได้เฉพาะผ่านพอร์ทัล (ลูกค้าไม่อยู่หน้างาน)
+        if ($customerMode === MobileSignModeService::MODE_SIGNATURE && $via !== 'portal') {
+            return [
+                'ok' => false,
+                'message' => 'โหมดลายเซ็น: ให้ลูกค้าลงลายเซ็นบนเครื่อง หรือยืนยันผ่านพอร์ทัลเมื่อไม่อยู่หน้างาน',
+            ];
         }
 
         $rateKey = 'customer-pin:'.$transaction->id.':'.request()->ip();
@@ -209,6 +282,12 @@ class TransactionCustomerConfirmationService
         $this->applyConfirmedCoordinates($confirmation, $latitude, $longitude);
         $confirmation->pin_hash = null;
         $confirmation->pin_expires_at = null;
+        if (SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'signature_pin_verified_at')) {
+            $confirmation->signature_pin_verified_at = null;
+        }
+        if (SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'portal_deferred_at')) {
+            $confirmation->portal_deferred_at = null;
+        }
         $confirmation->save();
 
         $transaction->customer_confirmed_at = $now;
@@ -220,6 +299,66 @@ class TransactionCustomerConfirmationService
         $this->notifyCustomerConfirmedViaLine($transaction);
 
         return ['ok' => true, 'message' => 'ยืนยันน้ำหนักสำเร็จ'];
+    }
+
+    /**
+     * พนักงาน mark ลูกค้าจะยืนยันพอร์ทัลทีหลัง — ปลดล็อก checkout โดยยังไม่ confirmed
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function deferPortalConfirm(Transaction $transaction, ?int $userId = null): array
+    {
+        $transactionId = (int) $transaction->id;
+        if (! $this->transactionAllowsPortalDefer($transactionId)) {
+            return [
+                'ok' => false,
+                'message' => 'รายการนี้ยังไม่ได้รับอนุญาตจากโรงกำจัดให้ยืนยันพอร์ทัลทีหลัง',
+            ];
+        }
+
+        $customerMode = $this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction));
+        if (! $this->allowsPortalPinConfirm($customerMode)) {
+            return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งให้ลูกค้ายืนยันด้วย PIN/พอร์ทัล'];
+        }
+
+        if (! $this->photos->hasRequiredPhotos($transactionId)) {
+            return ['ok' => false, 'message' => 'ยังไม่มีรูปหลักฐานครบ'];
+        }
+
+        $hospital = $this->hospitalForTransaction($transaction);
+        if ($hospital === null || ! $hospital->hasCustomerConfirmPin()) {
+            return [
+                'ok' => false,
+                'message' => 'โรงพยาบาลยังไม่ได้ตั้ง PIN ลูกค้า — ติดต่อเจ้าหน้าที่โรงกำจัด',
+            ];
+        }
+
+        $confirmation = $this->findOrCreate($transactionId);
+        if ($confirmation->isConfirmed()) {
+            return ['ok' => true, 'message' => 'ยืนยันแล้วก่อนหน้า'];
+        }
+
+        if (! SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'portal_deferred_at')) {
+            return ['ok' => false, 'message' => 'ระบบยังไม่รองรับการยืนยันพอร์ทัลทีหลัง'];
+        }
+
+        if ($confirmation->portal_deferred_at !== null) {
+            return ['ok' => true, 'message' => 'บันทึกรอยืนยันพอร์ทัลทีหลังแล้ว'];
+        }
+
+        $confirmation->portal_deferred_at = now();
+        $confirmation->save();
+
+        try {
+            $this->lineNotifications->sendAwaitingCustomerConfirmation($transaction->fresh());
+        } catch (\Throwable $e) {
+            Log::warning('deferPortalConfirm LINE notify failed', [
+                'transaction_id' => $transactionId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return ['ok' => true, 'message' => 'บันทึกแล้ว — ลูกค้ายืนยันผ่านพอร์ทัลทีหลังได้'];
     }
 
     /**
@@ -318,6 +457,11 @@ class TransactionCustomerConfirmationService
             return ['ok' => true, 'message' => ''];
         }
 
+        $confirmation = $this->findOrCreate((int) $transaction->id);
+        if ($confirmation->isConfirmed()) {
+            return ['ok' => true, 'message' => 'ยืนยันแล้วก่อนหน้า'];
+        }
+
         if (! $this->hasRecentSignaturePinVerification((int) $transaction->id)) {
             return [
                 'ok' => false,
@@ -359,6 +503,9 @@ class TransactionCustomerConfirmationService
         $this->applyConfirmedCoordinates($confirmation, $latitude, $longitude);
         $confirmation->pin_hash = null;
         $confirmation->pin_expires_at = null;
+        if (SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'portal_deferred_at')) {
+            $confirmation->portal_deferred_at = null;
+        }
         $confirmation->save();
 
         $transaction->customer_confirmed_at = $now;
@@ -395,8 +542,8 @@ class TransactionCustomerConfirmationService
             return;
         }
 
-        if ($this->signModes->customerModeForTransactionId($transactionId) !== MobileSignModeService::MODE_PIN
-            || ! $this->hospitalHasCustomerPin($transactionId)) {
+        $customerMode = $this->signModes->customerModeForTransactionId($transactionId);
+        if (! $this->customerPinActive($customerMode, $this->hospitalHasCustomerPin($transactionId))) {
             return;
         }
 
@@ -437,7 +584,7 @@ class TransactionCustomerConfirmationService
         ?int $driverUserId = null,
     ): array {
         $confirmation = $this->findOrCreate((int) $transaction->id);
-        if (! $confirmation->isConfirmed()) {
+        if (! $this->customerStepSatisfied($confirmation->isConfirmed(), $confirmation->isPortalDeferred())) {
             return ['ok' => false, 'message' => 'กรุณาให้ลูกค้ายืนยันก่อนสแกนอุปกรณ์ขึ้นรถ'];
         }
 
@@ -542,7 +689,10 @@ class TransactionCustomerConfirmationService
                 ->where('transaction_id', $transactionId)
                 ->first();
 
-            if ($confirmation === null || ! $confirmation->isConfirmed()) {
+            if ($confirmation === null || ! $this->customerStepSatisfied(
+                $confirmation->isConfirmed(),
+                $confirmation->isPortalDeferred(),
+            )) {
                 return match ($this->signModes->customerModeForTransactionId($transactionId)) {
                     MobileSignModeService::MODE_SIGNATURE => 'รอลูกค้าลงลายเซ็น',
                     MobileSignModeService::MODE_NONE => 'รอยืนยันลูกค้า',

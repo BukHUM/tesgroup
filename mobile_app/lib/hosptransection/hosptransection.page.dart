@@ -135,6 +135,10 @@ class _HospTransctionState extends State<HospTransction> {
           }
           _session.resultTransectionEMP.customerConfirmed =
               _readBoolFlag(data['confirmed']);
+          _session.resultTransectionEMP.portalDeferred =
+              _readBoolFlag(data['portal_deferred']);
+          _session.resultTransectionEMP.canDeferPortal =
+              _readBoolFlag(data['can_defer_portal']);
           _session.resultTransectionEMP.equipmentOnTruck =
               _readBoolFlag(data['equipment_on_truck']);
         });
@@ -247,12 +251,6 @@ class _HospTransctionState extends State<HospTransction> {
     );
     if (!mounted) return;
     final photosWereComplete = _session.resultTransectionEMP.photosComplete;
-    if (ok) {
-      setState(() {
-        _session.resultTransectionEMP.customerConfirmed = true;
-        _session.resultTransectionEMP.hossign = 'Y';
-      });
-    }
     // emp reload อาจทับ flags — ให้ customer-confirm/status เป็นตัวชี้ขาดทีหลังสุด
     await _reloadEmpEnvelope();
     await _refreshConfirmationStatus();

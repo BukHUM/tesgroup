@@ -108,6 +108,7 @@ OpenAPI: [`openapi.yaml`](./openapi.yaml)
 | `mobile/transaction/{id}/customer-confirm` | POST | เดียวกัน | ยืนยันด้วย PIN (`pin`) |
 | `mobile/transaction/{id}/customer-confirm/verify-pin-for-signature` | POST | เดียวกัน | โหมดลายเซ็น: ตรวจ PIN ก่อนเปิดแผ่นเซ็น (ยังไม่ปิดงาน) |
 | `mobile/transaction/{id}/customer-confirm/auto` | POST | เดียวกัน | ยืนยันอัตโนมัติ (โหมด none) |
+| `mobile/transaction/{id}/customer-confirm/defer-portal` | POST | เดียวกัน | mark ให้ลูกค้ายืนยันพอร์ทัลทีหลัง (ต้องมี `allow_portal_defer`) |
 | `mobile/transaction/{id}/equipment-on-truck` | POST | เดียวกัน | บันทึกหลังยืนยัน — gate เช็คเอาท์ |
 | `mobile/transaction/{id}/bag-weigh` | POST | เดียวกัน | โหมด `tankcar=N` — บันทึก `bag_count` + `total_weight_kg` (แถวเดียว `01-0000000`) |
 | `checkin/checkout` | POST | `UserController::checkOutQrCode` | สแกนบัตรออกงาน (`shift_direction=out`) |

@@ -76,6 +76,8 @@ class ResultTransectionEMP {
   String facsignname;
 
   bool customerConfirmed;
+  bool portalDeferred;
+  bool canDeferPortal;
   bool photosComplete;
   int photoCount;
   int photosMax;
@@ -107,6 +109,8 @@ class ResultTransectionEMP {
     this.hossignname = '',
     this.facsignname = '',
     this.customerConfirmed = false,
+    this.portalDeferred = false,
+    this.canDeferPortal = false,
     this.photosComplete = false,
     this.photoCount = 0,
     this.photosMax = 5,

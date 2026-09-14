@@ -103,7 +103,7 @@
                class="{{ $fc }} @error('customer_confirm_pin') border-red-500 @enderror"
                placeholder="{{ ($hospital?->hasCustomerConfirmPin() ?? false) ? 'เว้นว่างเพื่อไม่เปลี่ยน PIN เดิม' : 'เช่น 123456' }}">
         <p class="mt-1 text-xs text-gray-500">
-            ลูกค้าใช้ PIN นี้ยืนยันน้ำหนักบนแอป — ตั้งโดยเจ้าหน้าที่โรงกำจัด
+            ลูกค้าใช้ PIN นี้ยืนยันบนแอปหรือพอร์ทัล (โหมด PIN และโหมดลายเซ็นเมื่อไม่อยู่หน้างาน)
             @if($hospital?->hasCustomerConfirmPin())
                 <span class="font-medium text-emerald-700">(ตั้งค่าแล้ว)</span>
             @endif

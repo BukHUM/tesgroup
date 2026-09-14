@@ -234,6 +234,32 @@ class MobileTransactionCollectionController extends Controller
         ]);
     }
 
+    public function deferPortal(Request $request, int $transactionId): JsonResponse
+    {
+        $transaction = $this->findTransaction($transactionId);
+        if ($transaction === null) {
+            return $this->notFound();
+        }
+
+        $result = $this->confirmation->deferPortalConfirm(
+            $transaction,
+            $request->user()?->id,
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'message' => (string) ($result['message'] ?? ''),
+            ]);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'message' => (string) ($result['message'] ?? 'บันทึกแล้ว'),
+            'data' => ['status' => $this->confirmation->statusForTransaction($transactionId)],
+        ]);
+    }
+
     public function confirmationStatus(Request $request, int $transactionId): JsonResponse
     {
         $transaction = $this->findTransaction($transactionId);

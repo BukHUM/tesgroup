@@ -145,6 +145,8 @@ class EmpSacnController {
     String hossignname = '';
     String facsignname = '';
     bool customerConfirmed = false;
+    bool portalDeferred = false;
+    bool canDeferPortal = false;
     bool photosComplete = false;
     int photoCount = 0;
     int photosMax = 5;
@@ -177,6 +179,8 @@ class EmpSacnController {
         final cc = body['customer_confirmation'];
         if (cc is Map) {
           customerConfirmed = _flagTrue(cc['confirmed']);
+          portalDeferred = _flagTrue(cc['portal_deferred']);
+          canDeferPortal = _flagTrue(cc['can_defer_portal']);
           photosComplete = _flagTrue(cc['photos_complete']);
           photoCount = int.tryParse('${cc['photo_count']}') ?? 0;
           photosMax = int.tryParse('${cc['photos_max']}') ?? 5;
@@ -222,6 +226,8 @@ class EmpSacnController {
     result.hossignname = hossignname;
     result.facsignname = facsignname;
     result.customerConfirmed = customerConfirmed;
+    result.portalDeferred = portalDeferred;
+    result.canDeferPortal = canDeferPortal;
     result.photosComplete = photosComplete;
     result.photoCount = photoCount;
     result.photosMax = photosMax;

@@ -53,8 +53,12 @@ final class PortalSyncState
         return self::AWAITING_EVIDENCE;
     }
 
-    public static function customerLabel(string $state): string
+    public static function customerLabel(string $state, bool $portalDeferred = false): string
     {
+        if ($state === self::READY_TO_CONFIRM && $portalDeferred) {
+            return 'รอยืนยันทีหลัง';
+        }
+
         return match ($state) {
             self::SYNCING => 'ทีมเก็บขนกำลังบันทึกข้อมูล',
             self::AWAITING_EVIDENCE => 'กำลังบันทึกน้ำหนักและรูปหลักฐาน',
@@ -64,14 +68,14 @@ final class PortalSyncState
         };
     }
 
-    public static function customerLabelForTransaction(object $transaction, string $state): string
+    public static function customerLabelForTransaction(object $transaction, string $state, bool $portalDeferred = false): string
     {
         if (in_array($state, [self::SYNCING, self::AWAITING_EVIDENCE], true)
             && ! TransactionListStatus::hasOperationalActivity($transaction)) {
             return TransactionListStatus::resolve($transaction)['label'];
         }
 
-        return self::customerLabel($state);
+        return self::customerLabel($state, $portalDeferred);
     }
 
     public static function shouldShowEvidenceWorkflow(object $transaction, string $state): bool
@@ -92,13 +96,15 @@ final class PortalSyncState
      *
      * @return array{label: string, hint: string, modifier: string, icon: string}
      */
-    public static function detailBannerForTransaction(object $transaction, string $state): array
+    public static function detailBannerForTransaction(object $transaction, string $state, bool $portalDeferred = false): array
     {
         if (self::shouldShowEvidenceWorkflow($transaction, $state)) {
             return match ($state) {
                 self::READY_TO_CONFIRM => [
-                    'label' => self::customerLabel($state),
-                    'hint' => 'ตรวจสอบน้ำหนักและรูปด้านล่าง แล้วกรอก PIN เพื่อยืนยัน',
+                    'label' => self::customerLabel($state, $portalDeferred),
+                    'hint' => $portalDeferred
+                        ? 'ทีมเก็บขนบันทึกหลักฐานแล้ว — กรุณายืนยันผ่านพอร์ทัลเมื่อสะดวก'
+                        : 'ตรวจสอบน้ำหนักและรูปด้านล่าง แล้วกรอก PIN เพื่อยืนยัน',
                     'modifier' => 'confirm',
                     'icon' => 'fa-key',
                 ],
@@ -162,7 +168,7 @@ final class PortalSyncState
      *
      * @return array{label: string, badge_class: string, icon: string, icon_wrap_class: string}|null
      */
-    public static function listBadgeForTransaction(object $transaction, string $state): ?array
+    public static function listBadgeForTransaction(object $transaction, string $state, bool $portalDeferred = false): ?array
     {
         if (! self::isCustomerVisible($state)) {
             return null;
@@ -173,13 +179,13 @@ final class PortalSyncState
             return null;
         }
 
-        return self::listBadge($state);
+        return self::listBadge($state, $portalDeferred);
     }
 
     /**
      * @return array{label: string, badge_class: string, icon: string, icon_wrap_class: string}|null
      */
-    public static function listBadge(string $state): ?array
+    public static function listBadge(string $state, bool $portalDeferred = false): ?array
     {
         return match ($state) {
             self::SYNCING => [
@@ -195,7 +201,7 @@ final class PortalSyncState
                 'icon_wrap_class' => 'portal-txn-card__icon--collecting',
             ],
             self::READY_TO_CONFIRM => [
-                'label' => 'รอยืนยัน',
+                'label' => $portalDeferred ? 'รอยืนยันทีหลัง' : 'รอยืนยัน',
                 'badge_class' => 'portal-txn-badge portal-txn-badge--confirm',
                 'icon' => 'fa-key',
                 'icon_wrap_class' => 'portal-txn-card__icon--confirm',

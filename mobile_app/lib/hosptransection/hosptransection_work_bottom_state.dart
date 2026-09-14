@@ -89,7 +89,12 @@ class HosptransectionWorkBottomState {
   String get pinSubtitle {
     if (!hasWeighed) return 'ชั่งก่อน';
     if (!photosComplete) return 'ถ่ายรูปก่อน';
-    if (pinComplete) return 'ลูกค้ายืนยัน';
+    if (pinComplete) {
+      if (emp.portalDeferred && !emp.customerConfirmed) {
+        return 'รอพอร์ทัล';
+      }
+      return 'ลูกค้ายืนยัน';
+    }
     if (isBagOnly) return 'ลูกค้า';
     return 'ถัดไป';
   }

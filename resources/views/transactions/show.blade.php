@@ -73,6 +73,18 @@
                             <p class="font-medium">{{ $transaction->qty }} ถุง</p>
                         </x-transaction-show-field>
                     @endif
+                    <x-transaction-show-field label="ยืนยันพอร์ทัลทีหลัง" icon="fa-clock">
+                        @if($transaction->allow_portal_defer)
+                            <p class="font-medium text-amber-800">อนุญาตแล้ว</p>
+                            @if($transaction->allow_portal_defer_at)
+                                <p class="mt-0.5 text-xs text-slate-500">
+                                    {{ $transaction->allow_portal_defer_at->format('d/m/Y H:i') }}
+                                </p>
+                            @endif
+                        @else
+                            <p class="text-slate-600">ไม่อนุญาต</p>
+                        @endif
+                    </x-transaction-show-field>
                 </div>
             </x-transaction-show-section>
 

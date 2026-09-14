@@ -77,6 +77,7 @@ class PortalCollectionConfirmPresenterTest extends TestCase
             $table->unsignedBigInteger('transaction_id');
             $table->string('pin_ready_latitude', 25)->nullable();
             $table->string('pin_ready_longitude', 25)->nullable();
+            $table->timestamp('portal_deferred_at')->nullable();
             $table->timestamp('confirmed_at')->nullable();
             $table->string('confirmed_via', 32)->nullable();
             $table->string('confirmed_latitude', 25)->nullable();
@@ -134,6 +135,41 @@ class PortalCollectionConfirmPresenterTest extends TestCase
 
         $this->assertTrue($flags[$readyId]);
         $this->assertFalse($flags[$confirmedId]);
+        $this->assertSame(1, $presenter->countAwaitingForHospital($hospitalId));
+    }
+
+    public function test_awaiting_includes_checked_out_but_unconfirmed(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $deferredId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'hospital_checked_out_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            'transaction_id' => $deferredId,
+            'kind' => 'evidence',
+            'storage_path' => 'collection-photos/3/a.jpg',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $presenter = app(PortalCollectionConfirmPresenter::class);
+        $flags = $presenter->batchAwaitingCustomerConfirm([$deferredId]);
+
+        $this->assertTrue($flags[$deferredId]);
         $this->assertSame(1, $presenter->countAwaitingForHospital($hospitalId));
     }
 

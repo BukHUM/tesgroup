@@ -356,7 +356,7 @@ final class TransactionListStatus
      *
      * @return array{key: string, label: string, badge_class: string, icon: string, icon_wrap_class: string}
      */
-    public static function portalListBadge(object $row, ?string $syncState = null): array
+    public static function portalListBadge(object $row, ?string $syncState = null, bool $portalDeferred = false): array
     {
         $base = self::resolve($row);
         $style = self::portalStyleForKey($base['key']);
@@ -370,7 +370,7 @@ final class TransactionListStatus
         ];
 
         if ($syncState !== null && $syncState !== '') {
-            $syncBadge = PortalSyncState::listBadgeForTransaction($row, $syncState);
+            $syncBadge = PortalSyncState::listBadgeForTransaction($row, $syncState, $portalDeferred);
             if ($syncBadge !== null) {
                 return array_merge($badge, $syncBadge);
             }

@@ -42,6 +42,7 @@ use App\Support\TransactionEditEligibility;
 use App\Support\TransactionShowParentZoneHydrator;
 use App\Support\TransactionRefNo;
 use App\Support\TransactionTables;
+use App\Support\SchemaCache;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -293,6 +294,7 @@ class TransactionController extends Controller
             'repeat_schedule_json' => 'nullable|string',
             'collection_schedule_strict' => ['nullable', 'boolean'],
             'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
+            'allow_portal_defer' => 'nullable|boolean',
         ]);
 
         $this->assertRouteHospitalAndFactory(
@@ -538,6 +540,18 @@ class TransactionController extends Controller
             'contract_id' => $request->contract_id,
             'tn_contract_id' => $request->tn_contract_id,
         ];
+
+        if (SchemaCache::hasColumn('tb_transaction', 'allow_portal_defer')) {
+            $allowDefer = $request->boolean('allow_portal_defer');
+            $payload['allow_portal_defer'] = $allowDefer ? 1 : 0;
+            if ($allowDefer) {
+                $payload['allow_portal_defer_by'] = auth()->id();
+                $payload['allow_portal_defer_at'] = now();
+            } else {
+                $payload['allow_portal_defer_by'] = null;
+                $payload['allow_portal_defer_at'] = null;
+            }
+        }
 
         if (Transaction::hasTripNoColumn()) {
             $payload['trip_no'] = Transaction::normalizeTripNo(
@@ -791,6 +805,7 @@ class TransactionController extends Controller
             'edit_scope' => 'nullable|in:single,this_and_following',
             'collection_schedule_strict' => ['nullable', 'boolean'],
             'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
+            'allow_portal_defer' => 'nullable|boolean',
         ]);
 
         $this->assertRouteHospitalAndFactory(

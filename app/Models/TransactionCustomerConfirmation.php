@@ -16,6 +16,7 @@ class TransactionCustomerConfirmation extends Model
         'pin_ready_latitude',
         'pin_ready_longitude',
         'signature_pin_verified_at',
+        'portal_deferred_at',
         'confirmed_at',
         'confirmed_via',
         'confirmed_latitude',
@@ -28,9 +29,15 @@ class TransactionCustomerConfirmation extends Model
     protected $casts = [
         'pin_expires_at' => 'datetime',
         'signature_pin_verified_at' => 'datetime',
+        'portal_deferred_at' => 'datetime',
         'confirmed_at' => 'datetime',
         'equipment_on_truck_at' => 'datetime',
     ];
+
+    public function isPortalDeferred(): bool
+    {
+        return $this->portal_deferred_at !== null && ! $this->isConfirmed();
+    }
 
     public function transaction(): BelongsTo
     {

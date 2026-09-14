@@ -104,7 +104,12 @@
         @foreach($transactions as $tx)
             @php
                 $syncState = $portalSyncStates[$tx->id] ?? '';
-                $badge = \App\Support\TransactionListStatus::portalListBadge($tx, $syncState !== '' ? $syncState : null);
+                $portalDeferred = (bool) ($portalDeferredFlags[$tx->id] ?? false);
+                $badge = \App\Support\TransactionListStatus::portalListBadge(
+                    $tx,
+                    $syncState !== '' ? $syncState : null,
+                    $portalDeferred,
+                );
                 $needsPin = $syncState === \App\Support\PortalSyncState::READY_TO_CONFIRM;
             @endphp
             <li class="portal-list__item">

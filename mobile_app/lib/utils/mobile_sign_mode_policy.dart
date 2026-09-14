@@ -50,7 +50,7 @@ class MobileSignModePolicy {
       modeFor(section, emp: emp) == MobileSignModes.modeNone;
 
   static bool customerStepComplete(ResultTransectionEMP emp) {
-    if (emp.customerConfirmed) {
+    if (emp.customerConfirmed || emp.portalDeferred) {
       return true;
     }
     final hos = emp.hossign.trim();
@@ -75,7 +75,12 @@ class MobileSignModePolicy {
     ResultTransectionEMP? emp,
     String? customerSignMode,
   }) {
-    if (complete) return 'ยืนยันแล้ว';
+    if (complete) {
+      if (emp != null && emp.portalDeferred && !emp.customerConfirmed) {
+        return 'รอพอร์ทัล';
+      }
+      return 'ยืนยันแล้ว';
+    }
     final mode = customerSignMode?.trim().isNotEmpty == true
         ? customerSignMode!.trim()
         : customerModeFor(emp);

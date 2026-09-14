@@ -75,6 +75,12 @@ class CollectionFlowApi {
     return _sv.postEnvelope({}, null);
   }
 
+  /// โรงกำจัดเปิดสิทธิ์แล้ว — พนักงาน mark ให้ลูกค้ายืนยันพอร์ทัลทีหลัง
+  Future<MobileApiEnvelope> deferPortalConfirm(int transactionId) async {
+    _sv.apiUrl = _txnPath(transactionId, 'customer-confirm/defer-portal');
+    return _sv.postEnvelope({}, null);
+  }
+
   Future<MobileApiEnvelope> autoConfirmSignature(
     int transactionId, {
     required String signType,
