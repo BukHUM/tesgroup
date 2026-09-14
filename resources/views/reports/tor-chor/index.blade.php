@@ -12,7 +12,7 @@
     <div class="tes-page-header flex flex-wrap items-start justify-between gap-3">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-1">เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ (ตช.)</h2>
-            <p class="text-gray-600 text-sm">ค้นหารายการเก็บขนแล้วพิมพ์ ตช.01–05 (A5 แนวนอน) — แสดงลายเซ็นจากแอปมือถือเมื่อมี</p>
+            <p class="text-gray-600 text-sm">ค้นหารายการที่เริ่มเดินทางและเช็คเอาท์จากหน้างานแล้ว แล้วพิมพ์ ตช.01–05 (A5 แนวนอน) — แสดงลายเซ็นจากแอปมือถือเมื่อมี</p>
             @include('partials.reports-nav-bar', [
                 'catalog' => $catalog ?? [],
                 'activeReportId' => $activeReportId ?? 'tor-chor',

@@ -79,10 +79,21 @@ class FactoryVisitApi {
   Future<MobileApiEnvelope> approve(
     int visitId, {
     List<int>? transactionIds,
+    required String signName,
+    required String signBase64,
+    double? latitude,
+    double? longitude,
+    String? chkAddress,
   }) async {
     _sv.apiUrl = 'api/mobile/factory-visit/$visitId/approve';
     return _sv.postEnvelope({
       if (transactionIds != null) 'transaction_ids': transactionIds,
+      'sign_name': signName,
+      'base64': signBase64,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (chkAddress != null && chkAddress.trim().isNotEmpty)
+        'chk_address': chkAddress.trim(),
     }, null);
   }
 

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/api/mobile_api_envelope.dart';
+import 'package:flutterapp/factory_visit/factory_fac_sign_page.dart';
 import 'package:flutterapp/factory_visit/factory_visit_api.dart';
 import 'package:flutterapp/factory_visit/factory_visit_cargo_edit_sheet.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_phase.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_ui.dart';
+import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -363,9 +365,25 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
       await Services().alertOK(context, 'แจ้งเตือน', 'เลือกรายการที่ต้องการอนุมัติ');
       return;
     }
+
+    final userinfo = await loginLoadCachedUserinfo();
+    final prefill = (userinfo?['full_name'] ?? userinfo?['uname'] ?? '')
+        .toString()
+        .trim();
+    if (!mounted) return;
+
+    final sign = await Navigator.of(context).push<FactoryFacSignResult>(
+      MaterialPageRoute(
+        builder: (_) => FactoryFacSignPage(initialSignName: prefill),
+      ),
+    );
+    if (!mounted || sign == null) return;
+
     final envelope = await _api.approve(
       widget.visitId,
       transactionIds: ids,
+      signName: sign.signName,
+      signBase64: sign.base64,
     );
     if (!mounted) return;
     if (!envelope.success) {

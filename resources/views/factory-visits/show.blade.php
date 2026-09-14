@@ -290,18 +290,21 @@
         @endif
 
         @if($canApprove && $pendingCount > 0)
-            <div class="flex flex-wrap items-center gap-3 px-5 py-4 border-t border-gray-100 bg-gray-50/50">
+            <div class="flex flex-col gap-3 px-0 py-0 border-t-0">
+                @include('factory-visits.partials.approve-fac-sign')
+                <div class="flex flex-wrap items-center gap-3 px-5 py-4 border-t border-gray-100 bg-gray-50/50">
                 <button type="submit" name="mode" value="selected"
-                        onclick="return confirm('อนุมัติรายการที่เลือก?');"
+                        onclick="return window.tesFactoryApproveConfirm(this.form, 'อนุมัติรายการที่เลือก?');"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-green-600 hover:bg-green-700 transition-colors">
                     <i class="fas fa-check text-xs"></i>
                     อนุมัติที่เลือก
                 </button>
                 <button type="submit" name="approve_all" value="1"
-                        onclick="this.form.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = true); return confirm('อนุมัติทุกรายการที่ค้าง?');"
+                        onclick="this.form.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = true); return window.tesFactoryApproveConfirm(this.form, 'อนุมัติทุกรายการที่ค้าง?');"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-green-700 border border-green-600 bg-white hover:bg-green-50 transition-colors">
                     อนุมัติทั้งหมดที่ค้าง
                 </button>
+                </div>
             </div>
             </form>
         @endif

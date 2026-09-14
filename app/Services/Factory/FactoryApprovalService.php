@@ -4,6 +4,7 @@ namespace App\Services\Factory;
 
 use App\Models\FactoryVisit;
 use App\Models\FactoryVisitTransaction;
+use App\Services\Mobile\MobileTransactionSignatureService;
 use App\Services\TransactionCollectionStatusService;
 use App\Support\AuditLogRecorder;
 use App\Support\FactoryVisitStatus;
@@ -14,14 +15,33 @@ class FactoryApprovalService
     public function __construct(
         private readonly TransactionCollectionStatusService $collectionStatus,
         private readonly FactoryVisitWeightAggregator $weights,
+        private readonly MobileTransactionSignatureService $signatures,
     ) {}
 
     /**
      * @param  list<int>|null  $transactionIds  null = อนุมัติทั้งหมดที่ยัง pending
      * @return array{ok: bool, message: string, approved_count: int}
      */
-    public function approve(FactoryVisit $visit, ?array $transactionIds, int $userId): array
-    {
+    public function approve(
+        FactoryVisit $visit,
+        ?array $transactionIds,
+        int $userId,
+        ?string $signName = null,
+        ?string $signImage = null,
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?string $chkAddress = null,
+    ): array {
+        $signName = trim((string) ($signName ?? ''));
+        $signImage = $this->normalizeSignImage((string) ($signImage ?? ''));
+        if ($signName === '' || $signImage === '') {
+            return [
+                'ok' => false,
+                'message' => 'กรุณาลงลายเซ็นและกรอกชื่อตัวบรรจงก่อนอนุมัติรับมอบ',
+                'approved_count' => 0,
+            ];
+        }
+
         $hasPendingPivot = $visit->visitTransactions()
             ->where('approval_status', FactoryVisitStatus::APPROVAL_PENDING)
             ->exists();
@@ -60,7 +80,18 @@ class FactoryApprovalService
         /** @var list<\App\Models\Transaction> $approvedTransactions */
         $approvedTransactions = [];
 
-        DB::transaction(function () use ($pending, $userId, $visit, &$approvedCount, &$approvedTransactions) {
+        DB::transaction(function () use (
+            $pending,
+            $userId,
+            $visit,
+            $signName,
+            $signImage,
+            $latitude,
+            $longitude,
+            $chkAddress,
+            &$approvedCount,
+            &$approvedTransactions,
+        ) {
             $now = now();
 
             foreach ($pending as $pivot) {
@@ -78,6 +109,17 @@ class FactoryApprovalService
                 if (($result['fnsuccess'] ?? 'false') !== 'true') {
                     throw new \RuntimeException($result['message'] ?? 'อนุมัติรายการไม่สำเร็จ');
                 }
+
+                $this->signatures->upsertSignature(
+                    (int) $transaction->id,
+                    'fac',
+                    $signName,
+                    $signImage,
+                    $userId,
+                    $latitude !== null ? (string) $latitude : null,
+                    $longitude !== null ? (string) $longitude : null,
+                    $chkAddress,
+                );
 
                 $pivot->approval_status = FactoryVisitStatus::APPROVAL_APPROVED;
                 $pivot->approved_by = $userId;
@@ -130,6 +172,20 @@ class FactoryApprovalService
             'message' => "อนุมัติสำเร็จ {$approvedCount} รายการ",
             'approved_count' => $approvedCount,
         ];
+    }
+
+    private function normalizeSignImage(string $raw): string
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return '';
+        }
+
+        if (preg_match('/^data:image\/[a-zA-Z0-9.+-]+;base64,(.+)$/s', $raw, $matches) === 1) {
+            return trim((string) $matches[1]);
+        }
+
+        return $raw;
     }
 
     /**

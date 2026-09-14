@@ -113,6 +113,18 @@ OpenAPI: [`openapi.yaml`](./openapi.yaml)
 | `mobile/transaction/{id}/bag-weigh` | POST | เดียวกัน | โหมด `tankcar=N` — บันทึก `bag_count` + `total_weight_kg` (แถวเดียว `01-0000000`) |
 | `checkin/checkout` | POST | `UserController::checkOutQrCode` | สแกนบัตรออกงาน (`shift_direction=out`) |
 | `mobile/factory-visit/*` | ต่างๆ | `MobileFactoryVisitController` | ชั่ง gross/tare ทั้งคัน (มีแล้ว) |
+| `mobile/factory-visit/{id}/approve` | POST | เดียวกัน | อนุมัติรับมอบ — **บังคับ** `sign_name` + `base64`/`sign_image` (ลายเซ็น `fac` บันทึกทุก TN ที่อนุมัติ) |
+
+**`POST mobile/factory-visit/{id}/approve`** — body (JSON หรือ form):
+
+| ฟิลด์ | บังคับ | หมายเหตุ |
+|------|--------|----------|
+| `sign_name` | ใช่ | ชื่อตัวบรรจงเจ้าหน้าที่โรงกำจัด |
+| `base64` หรือ `sign_image` | ใช่ (อย่างน้อยหนึ่ง) | PNG base64 (รองรับ prefix `data:image/...;base64,`) |
+| `transaction_ids` | ไม่ | ถ้าไม่ส่ง = อนุมัติทุก TN ที่ยัง pending; ถ้าส่ง = เฉพาะที่เลือก |
+| `latitude` / `longitude` / `chk_address` | ไม่ | พิกัด/ที่อยู่ตอนเซ็น (optional) |
+
+ลายเซ็นเดียวกันถูก upsert เป็น `tb_transaction_sign.sign_type=fac` ทุก TN ที่อนุมัติในรอบนั้น → ต.ช. ใช้เป็น `fac_sign_src`
 | `mobile/collection-cancel-requests` | POST | `MobileCollectionCancelRequestController` | พนักงานถึงหน้างานแล้วขอยกเลิก + เหตุผล → pending |
 | `mobile/collection-cancel-requests` | GET | เดียวกัน | คิวฝ่ายปฏิบัติการโรง (สายงานตน) |
 | `mobile/collection-cancel-requests/{id}/approve` | POST | เดียวกัน | อนุมัติ → `tb_transaction.inactive=1` |

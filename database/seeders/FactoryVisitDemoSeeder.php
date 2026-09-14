@@ -166,7 +166,14 @@ class FactoryVisitDemoSeeder extends Seeder
                 $visit = $visit->fresh();
 
                 if (! empty($scenario['weigh']['approve_first'])) {
-                    $approval->approve($visit, [(int) $txIds[0]], $adminId);
+                    $demoPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+                    $approval->approve(
+                        $visit,
+                        [(int) $txIds[0]],
+                        $adminId,
+                        'Demo Factory Ops',
+                        $demoPng,
+                    );
                 }
             }
         });

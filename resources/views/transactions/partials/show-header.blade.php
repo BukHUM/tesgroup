@@ -1,6 +1,7 @@
 @php
     use App\Support\BacklogResolutionPolicy;
     use App\Support\TransactionBacklogScope;
+    use App\Support\TransactionListStatus;
     $refNo = $transaction->display_ref_no;
     $allowInProgressCancel = auth()->user()
         && BacklogResolutionPolicy::canForceCancelInProgress(auth()->user());
@@ -12,6 +13,7 @@
     $hasSeries = ! empty($transaction->recurrence_series_id);
     $awaitingEditApproval = empty($isArchived)
         && \App\Support\TransactionEditEligibility::awaitingEditApproval($transaction);
+    $canPrintDocs = TransactionListStatus::canPrintOperationalDocuments($transaction);
 @endphp
 
 @if(!empty($isArchived))
@@ -67,6 +69,7 @@
                     </button>
                 @endif
 
+                @if($canPrintDocs)
                 <div class="relative">
                     <details class="group">
                         <summary class="list-none inline-flex cursor-pointer items-center rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 transition-colors">
@@ -92,10 +95,12 @@
                         </div>
                     </details>
                 </div>
+                @endif
 
             </div>
         @else
             <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @if($canPrintDocs)
                 <div class="relative">
                     <details class="group">
                         <summary class="list-none inline-flex cursor-pointer items-center rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 transition-colors">
@@ -121,6 +126,7 @@
                         </div>
                     </details>
                 </div>
+                @endif
             </div>
         @endunless
     </div>

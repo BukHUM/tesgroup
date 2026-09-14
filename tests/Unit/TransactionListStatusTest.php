@@ -255,4 +255,29 @@ class TransactionListStatusTest extends TestCase
         );
         $this->assertNull(TransactionListStatus::docDateYmd((object) ['doc_date' => null]));
     }
+
+    public function test_can_print_operational_documents_requires_departure_and_hospital_checkout(): void
+    {
+        $pending = (object) [
+            'departure_started_at' => null,
+            'hospital_checked_out_at' => null,
+        ];
+        $departingOnly = (object) [
+            'departure_started_at' => '2026-09-14 08:00:00',
+            'hospital_checked_out_at' => null,
+        ];
+        $checkedOut = (object) [
+            'departure_started_at' => '2026-09-14 08:00:00',
+            'hospital_checked_out_at' => '2026-09-14 10:30:00',
+        ];
+        $checkoutWithoutDeparture = (object) [
+            'departure_started_at' => null,
+            'hospital_checked_out_at' => '2026-09-14 10:30:00',
+        ];
+
+        $this->assertFalse(TransactionListStatus::canPrintOperationalDocuments($pending));
+        $this->assertFalse(TransactionListStatus::canPrintOperationalDocuments($departingOnly));
+        $this->assertFalse(TransactionListStatus::canPrintOperationalDocuments($checkoutWithoutDeparture));
+        $this->assertTrue(TransactionListStatus::canPrintOperationalDocuments($checkedOut));
+    }
 }

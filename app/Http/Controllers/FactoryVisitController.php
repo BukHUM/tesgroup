@@ -225,6 +225,9 @@ class FactoryVisitController extends Controller
         $request->validate([
             'transaction_ids' => 'nullable|array',
             'transaction_ids.*' => 'integer|min:1',
+            'sign_name' => 'required|string|max:255',
+            'base64' => 'required_without:sign_image|string',
+            'sign_image' => 'required_without:base64|string',
         ]);
 
         try {
@@ -237,7 +240,14 @@ class FactoryVisitController extends Controller
                     return back()->with('error', 'กรุณาเลือกรายการที่จะอนุมัติ');
                 }
             }
-            $result = $this->approval->approve($model, $ids, (int) $request->user()->id);
+            $signImage = trim((string) ($request->input('sign_image') ?? $request->input('base64') ?? ''));
+            $result = $this->approval->approve(
+                $model,
+                $ids,
+                (int) $request->user()->id,
+                trim((string) $request->input('sign_name', '')),
+                $signImage,
+            );
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }

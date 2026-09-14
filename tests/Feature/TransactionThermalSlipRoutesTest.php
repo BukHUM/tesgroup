@@ -21,6 +21,8 @@ class TransactionThermalSlipRoutesTest extends TestCase
         $blade = file_get_contents(resource_path('views/transactions/partials/show-header.blade.php'));
 
         $this->assertNotFalse($blade);
+        $this->assertStringContainsString('canPrintOperationalDocuments', $blade);
+        $this->assertStringContainsString('$canPrintDocs', $blade);
         $this->assertStringContainsString("route('transactions.thermal-slip'", $blade);
         $this->assertStringContainsString('สลิป Thermal', $blade);
         $this->assertMatchesRegularExpression('/^\s*ตช\.\s*$/m', $blade);

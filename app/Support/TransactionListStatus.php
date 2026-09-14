@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Display / filter status for transaction list rows.
@@ -31,6 +33,49 @@ final class TransactionListStatus
     public static function hasHospitalCheckedOut(object $row): bool
     {
         return ! empty($row->hospital_checked_out_at) || self::hasCompleted($row);
+    }
+
+    /**
+     * เริ่มเดินทางแล้ว (กดเริ่มเดินทางบนมือถือ)
+     */
+    public static function hasStartedDeparture(object $row): bool
+    {
+        return ! empty($row->departure_started_at);
+    }
+
+    /**
+     * เช็คเอาท์จากหน้างานจริง — ไม่นับจาก completed_at อย่างเดียว
+     */
+    public static function hasHospitalSiteCheckedOut(object $row): bool
+    {
+        return ! empty($row->hospital_checked_out_at);
+    }
+
+    /**
+     * พิมพ์ ตช. / ใบน้ำหนัก / สลิป — เมื่อเริ่มเดินทาง + เช็คเอาท์จากหน้างานแล้ว
+     * ไม่บังคับสถานะถัดไป (ลูกค้าอนุมัติ / โรงกำจัด ฯลฯ)
+     */
+    public static function canPrintOperationalDocuments(object $row): bool
+    {
+        return self::hasStartedDeparture($row) && self::hasHospitalSiteCheckedOut($row);
+    }
+
+    /**
+     * กรอง query ให้เหลือเฉพาะรายการที่พิมพ์เอกสารปฏิบัติการได้
+     *
+     * @param  EloquentBuilder|QueryBuilder  $query
+     * @return EloquentBuilder|QueryBuilder
+     */
+    public static function constrainEligibleForOperationalDocuments(EloquentBuilder|QueryBuilder $query): EloquentBuilder|QueryBuilder
+    {
+        if (SchemaCache::hasColumn('tb_transaction', 'departure_started_at')) {
+            $query->whereNotNull('departure_started_at');
+        }
+        if (SchemaCache::hasColumn('tb_transaction', 'hospital_checked_out_at')) {
+            $query->whereNotNull('hospital_checked_out_at');
+        }
+
+        return $query;
     }
 
     public static function hasFactoryCheckedIn(object $row): bool

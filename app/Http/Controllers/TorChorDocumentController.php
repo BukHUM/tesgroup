@@ -9,6 +9,7 @@ use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TorChorDocumentService;
 use App\Support\SchemaCache;
+use App\Support\TransactionListStatus;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -33,6 +34,8 @@ class TorChorDocumentController extends Controller
             ->whereBetween('doc_date', [$filters['date_from'], $filters['date_to']])
             ->orderByDesc('doc_date')
             ->orderByDesc('id');
+
+        TransactionListStatus::constrainEligibleForOperationalDocuments($query);
 
         if ($filters['route_id'] > 0) {
             $query->where('route_parent_zone_id', $filters['route_id']);
@@ -85,10 +88,7 @@ class TorChorDocumentController extends Controller
     /** PDF ตช. ทั้ง 6 ฉบับ (ฉบับละ 1 หน้า) */
     public function pdfAll(Request $request, int $transaction): Response
     {
-        $tx = $this->documents->resolveTransaction($transaction);
-        if (! $tx) {
-            abort(404, 'ไม่พบรายการเก็บขน');
-        }
+        $tx = $this->resolvePrintableTransaction($transaction);
 
         if ($request->boolean('inline')) {
             return $this->documents->streamAllPdf($tx);
@@ -103,10 +103,7 @@ class TorChorDocumentController extends Controller
             abort(404);
         }
 
-        $tx = $this->documents->resolveTransaction($transaction);
-        if (! $tx) {
-            abort(404, 'ไม่พบรายการเก็บขน');
-        }
+        $tx = $this->resolvePrintableTransaction($transaction);
 
         if ($request->boolean('inline')) {
             return $this->documents->streamPdf($tx, $doc);
@@ -117,10 +114,7 @@ class TorChorDocumentController extends Controller
 
     public function weightReceipt(Request $request, int $transaction): Response
     {
-        $tx = $this->documents->resolveTransaction($transaction);
-        if (! $tx) {
-            abort(404, 'ไม่พบรายการเก็บขน');
-        }
+        $tx = $this->resolvePrintableTransaction($transaction);
 
         return $this->documents->downloadWeightReceiptPdf($tx);
     }
@@ -128,10 +122,7 @@ class TorChorDocumentController extends Controller
     /** หน้าพรีวิวสลิป thermal 58mm (รูปแบบเดียวกับแอปมือถือ) */
     public function thermalSlip(Request $request, int $transaction): View
     {
-        $tx = $this->documents->resolveTransaction($transaction);
-        if (! $tx) {
-            abort(404, 'ไม่พบรายการเก็บขน');
-        }
+        $tx = $this->resolvePrintableTransaction($transaction);
 
         $variant = MobileReceiptThermalService::normalizeVariant($request->query('variant'));
 
@@ -169,10 +160,7 @@ class TorChorDocumentController extends Controller
 
     private function thermalSlipPngResponse(Request $request, int $transaction, bool $inline): Response
     {
-        $tx = $this->documents->resolveTransaction($transaction);
-        if (! $tx) {
-            abort(404, 'ไม่พบรายการเก็บขน');
-        }
+        $tx = $this->resolvePrintableTransaction($transaction);
 
         $variant = MobileReceiptThermalService::normalizeVariant($request->query('variant'));
         $binary = $this->thermalReceipt->renderPngBinary($tx, $variant);
@@ -191,6 +179,20 @@ class TorChorDocumentController extends Controller
             'Content-Disposition' => $disposition,
             'Cache-Control' => 'private, max-age=60',
         ]);
+    }
+
+    private function resolvePrintableTransaction(int $transaction): object
+    {
+        $tx = $this->documents->resolveTransaction($transaction);
+        if (! $tx) {
+            abort(404, 'ไม่พบรายการเก็บขน');
+        }
+
+        if (! TransactionListStatus::canPrintOperationalDocuments($tx)) {
+            abort(403, 'พิมพ์เอกสารได้เมื่อเริ่มเดินทางและเช็คเอาท์จากหน้างานแล้ว');
+        }
+
+        return $tx;
     }
 
     /**

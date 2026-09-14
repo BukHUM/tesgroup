@@ -220,6 +220,12 @@ class MobileFactoryVisitController extends Controller
         $request->validate([
             'transaction_ids' => 'nullable|array',
             'transaction_ids.*' => 'integer|min:1',
+            'sign_name' => 'required|string|max:255',
+            'base64' => 'required_without:sign_image|string',
+            'sign_image' => 'required_without:base64|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'chk_address' => 'nullable|string|max:500',
         ]);
 
         try {
@@ -227,7 +233,17 @@ class MobileFactoryVisitController extends Controller
             $ids = $request->has('transaction_ids')
                 ? array_map('intval', $request->input('transaction_ids', []))
                 : null;
-            $result = $this->approval->approve($visit, $ids, (int) ($request->user()?->id ?? 0));
+            $signImage = trim((string) ($request->input('sign_image') ?? $request->input('base64') ?? ''));
+            $result = $this->approval->approve(
+                $visit,
+                $ids,
+                (int) ($request->user()?->id ?? 0),
+                trim((string) $request->input('sign_name', '')),
+                $signImage,
+                $request->filled('latitude') ? (float) $request->input('latitude') : null,
+                $request->filled('longitude') ? (float) $request->input('longitude') : null,
+                $request->filled('chk_address') ? trim((string) $request->input('chk_address')) : null,
+            );
         } catch (\Throwable $e) {
             return $this->mobileJsonResponse([
                 'fnsuccess' => 'false',
