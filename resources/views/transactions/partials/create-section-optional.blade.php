@@ -38,25 +38,4 @@
                   placeholder="หมายเหตุ (ถ้ามี)">{{ $txv('note') }}</textarea>
         @error('note')<p class="{{ $fe }}">{{ $message }}</p>@enderror
     </x-transaction-form-field>
-
-    <div class="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
-        <label class="flex items-start gap-3 cursor-pointer">
-            <input type="hidden" name="allow_portal_defer" value="0">
-            <input type="checkbox"
-                   id="allow_portal_defer"
-                   name="allow_portal_defer"
-                   value="1"
-                   class="mt-1 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                   @checked((string) $txv('allow_portal_defer', '0') === '1' || (string) $txv('allow_portal_defer', '0') === 'true')>
-            <span>
-                <span class="block text-sm font-medium text-amber-950">
-                    อนุญาตให้ยืนยันผ่านพอร์ทัลทีหลัง (ลูกค้าไม่อยู่หน้างาน)
-                </span>
-                <span class="mt-0.5 block text-xs text-amber-800/90">
-                    เปิดสิทธิ์นี้เมื่อทราบล่วงหน้าว่าลูกค้าไม่อยู่ช่วงเก็บขน — พนักงานหน้างานจะเช็คเอาท์ไปงานถัดไปได้ โดยรายการค้างให้ลูกค้ายืนยันในพอร์ทัลทีหลัง
-                </span>
-            </span>
-        </label>
-        @error('allow_portal_defer')<p class="{{ $fe }} mt-2">{{ $message }}</p>@enderror
-    </div>
 </div>
