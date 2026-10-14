@@ -33,7 +33,7 @@
                 <label for="search_q" class="mb-1 block text-sm font-medium text-gray-700">คำค้นหา</label>
                 <input type="text" id="search_q" name="q" value="{{ $query }}"
                        placeholder="พนักงาน, โรงพยาบาล, ทะเบียนรถ, รหัสรายการ..."
-                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/40"
                        autofocus>
             </div>
             <button type="submit"

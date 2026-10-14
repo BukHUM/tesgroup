@@ -111,22 +111,22 @@
         <form method="GET" action="{{ route('transactions.index') }}" id="filterForm">
             <!-- Main Filter Bar -->
             <div class="p-4 border-b border-gray-100">
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(9rem,10.5rem)_minmax(9rem,10.5rem)_minmax(9rem,11rem)_auto] lg:items-end">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(8.5rem,10rem)_minmax(8.5rem,10rem)_minmax(8.5rem,10.5rem)_minmax(10rem,14rem)_auto] xl:items-end">
                      <!-- Search Filter -->
-                     <div class="min-w-0 sm:col-span-2 lg:col-span-1">
+                     <div class="min-w-0 sm:col-span-2 xl:col-span-1">
                          <label class="block text-sm font-medium text-gray-700 mb-1">คำค้นหา</label>
                          <div class="relative">
                              <input type="text" 
                                     id="search_input" 
-                                    placeholder="ค้นหารหัสรายการ, โรงพยาบาล, ประเภทขยะ..." 
-                                    class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    placeholder="รหัสรายการ, โรงพยาบาล, พนักงาน, ทะเบียนรถ..." 
+                                    class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40"
                                     autocomplete="off"
                                     value="{{ request('search') }}">
                              <input type="hidden" name="search" id="search_hidden" value="{{ request('search') }}">
                              <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
                                  <i class="fas fa-search text-gray-400"></i>
                              </div>
-                             <div id="search_dropdown" class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg hidden max-h-60 overflow-y-auto">
+                             <div id="search_dropdown" class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg hidden max-h-60 overflow-y-auto overflow-x-hidden">
                                  <div class="p-3 text-sm text-gray-600 border-b border-gray-100 bg-gray-50">
                                      <button type="button" class="w-full text-left hover:bg-blue-50 p-2 rounded transition-colors" data-search-value="" data-search-text="ทุกรายการ">
                                          <i class="fas fa-list mr-2 text-blue-500"></i>ทุกรายการ
@@ -148,7 +148,7 @@
                                     id="start_date_display" 
                                     value="{{ request('start_date') ? \Carbon\Carbon::parse(request('start_date'))->format('d/m/Y') : '' }}"
                                     placeholder="dd/mm/yyyy"
-                                    class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40"
                                     readonly>
                              <input type="hidden" name="start_date" id="start_date_hidden" value="{{ request('start_date', $startDate) }}">
                              <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -166,7 +166,7 @@
                                     id="end_date_display" 
                                     value="{{ request('end_date') ? \Carbon\Carbon::parse(request('end_date'))->format('d/m/Y') : '' }}"
                                     placeholder="dd/mm/yyyy"
-                                    class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40"
                                     readonly>
                              <input type="hidden" name="end_date" id="end_date_hidden" value="{{ request('end_date', $endDate) }}">
                              <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -178,7 +178,7 @@
                     <!-- Status Filter -->
                     <div class="min-w-0">
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
-                        <select name="status" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="status" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40">
                             <option value="">ทุกสถานะ</option>
                             <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>รอการดำเนินการ (วันนี้)</option>
                             <option value="overdue" {{ request('status') == 'overdue' ? 'selected' : '' }}>เกินกำหนด (ย้อนหลัง ยังไม่เสร็จ)</option>
@@ -189,8 +189,21 @@
                         </select>
                     </div>
 
-                    <div class="flex shrink-0 gap-2 sm:col-span-2 lg:col-span-1 lg:col-start-5 lg:row-start-1">
-                        <button type="submit" class="inline-flex min-w-[5.5rem] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-primary-600 px-4 py-2 text-sm text-white transition-colors hover:bg-primary-700 lg:flex-none">
+                    <!-- Work Route Filter -->
+                    <div class="min-w-0">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">สายงาน</label>
+                        <select name="route_parent_zone_id" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40">
+                            <option value="">ทุกสายงาน</option>
+                            @foreach(($workRouteOptions ?? []) as $route)
+                                <option value="{{ $route['id'] }}" {{ (string) request('route_parent_zone_id') === (string) $route['id'] ? 'selected' : '' }}>
+                                    {{ $route['label'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="flex shrink-0 gap-2 sm:col-span-2 xl:col-span-1">
+                        <button type="submit" class="inline-flex min-w-[5.5rem] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-primary-600 px-4 py-2 text-sm text-white transition-colors hover:bg-primary-700 xl:flex-none">
                             <i class="fas fa-search mr-1.5"></i>ค้นหา
                         </button>
                         <a href="{{ route('transactions.index') }}"
@@ -207,7 +220,7 @@
                     <!-- Hospital Filter -->
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">โรงพยาบาล</label>
-                        <select name="hospital_id" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="hospital_id" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40">
                             <option value="">ทุกโรงพยาบาล</option>
                             @foreach($hospitals as $hospital)
                                 <option value="{{ $hospital['id'] }}" {{ request('hospital_id') == $hospital['id'] ? 'selected' : '' }}>
@@ -220,7 +233,7 @@
                     <!-- Factory Filter -->
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">โรงงาน</label>
-                        <select name="factory_id" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="factory_id" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40">
                             <option value="">ทุกโรงงาน</option>
                             @foreach($factories as $factory)
                                 <option value="{{ $factory['id'] }}" {{ request('factory_id') == $factory['id'] ? 'selected' : '' }}>
@@ -233,7 +246,7 @@
                     <!-- Waste Type Filter -->
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">ประเภทขยะ</label>
-                        <select name="waste_type" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="waste_type" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40">
                             <option value="">ทุกประเภท</option>
                             @foreach($wasteTypes as $wasteType)
                                 <option value="{{ $wasteType['id'] }}" {{ request('waste_type') == $wasteType['id'] ? 'selected' : '' }}>
@@ -498,15 +511,15 @@
     border: 1px solid #e5e7eb;
     border-radius: 12px;
     margin-top: 4px;
+    overflow-x: hidden; /* กัน scrollbar แนวนอนจาก overflow-y:auto + hover shift */
 }
 
 #search_dropdown div[data-search-value] {
-    transition: all 0.2s ease-in-out;
+    transition: background-color 0.2s ease-in-out;
 }
 
 #search_dropdown div[data-search-value]:hover {
     background-color: #f0f9ff;
-    transform: translateX(2px);
 }
 
 #search_dropdown mark {
@@ -636,7 +649,7 @@ function initializeSearchSystem() {
                 searchDropdown.classList.remove('hidden');
                 const term = searchInput.value.trim();
                 if (term.length > 0) {
-                    performSearch(term.toLowerCase());
+                    performSearch(term);
                 }
             },
             onClose: () => {
@@ -655,14 +668,23 @@ function initializeSearchSystem() {
         }
     });
 
+    // Sync visible search box → hidden field (form ส่ง name=search จาก hidden)
+    const syncSearchHidden = () => {
+        searchHidden.value = searchInput.value.trim();
+    };
+    searchInput.addEventListener('change', syncSearchHidden);
+    document.getElementById('filterForm')?.addEventListener('submit', syncSearchHidden);
+
     // Search input handler with debouncing and throttling
     let lastSearchTerm = '';
     searchInput.addEventListener('input', function() {
-        const searchTerm = this.value.toLowerCase().trim();
+        syncSearchHidden();
+        const searchTerm = this.value.trim();
+        const searchTermKey = searchTerm.toLowerCase();
         
         // Skip if same as last search
-        if (searchTerm === lastSearchTerm) return;
-        lastSearchTerm = searchTerm;
+        if (searchTermKey === lastSearchTerm) return;
+        lastSearchTerm = searchTermKey;
         
         clearTimeout(transactionsSearchDebounceTimer);
         searchSuggestions.innerHTML = '';
@@ -693,6 +715,18 @@ function initializeSearchSystem() {
         const regex = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
         return text.replace(regex, '<mark class="bg-yellow-200 text-yellow-800 px-1 rounded">$1</mark>');
     }
+
+    function suggestionIcon(type) {
+        switch (type) {
+            case 'hospital': return 'hospital';
+            case 'factory': return 'industry';
+            case 'transaction': return 'receipt';
+            case 'personnel': return 'user';
+            case 'car': return 'truck';
+            case 'waste_type': return 'trash';
+            default: return 'search';
+        }
+    }
     
     function createSuggestionElement(suggestion, searchTerm) {
         const suggestionDiv = document.createElement('div');
@@ -700,17 +734,15 @@ function initializeSearchSystem() {
         suggestionDiv.setAttribute('data-search-value', suggestion.searchValue || suggestion.name || suggestion.ref_no);
         suggestionDiv.setAttribute('data-search-text', suggestion.displayText);
         
-        const iconClass = suggestion.type === 'hospital' ? 'hospital' : 
-                         suggestion.type === 'factory' ? 'industry' : 
-                         suggestion.type === 'transaction' ? 'receipt' : 'trash';
+        const iconClass = suggestionIcon(suggestion.type);
         
         suggestionDiv.innerHTML = `
-            <div class="flex items-center">
-                <div class="w-9 h-9 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center mr-3 shadow-sm">
+            <div class="flex min-w-0 items-center">
+                <div class="mr-3 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-100 to-blue-200 shadow-sm">
                     <i class="fas fa-${iconClass} text-blue-600 text-sm"></i>
                 </div>
-                <div>
-                    <div class="font-medium text-gray-800">${highlightKeyword(suggestion.displayText, searchTerm)}</div>
+                <div class="min-w-0 flex-1">
+                    <div class="truncate font-medium text-gray-800">${highlightKeyword(suggestion.displayText, searchTerm)}</div>
                     <div class="text-xs text-gray-500">${suggestion.category}</div>
                 </div>
             </div>
@@ -750,6 +782,7 @@ function initializeSearchSystem() {
     async function performSearch(searchTerm) {
         try {
             const allSuggestions = [];
+            const termLower = searchTerm.toLowerCase();
             
             // Search local data first (faster)
             const localData = [
@@ -760,30 +793,30 @@ function initializeSearchSystem() {
             
             localData.forEach(({ data, category }) => {
                 data.forEach(item => {
-                    if (item.name.toLowerCase().includes(searchTerm)) {
-                    allSuggestions.push({
+                    if ((item.name || '').toLowerCase().includes(termLower)) {
+                        allSuggestions.push({
                             ...item,
                             displayText: item.name,
+                            searchValue: item.name,
                             category
                         });
                     }
                 });
             });
             
-            // Search transactions from API (only if search term is long enough)
+            // ค้นหาพนักงาน / ทะเบียนรถ / รหัสรายการ จาก API
             if (searchTerm.length >= 2) {
                 try {
                     const response = await fetch(`/transactions/search?q=${encodeURIComponent(searchTerm)}&limit=20`);
                     const result = await response.json();
                     
-                    if (result.fnsuccess === 'true' && result.data) {
-                        result.data.forEach(transaction => {
+                    if (result.fnsuccess === 'true' && Array.isArray(result.data)) {
+                        result.data.forEach(item => {
                             allSuggestions.push({
-                                ...transaction,
-                                displayText: transaction.display_ref_no,
-                                category: 'รหัสรายการ',
-                                name: transaction.display_ref_no,
-                                searchValue: transaction.display_ref_no
+                                ...item,
+                                displayText: item.displayText || item.display_ref_no || item.name,
+                                searchValue: item.searchValue || item.displayText || item.display_ref_no || item.name,
+                                category: item.category || 'ผลการค้นหา',
                             });
                         });
                     }
