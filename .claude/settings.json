@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./docs/credentials/**)",
+      "Edit(./docs/credentials/**)",
+      "Write(./docs/credentials/**)",
+      "Read(./.env)"
+    ]
+  }
+}

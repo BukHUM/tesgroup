@@ -2,155 +2,59 @@
 
 namespace App\Helpers;
 
+use App\Support\ThaiDate;
 use Carbon\Carbon;
 
+/**
+ * Legacy Blade directives (@datetime, @date, …) delegate to ThaiDate.
+ * Prefer App\Support\ThaiDate (or @thaidate) in new code.
+ */
 class DateTimeHelper
 {
     /**
-     * Thai month names (short)
-     */
-    private static $thaiMonths = [
-        1 => 'ม.ค.', 2 => 'ก.พ.', 3 => 'มี.ค.', 4 => 'เม.ย.',
-        5 => 'พ.ค.', 6 => 'มิ.ย.', 7 => 'ก.ค.', 8 => 'ส.ค.',
-        9 => 'ก.ย.', 10 => 'ต.ค.', 11 => 'พ.ย.', 12 => 'ธ.ค.'
-    ];
-
-    /**
      * Format Unix timestamp for admin UI (file mtime, etc.) in app timezone.
-     * Carbon 3 defaults createFromTimestamp to UTC without an explicit timezone.
      */
     public static function formatUnixTimestamp(int $timestamp, string $format = 'd/m/Y H:i'): string
     {
         if ($timestamp <= 0) {
-            return '-';
+            return ThaiDate::EMPTY;
         }
 
         return Carbon::createFromTimestamp($timestamp, config('app.timezone', 'Asia/Bangkok'))->format($format);
     }
 
-    /**
-     * Format datetime with timezone (Thai format)
-     */
     public static function format($datetime, $format = 'd/m/Y H:i')
     {
-        if (!$datetime) {
-            return '-';
-        }
-
-        if (is_string($datetime)) {
-            $datetime = Carbon::parse($datetime);
-        }
-
-        $datetime = $datetime->setTimezone(config('app.timezone'));
-        
-        // Convert to Thai Buddhist Era
-        $thaiYear = $datetime->year + 543;
-        $day = $datetime->day;
-        $month = self::$thaiMonths[$datetime->month];
-        
-        return "{$day} {$month} {$thaiYear} {$datetime->format('H:i')}";
+        return ThaiDate::shortDateTime($datetime);
     }
 
-    /**
-     * Format date with timezone (Thai format)
-     */
     public static function formatDate($datetime, $format = 'd/m/Y')
     {
-        if (!$datetime) {
-            return '-';
-        }
-
-        if (is_string($datetime)) {
-            $datetime = Carbon::parse($datetime);
-        }
-
-        $datetime = $datetime->setTimezone(config('app.timezone'));
-        
-        // Convert to Thai Buddhist Era
-        $thaiYear = $datetime->year + 543;
-        $day = $datetime->day;
-        $month = self::$thaiMonths[$datetime->month];
-        
-        return "{$day} {$month} {$thaiYear}";
+        return ThaiDate::short($datetime);
     }
 
-    /**
-     * Format time with timezone (24-hour format)
-     */
     public static function formatTime($datetime, $format = 'H:i')
     {
-        if (!$datetime) {
-            return '-';
-        }
-
-        if (is_string($datetime)) {
-            $datetime = Carbon::parse($datetime);
-        }
-
-        return $datetime->setTimezone(config('app.timezone'))->format('H:i');
+        return ThaiDate::time($datetime);
     }
 
-    /**
-     * Get current datetime with timezone (Thai format)
-     */
     public static function now($format = 'd/m/Y H:i')
     {
-        $datetime = Carbon::now(config('app.timezone'));
-        return self::format($datetime);
+        return ThaiDate::shortDateTime(now());
     }
 
-    /**
-     * Get current date with timezone (Thai format)
-     */
     public static function today($format = 'd/m/Y')
     {
-        $datetime = Carbon::today(config('app.timezone'));
-        return self::formatDate($datetime);
+        return ThaiDate::short(now());
     }
 
-    /**
-     * Format datetime for display in tables (compact)
-     */
-    public static function formatCompact($datetime)
+    public static function formatCompact($datetime, $format = 'd/m/Y H:i')
     {
-        if (!$datetime) {
-            return '-';
-        }
-
-        if (is_string($datetime)) {
-            $datetime = Carbon::parse($datetime);
-        }
-
-        $datetime = $datetime->setTimezone(config('app.timezone'));
-        
-        // Convert to Thai Buddhist Era
-        $thaiYear = $datetime->year + 543;
-        $day = $datetime->day;
-        $month = self::$thaiMonths[$datetime->month];
-        
-        return "{$day} {$month} {$thaiYear} {$datetime->format('H:i')}";
+        return self::format($datetime, $format);
     }
 
-    /**
-     * Format date for display in tables (compact)
-     */
-    public static function formatDateCompact($datetime)
+    public static function formatDateCompact($datetime, $format = 'd/m/Y')
     {
-        if (!$datetime) {
-            return '-';
-        }
-
-        if (is_string($datetime)) {
-            $datetime = Carbon::parse($datetime);
-        }
-
-        $datetime = $datetime->setTimezone(config('app.timezone'));
-        
-        // Convert to Thai Buddhist Era
-        $thaiYear = $datetime->year + 543;
-        $day = $datetime->day;
-        $month = self::$thaiMonths[$datetime->month];
-        
-        return "{$day} {$month} {$thaiYear}";
+        return self::formatDate($datetime, $format);
     }
 }

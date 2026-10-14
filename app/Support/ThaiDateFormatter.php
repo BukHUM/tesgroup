@@ -25,20 +25,15 @@ class ThaiDateFormatter
     public static function dateTime(?DateTimeInterface $value, bool $withTime = true): string
     {
         if ($value === null) {
-            return '—';
+            return ThaiDate::EMPTY;
         }
 
-        $date = $value instanceof CarbonInterface
-            ? $value->copy()->timezone('Asia/Bangkok')
-            : \Carbon\Carbon::parse($value)->timezone('Asia/Bangkok');
-
-        $text = $date->day.' '.(self::MONTHS[(int) $date->month] ?? '').' '.($date->year + 543);
-
-        if ($withTime) {
-            $text .= ' '.$date->format('H:i');
+        if (! $withTime) {
+            return ThaiDate::long($value);
         }
 
-        return $text;
+        // Legacy callers expect long month + time without the " น." suffix.
+        return ThaiDate::long($value).' '.str_replace(' น.', '', ThaiDate::time($value));
     }
 
     public static function userDisplayName(?object $user): string

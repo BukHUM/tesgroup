@@ -1,0 +1,5 @@
+# Cursor must not index or read local credentials
+docs/credentials/
+.env
+.env.*
+!.env.example

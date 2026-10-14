@@ -82,7 +82,11 @@ class TransactionController extends Controller
             $endDate = now()->format('Y-m-d');
         }
 
-        $indexStats = $unified->indexStats($request, $startDate, $endDate);
+        $user = $request->user();
+        $workRouteOptions = $unified->filterRouteOptions($user);
+        $unified->sanitizeRouteFilter($request, $user, array_column($workRouteOptions, 'id'));
+
+        $indexStats = $unified->indexStats($request, $startDate, $endDate, $user);
 
         $indexTable = $unified->resolveIndexTable($request, $startDate, $endDate);
         $query = $unified->indexTableAlias($request, $startDate, $endDate, 't')
@@ -91,8 +95,11 @@ class TransactionController extends Controller
             ->selectRaw('t.*, h.hospital_name, h.parent_zone_id as hospital_parent_zone_id, f.full_name as factory_name');
 
         $unified->applyIndexFilters($query, $request, $startDate, $endDate, 't');
+        $unified->applyWorkRouteScope($query, $user);
 
-        $transactions = $query->orderBy('t.created_at', 'desc')->paginate(15)->withQueryString();
+        $transactions = $query->orderBy('t.created_at', 'desc')
+            ->paginate(\App\Support\PerPage::fromRequest())
+            ->withQueryString();
 
         $liveOnly = $indexTable === TransactionTables::liveTransactions();
         app(TransactionIndexRowHydrator::class)->hydrate($transactions, $liveOnly);
@@ -111,6 +118,7 @@ class TransactionController extends Controller
             'hospitals',
             'factories',
             'wasteTypes',
+            'workRouteOptions',
             'startDate',
             'endDate',
             'request',
@@ -1612,47 +1620,16 @@ class TransactionController extends Controller
     /**
      * Search for transactions (AJAX)
      */
-    public function search(Request $request)
+    public function search(Request $request, TransactionUnifiedQueryService $unified)
     {
         $data = [];
         $msg = '';
         $success = 'true';
-        
+
         try {
-            $query = $request->get('q', '');
-            $limit = $request->get('limit', 50);
-            
-            if (strlen($query) < 2) {
-                return response()->json([
-                    'fnsuccess' => $success,
-                    'data' => [],
-                    'message' => 'Query too short',
-                ], 200);
-            }
-            
-            $tbl = TransactionTables::allTransactions();
-            $transactions = DB::table($tbl)
-                ->select('id', 'ref_no')
-                ->where('inactive', 0)
-                ->where(function ($q) use ($query) {
-                    $q->where('ref_no', 'LIKE', "%{$query}%")
-                        ->orWhere('id', 'LIKE', "%{$query}%")
-                        ->orWhereRaw("CONCAT('TN-', LPAD(id, 8, '0')) LIKE ?", ["%{$query}%"]);
-                })
-                ->orderBy('id', 'desc')
-                ->limit($limit)
-                ->get();
-            
-            // Transform data for frontend
-            $data = $transactions->map(function ($transaction) {
-                return [
-                    'id' => $transaction->id,
-                    'ref_no' => $transaction->ref_no,
-                    'display_ref_no' => TransactionRefNo::display($transaction->ref_no, $transaction->id),
-                    'type' => 'transaction',
-                ];
-            });
-            
+            $query = (string) $request->get('q', '');
+            $limit = (int) $request->get('limit', 20);
+            $data = $unified->autocompleteSuggestions($query, $limit);
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';

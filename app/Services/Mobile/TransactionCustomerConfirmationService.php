@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Models\Hospital;
 use App\Models\Transaction;
+use App\Models\TransactionCollectionPhoto;
 use App\Models\TransactionCustomerConfirmation;
 use App\Services\LineCollectionNotificationService;
 use App\Support\GeoMaps;
@@ -725,21 +726,137 @@ class TransactionCustomerConfirmationService
     }
 
     /**
+     * Batch checkout readiness for list screens (bounded queries, no per-id N+1).
+     *
      * @param  array<int, int>  $transactionIds
      * @return array<int, array{checkout_ready: bool, checkout_hint: string}>
      */
     public function batchCheckoutStatus(array $transactionIds): array
     {
+        $ids = array_values(array_unique(array_filter(
+            array_map(static fn ($id): int => (int) $id, $transactionIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $txs = DB::table('tb_transaction')
+            ->whereIn('id', $ids)
+            ->where('inactive', 0)
+            ->get(['id', 'hospital_id', 'tankcar'])
+            ->keyBy('id');
+
+        $weightRows = DB::table('tb_transaction_dtl')
+            ->selectRaw('transaction_id, COALESCE(SUM(tank_waste_weight), 0) as sum_wg, COUNT(*) as dtl_count')
+            ->whereIn('transaction_id', $ids)
+            ->where('inactive', 0)
+            ->groupBy('transaction_id')
+            ->get()
+            ->keyBy('transaction_id');
+
+        $photoCounts = TransactionCollectionPhoto::query()
+            ->selectRaw('transaction_id, COUNT(*) as c')
+            ->whereIn('transaction_id', $ids)
+            ->where('inactive', 0)
+            ->groupBy('transaction_id')
+            ->pluck('c', 'transaction_id');
+
+        $confirmations = TransactionCustomerConfirmation::query()
+            ->whereIn('transaction_id', $ids)
+            ->get()
+            ->keyBy('transaction_id');
+
+        $tesSignIds = [];
+        if (SchemaCache::hasTable('tb_transaction_sign')) {
+            $tesSignIds = DB::table('tb_transaction_sign')
+                ->whereIn('transaction_id', $ids)
+                ->where('sign_type', 'tes')
+                ->where('inactive', 0)
+                ->pluck('transaction_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->flip()
+                ->all();
+        }
+
+        $hospitalIds = $txs->pluck('hospital_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $hospitals = $hospitalIds === []
+            ? collect()
+            : Hospital::query()
+                ->select(['id', 'customer_sign_mode'])
+                ->whereIn('id', $hospitalIds)
+                ->where('inactive', 0)
+                ->get()
+                ->keyBy('id');
+
+        $tesMode = $this->signModes->tesMode();
+        $minPhotos = TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
         $out = [];
-        foreach ($transactionIds as $id) {
-            $id = (int) $id;
-            if ($id <= 0) {
+
+        foreach ($ids as $id) {
+            $tx = $txs->get($id);
+            if ($tx === null) {
+                $out[$id] = ['checkout_ready' => false, 'checkout_hint' => 'ไม่พบรายการ'];
+
                 continue;
             }
-            $hint = $this->checkoutHintForTransaction($id);
+
+            $sumWg = (float) ($weightRows[$id]->sum_wg ?? 0);
+            $dtlCount = (int) ($weightRows[$id]->dtl_count ?? 0);
+            if ($sumWg <= 0 && $dtlCount < 1) {
+                $out[$id] = ['checkout_ready' => false, 'checkout_hint' => 'ยังไม่ชั่งน้ำหนัก'];
+
+                continue;
+            }
+
+            if ((int) ($photoCounts[$id] ?? 0) < $minPhotos) {
+                $out[$id] = ['checkout_ready' => false, 'checkout_hint' => 'ยังไม่ถ่ายรูปครบ'];
+
+                continue;
+            }
+
+            $isBagOnly = TransactionCollectionMode::isBagOnly(is_string($tx->tankcar) ? $tx->tankcar : null);
+            if (! $isBagOnly) {
+                $confirmation = $confirmations->get($id);
+                $confirmed = $confirmation !== null && $confirmation->isConfirmed();
+                $deferred = $confirmation !== null && $confirmation->isPortalDeferred();
+                if (! $this->customerStepSatisfied($confirmed, $deferred)) {
+                    $mode = $this->signModes->customerModeForHospital($hospitals->get((int) $tx->hospital_id));
+                    $out[$id] = [
+                        'checkout_ready' => false,
+                        'checkout_hint' => match ($mode) {
+                            MobileSignModeService::MODE_SIGNATURE => 'รอลูกค้าลงลายเซ็น',
+                            MobileSignModeService::MODE_NONE => 'รอยืนยันลูกค้า',
+                            default => 'รอลูกค้ายืนยัน PIN',
+                        },
+                    ];
+
+                    continue;
+                }
+            }
+
+            if (! isset($tesSignIds[$id])) {
+                $out[$id] = [
+                    'checkout_ready' => false,
+                    'checkout_hint' => match ($tesMode) {
+                        MobileSignModeService::MODE_NONE => 'รอยืนยัน TES',
+                        default => 'รอพนักงานลงชื่อ TES',
+                    },
+                ];
+
+                continue;
+            }
+
             $out[$id] = [
-                'checkout_ready' => $hint === '',
-                'checkout_hint' => $hint === '' ? 'แจ้ง LINE ประเมิน' : $hint,
+                'checkout_ready' => true,
+                'checkout_hint' => 'แจ้ง LINE ประเมิน',
             ];
         }
 

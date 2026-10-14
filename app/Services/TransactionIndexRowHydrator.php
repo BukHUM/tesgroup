@@ -10,6 +10,7 @@ use App\Models\TransactionWorker;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Support\FactoryVisitWeighing;
+use App\Support\SchemaCache;
 use App\Support\TransactionRefNo;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -102,9 +103,15 @@ class TransactionIndexRowHydrator
             return collect();
         }
 
+        $with = ['parentZone'];
+        if (SchemaCache::hasTable('tb_thailand_province')
+            && SchemaCache::hasTable('tb_parent_zone_thailand_province')) {
+            $with[] = 'thailandProvinces:id,name_th';
+        }
+
         return ParentZone::query()
             ->whereIn('id', $zoneIds)
-            ->with('parentZone')
+            ->with($with)
             ->get()
             ->keyBy('id');
     }

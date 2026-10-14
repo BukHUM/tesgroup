@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Add performance monitoring middleware to web routes
         $middleware->web(append: [
+            \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\PerformanceLogging::class,
             \App\Http\Middleware\DatabaseQueryLogging::class,
             \App\Http\Middleware\RecordHttpAudit::class,

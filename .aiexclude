@@ -1,0 +1,5 @@
+# AI tools (Gemini / Antigravity and others that read .aiexclude) must not read local credentials
+docs/credentials/
+.env
+.env.*
+!.env.example

@@ -4,9 +4,19 @@ import { initListDelete } from './list-delete';
 import { createNotificationController } from './notifications';
 import { initGlobalSearch } from './global-search';
 import { registerListSearchSuggest } from './list-search-suggest';
+import autoSubmit from '../components/auto-submit';
+import panel from '../components/panel';
+import sidebar from '../components/sidebar';
+import dropdown from '../components/dropdown';
+import copyValue from '../components/copy-value';
 
 window.Alpine = Alpine;
 registerListSearchSuggest(Alpine);
+Alpine.data('autoSubmit', autoSubmit);
+Alpine.data('panel', panel);
+Alpine.data('sidebar', sidebar);
+Alpine.data('dropdown', dropdown);
+Alpine.data('copyValue', copyValue);
 
 const MOBILE_BP = 768;
 

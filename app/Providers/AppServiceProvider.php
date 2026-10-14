@@ -168,6 +168,23 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configurePortalRateLimiting(): void
     {
+        RateLimiter::for('login', function (Request $request) {
+            $id = strtolower(trim((string) $request->input('email', '')));
+
+            return Limit::perMinute(5)->by($id.'|'.($request->ip() ?? 'unknown'));
+        });
+
+        RateLimiter::for('api-login', function (Request $request) {
+            $id = strtolower(trim((string) (
+                $request->input('uname')
+                ?? $request->input('device_id')
+                ?? $request->input('user_code')
+                ?? ''
+            )));
+
+            return Limit::perMinute(5)->by($id.'|'.($request->ip() ?? 'unknown'));
+        });
+
         RateLimiter::for('portal-auth', function (Request $request) {
             return Limit::perMinute(12)->by($request->ip() ?? 'unknown');
         });

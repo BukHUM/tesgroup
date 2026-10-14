@@ -63,10 +63,10 @@ Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
 
 // Public API routes (no authentication required)
 // รูปโปรไฟล์ mobile: อยู่ routes/web.php (signed URL) — ไม่ผ่าน HandleApiAuthentication
-Route::post('/auth/login', [AuthController::class, 'login']);
-Route::post('/auth/login-imei', [AuthController::class, 'loginImei']);
-Route::post('/auth/device-registration-request', [AuthController::class, 'submitDeviceRegistrationRequest']);
-Route::post('/auth/device-registration-status', [AuthController::class, 'deviceRegistrationStatus']);
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
+Route::post('/auth/login-imei', [AuthController::class, 'loginImei'])->middleware('throttle:api-login');
+Route::post('/auth/device-registration-request', [AuthController::class, 'submitDeviceRegistrationRequest'])->middleware('throttle:api-login');
+Route::post('/auth/device-registration-status', [AuthController::class, 'deviceRegistrationStatus'])->middleware('throttle:api-login');
 Route::get('/mobile/config/public', [MobileConfigController::class, 'publicConfig']);
 Route::get('/getdatetime', [MobileCollectionListController::class, 'getDateTimeServer']);
 

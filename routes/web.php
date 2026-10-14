@@ -88,12 +88,15 @@ Route::get('/', function () {
 
 // Authentication Routes
 Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [LoginController::class, 'login']);
+Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
+require __DIR__.'/preferences.php';
 
 // Protected Routes (require authentication)
 Route::middleware(['auth'])->group(function () {
     Route::get('/api/global-search', [GlobalSearchController::class, 'search'])->name('api.global-search');
+    Route::get('/search', [GlobalSearchController::class, 'index'])->name('search.index');
 
     Route::get('/hospitals/search', [HospitalController::class, 'search'])->middleware('web.permission:hospitals')->name('hospitals.search');
     Route::get('/factories/search', [FactoryController::class, 'search'])->middleware('web.permission:factories')->name('factories.search');

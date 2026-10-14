@@ -2,16 +2,18 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Actions\RecordLoginFailure;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use App\Models\User;
-use App\Models\AuditLog;
-use App\Support\AuditLogRecorder;
 
 class LoginController extends Controller
 {
+    private const GENERIC_AUTH_ERROR = 'รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง';
+
     /**
      * Show the login form.
      */
@@ -44,25 +46,19 @@ class LoginController extends Controller
 
         $user = User::findActiveByLoginIdentifier($identifier);
 
-        if (! $user) {
-            AuditLogRecorder::recordLoginFailed($identifier, 'ไม่พบผู้ใช้หรือบัญชีถูกปิดใช้งาน');
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+            app(RecordLoginFailure::class)->handle(
+                $identifier,
+                $user ? 'รหัสผ่านไม่ถูกต้อง' : 'ไม่พบผู้ใช้หรือบัญชีถูกปิดใช้งาน'
+            );
 
             return back()->withErrors([
-                'email' => 'ไม่พบผู้ใช้ในระบบหรือบัญชีถูกปิดใช้งาน',
-            ])->withInput($request->only('email', 'remember'));
-        }
-
-        // ตรวจสอบรหัสผ่าน
-        if (! Hash::check($credentials['password'], $user->password)) {
-            AuditLogRecorder::recordLoginFailed($identifier, 'รหัสผ่านไม่ถูกต้อง');
-
-            return back()->withErrors([
-                'password' => 'รหัสผ่านไม่ถูกต้อง',
+                'email' => self::GENERIC_AUTH_ERROR,
             ])->withInput($request->only('email', 'remember'));
         }
 
         if (! $user->canLoginWeb()) {
-            AuditLogRecorder::recordLoginFailed($identifier, 'ไม่ได้รับอนุญาตเข้าใช้งานผ่านเว็บ');
+            app(RecordLoginFailure::class)->handle($identifier, 'ไม่ได้รับอนุญาตเข้าใช้งานผ่านเว็บ');
 
             return back()->withErrors([
                 'email' => 'บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านเว็บ ตามบทบาทที่กำหนด',
@@ -96,8 +92,7 @@ class LoginController extends Controller
     public function logout(Request $request)
     {
         $user = Auth::user();
-        
-        // บันทึก audit log สำหรับการ logout
+
         if ($user) {
             AuditLog::logLogout($user->id, 'ออกจากระบบ');
         }

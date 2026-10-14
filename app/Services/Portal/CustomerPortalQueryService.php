@@ -265,15 +265,32 @@ class CustomerPortalQueryService
      */
     private function computeTabCounts(int $hospitalId): array
     {
-        $counts = array_fill_keys(array_keys(PortalTransactionTab::labels()), 0);
+        $today = now()->startOfDay()->toDateString();
+        $until = now()->startOfDay()->addMonths((int) config('portal.upcoming_months', 12))->toDateString();
 
-        foreach (array_keys(PortalTransactionTab::labels()) as $tab) {
-            $query = $this->scopedQuery($hospitalId);
-            $this->applyTabFilter($query, $tab);
-            $counts[$tab] = $query->count();
-        }
+        $open = '(customer_confirmed_at IS NULL OR hospital_checked_out_at IS NULL)';
+        $completed = '(customer_confirmed_at IS NOT NULL AND hospital_checked_out_at IS NOT NULL)';
+        $started = '(departure_started_at IS NOT NULL OR checked_in_at IS NOT NULL OR hospital_checked_out_at IS NOT NULL)';
+        $notStarted = '(departure_started_at IS NULL AND checked_in_at IS NULL AND hospital_checked_out_at IS NULL)';
 
-        return $counts;
+        $row = $this->scopedQuery($hospitalId)
+            ->selectRaw(
+                "SUM(CASE WHEN {$open} AND doc_date > ? AND doc_date <= ? THEN 1 ELSE 0 END) as upcoming_count,
+                 SUM(CASE WHEN {$open} AND doc_date = ? AND {$notStarted} THEN 1 ELSE 0 END) as pending_count,
+                 SUM(CASE WHEN {$open} AND doc_date <= ? AND {$started} THEN 1 ELSE 0 END) as in_progress_count,
+                 SUM(CASE WHEN {$open} AND backlog_resolved_at IS NULL AND doc_date < ? THEN 1 ELSE 0 END) as overdue_count,
+                 SUM(CASE WHEN {$completed} THEN 1 ELSE 0 END) as completed_count",
+                [$today, $until, $today, $today, $today],
+            )
+            ->first();
+
+        return [
+            PortalTransactionTab::UPCOMING => (int) ($row->upcoming_count ?? 0),
+            PortalTransactionTab::PENDING => (int) ($row->pending_count ?? 0),
+            PortalTransactionTab::IN_PROGRESS => (int) ($row->in_progress_count ?? 0),
+            PortalTransactionTab::OVERDUE => (int) ($row->overdue_count ?? 0),
+            PortalTransactionTab::COMPLETED => (int) ($row->completed_count ?? 0),
+        ];
     }
 
     public function paginatedForTab(

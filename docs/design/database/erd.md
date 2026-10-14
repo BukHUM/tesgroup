@@ -1,33 +1,37 @@
 # ERD
 
-Prefix ตาราง: `{{TABLE_PREFIX}}` — อัปเดตไฟล์นี้ทุกครั้งที่มี migration
+Prefix ตารางธุรกิจ: `tb_` (โดเมนหลัก) และ `corporate_` (CMS) — ดู [ADR-0001](../../decisions/ADR-0001-table-prefixes.md)
+
+เอกสารนี้ยังไม่ใช่ ERD ครบทุกตารางของ WTMS (มี 60+ ตาราง) — แหล่งความจริงของ schema คือ migrations ใน `database/migrations/` และ baseline ใน [`DATABASE_SCHEMA_AUDIT_BASELINE.md`](DATABASE_SCHEMA_AUDIT_BASELINE.md)
+
+อัปเดตเมื่อเพิ่มตาราง/FK สำคัญ
 
 ```mermaid
 erDiagram
-    crm_customers ||--o{ crm_orders : places
-    crm_orders ||--|{ crm_order_items : contains
-    crm_products ||--o{ crm_order_items : "sold as"
-    users ||--o{ crm_user_preferences : has
+    tb_user ||--o{ tb_user_preferences : has
+    tb_hospital ||--o{ tb_transaction : receives
+    tb_factory ||--o{ tb_transaction : disposes
+    tb_transaction ||--o{ tb_transaction_dtl : lines
+    tb_user ||--o{ tb_transaction : drives
 
-    crm_customers {
+    tb_user {
         bigint id PK
-        char public_id UK "ULID"
-        varchar name
-        varchar email UK
-        datetime created_at
+        varchar uname
+        varchar user_code
+        varchar email
+        tinyint inactive
     }
-    crm_orders {
+    tb_user_preferences {
         bigint id PK
-        char public_id UK
-        bigint customer_id FK
-        varchar status "enum OrderStatus"
-        decimal total_amount "15,2"
-        datetime created_at
-    }
-    crm_user_preferences {
-        bigint id PK
-        bigint user_id FK "users, cascade"
-        varchar key "unique(user_id,key)"
+        bigint user_id FK
+        varchar key
         json value
+    }
+    tb_transaction {
+        bigint id PK
+        bigint hospital_id FK
+        bigint factory_id FK
+        date doc_date
+        varchar tankcar
     }
 ```

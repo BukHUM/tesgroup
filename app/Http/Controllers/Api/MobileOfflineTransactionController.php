@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Http\Concerns\HandlesMobileIdempotency;
+use App\Http\Requests\StoreOfflineTransactionRequest;
 use App\Services\Mobile\OfflineTransactionIngestService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,28 +19,13 @@ class MobileOfflineTransactionController extends Controller
         private readonly OfflineTransactionIngestService $ingest,
     ) {}
 
-    public function create(Request $request): JsonResponse
+    public function create(StoreOfflineTransactionRequest $request): JsonResponse
     {
         if ($cached = $this->mobileIdempotencyCachedResponse($request)) {
             return response()->json($cached, 200);
         }
 
-        $request->validate([
-            'client_txn_id' => 'required|uuid',
-            'hospital_id' => 'required|integer|min:1',
-            'factory_id' => 'required|integer|min:1',
-            'driver_id' => 'required|integer|min:1',
-            'doc_date' => 'required|date',
-            'waste_type_id' => 'required|integer|min:1',
-            'tankcar' => 'nullable|in:N,Y,X',
-            'qty' => 'nullable|integer|min:0',
-            'car_id' => 'nullable|integer|min:0',
-            'route_parent_zone_id' => 'nullable|integer|min:1',
-            'is_emergency_origin' => 'nullable|boolean',
-            'workers' => 'nullable|array',
-        ]);
-
-        $result = $this->ingest->create($request->all(), (int) ($request->user()?->id ?? 0));
+        $result = $this->ingest->create($request->validated(), (int) ($request->user()?->id ?? 0));
         $payload = $this->payloadFromResult($result);
         if (($result['ok'] ?? false) === true) {
             $this->mobileIdempotencyStore($request, $payload);

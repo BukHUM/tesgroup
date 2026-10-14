@@ -38,7 +38,7 @@ class MobileAuthService
 
         try {
             if ($loginKey === null) {
-                $message = 'User not found';
+                $message = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
             } else {
                 $userModel = MyUser::query()
                     ->where(function ($query) use ($loginKey) {
@@ -48,12 +48,9 @@ class MobileAuthService
                     ->first();
             }
 
-            if (! $userModel) {
-                $message = 'User not found: '.$uname;
-            } elseif ((int) $userModel->inactive === 1) {
-                $message = 'User account is inactive';
-            } elseif (! Hash::check($password, $userModel->password)) {
-                $message = 'Invalid password for user: '.$uname;
+            if (! $userModel || (int) $userModel->inactive === 1 || ! Hash::check($password, $userModel->password ?? '')) {
+                $message = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+                $userModel = null;
             } elseif (! MobileLoginMode::allowsPassword($userModel->mobile_login_mode ?? MobileLoginMode::BOTH)) {
                 $message = 'บัญชีนี้ต้องเข้าสู่ระบบด้วยเครื่องที่ลงทะเบียนเท่านั้น';
             } else {
@@ -65,7 +62,8 @@ class MobileAuthService
                 }
             }
         } catch (\Throwable $e) {
-            $message = 'Login error: '.$e->getMessage();
+            $message = 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่';
+            report($e);
         }
 
         return [
