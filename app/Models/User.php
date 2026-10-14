@@ -7,9 +7,6 @@ use App\Models\Concerns\NormalizesUserIdentifiers;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
 use App\Support\UserIdentifierNormalizer;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Models\Contracts\HasName;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -17,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable implements FilamentUser, HasName
+class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, NormalizesUserIdentifiers, Notifiable, HasApiTokens;
@@ -513,20 +510,6 @@ class User extends Authenticatable implements FilamentUser, HasName
         }
 
         return false;
-    }
-
-    public function canAccessPanel(Panel $panel): bool
-    {
-        if ($panel->getId() !== 'cms') {
-            return false;
-        }
-
-        return $this->canLoginWeb() && $this->hasWebPermission('cms_access');
-    }
-
-    public function getFilamentName(): string
-    {
-        return (string) ($this->display_name ?: ($this->uname ?: ($this->email ?: 'User #'.$this->getKey())));
     }
 
     /**

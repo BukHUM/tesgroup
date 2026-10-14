@@ -49,19 +49,6 @@ return [
             'label' => 'แจ้งปัญหา / ขอฟีเจอร์',
             'permissions' => ['feedback', 'feedback_tickets', 'feedback_tickets_delete'],
         ],
-        'corporate_cms' => [
-            'label' => 'เว็บไซต์บริษัท (CMS)',
-            'description' => 'Filament — ข่าว FAQ พันธมิตร และใบติดต่อ',
-            'permissions' => [
-                'cms_access',
-                'cms_news',
-                'cms_faq',
-                'cms_partners',
-                'cms_leads',
-                'cms_publish',
-                'cms_settings',
-            ],
-        ],
     ],
 
     'definitions' => [
@@ -135,31 +122,6 @@ return [
         'feedback_tickets_delete' => [
             'label' => 'แจ้งปัญหา / ขอฟีเจอร์ — ลบคำขอถาวร',
             'hint' => 'ลบทั้งเคส (ข้อความ ไฟล์แนบ ประวัติ) — ควรจำกัดผู้ดูแลระบบ',
-        ],
-        'cms_access' => [
-            'label' => 'CMS — เข้าแผงจัดการ',
-            'hint' => 'เข้า Filament /cms ได้',
-        ],
-        'cms_news' => [
-            'label' => 'CMS — ข่าวสาร',
-            'hint' => 'สร้าง/แก้ไขข่าว',
-        ],
-        'cms_faq' => [
-            'label' => 'CMS — FAQ',
-        ],
-        'cms_partners' => [
-            'label' => 'CMS — พันธมิตร / โลโก้',
-        ],
-        'cms_leads' => [
-            'label' => 'CMS — ใบติดต่อ / ขอใบเสนอราคา',
-        ],
-        'cms_publish' => [
-            'label' => 'CMS — เผยแพร่เนื้อหา',
-            'hint' => 'เปลี่ยนสถานะเป็น published',
-        ],
-        'cms_settings' => [
-            'label' => 'CMS — ตั้งค่าเว็บไซต์',
-            'hint' => 'เบอร์ติดต่อ / override สถิติ',
         ],
     ],
 ];

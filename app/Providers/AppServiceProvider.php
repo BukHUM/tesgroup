@@ -13,7 +13,6 @@ use App\Policies\FeedbackTicketPolicy;
 use App\Models\FeedbackTicketAttachment;
 use App\Policies\FeedbackTicketAttachmentPolicy;
 use App\Observers\AuditableModelObserver;
-use App\Observers\CorporateCmsModelObserver;
 use App\Observers\TransactionObserver;
 use App\Models\Transaction;
 use Illuminate\Database\Eloquent\Model;
@@ -26,7 +25,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use App\Services\DeployInfoService;
-use App\Services\Corporate\CorporateSiteContentService;
 use App\View\Composers\PortalHeaderComposer;
 
 class AppServiceProvider extends ServiceProvider
@@ -105,39 +103,11 @@ class AppServiceProvider extends ServiceProvider
         $this->configureMobileAppLogging();
         $this->shareDeployInfoWithLayouts();
         $this->registerPortalViewComposers();
-        $this->registerCorporateViewComposers();
     }
 
     protected function registerPortalViewComposers(): void
     {
         View::composer('portal.partials.header', PortalHeaderComposer::class);
-    }
-
-    protected function registerCorporateViewComposers(): void
-    {
-        View::composer('corporate.*', function ($view): void {
-            try {
-                $content = app(CorporateSiteContentService::class);
-            } catch (\Throwable) {
-                return;
-            }
-
-            $data = $view->getData();
-            $defaults = [
-                'brand' => $content->brand(),
-                'contact' => $content->contact(),
-                'siteLogoUrl' => $content->logoUrl(),
-                'navItems' => $content->navItems(),
-                'searchEnabled' => $content->searchEnabled(),
-                'hero' => $content->hero(),
-            ];
-
-            foreach ($defaults as $key => $value) {
-                if (! array_key_exists($key, $data)) {
-                    $view->with($key, $value);
-                }
-            }
-        });
     }
 
     protected function shareDeployInfoWithLayouts(): void
@@ -198,9 +168,6 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by((string) $key);
         });
 
-        RateLimiter::for('corporate-contact', function (Request $request) {
-            return Limit::perMinute(6)->by($request->ip() ?? 'unknown');
-        });
     }
 
     /**
@@ -289,13 +256,5 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
-        $cmsObserver = CorporateCmsModelObserver::class;
-        foreach ([
-            \App\Models\Corporate\Post::class,
-            \App\Models\Corporate\Faq::class,
-            \App\Models\Corporate\Partner::class,
-        ] as $cmsModel) {
-            $cmsModel::observe($cmsObserver);
-        }
     }
 }

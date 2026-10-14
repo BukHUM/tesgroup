@@ -13,7 +13,7 @@ return [
     'table_prefix' => env('APP_TABLE_PREFIX', 'tb_'),
 
     // Additional allowed business prefixes (corporate CMS).
-    'allowed_table_prefixes' => ['tb_', 'corporate_'],
+    'allowed_table_prefixes' => ['tb_'],
 
     // Tables owned by Laravel / first-party packages — they keep their default names.
     'framework_tables' => [

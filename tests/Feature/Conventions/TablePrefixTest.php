@@ -13,7 +13,7 @@ use ReflectionClass;
 use Tests\TestCase;
 
 /**
- * Every project business table must use an allowed prefix (tb_ / corporate_).
+ * Every project business table must use an allowed prefix (tb_).
  * Laravel / first-party tables listed in config('project.framework_tables') are exempt.
  */
 final class TablePrefixTest extends TestCase

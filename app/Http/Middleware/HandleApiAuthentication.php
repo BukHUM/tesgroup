@@ -23,6 +23,7 @@ class HandleApiAuthentication
         'api/getdatetime',
         'api/line/webhook',
         'api/public/survey/*',
+        'api/public/corporate-stats/*',
         'api/transactions',
         'api/transactions/test',
         'api/test-user/*',

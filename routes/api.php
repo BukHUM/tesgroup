@@ -30,7 +30,9 @@ use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\WasteTypeController;
 use App\Http\Controllers\LineWebhookController;
+use App\Http\Controllers\Api\Public\CorporateStatsController;
 use App\Http\Controllers\PublicSurveyController;
+use App\Http\Middleware\EnsurePublicStatsToken;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -57,6 +59,14 @@ Route::options('/{any}', function () {
 Route::post('/public/survey/{token}', [PublicSurveyController::class, 'store'])
     ->where('token', '[A-Za-z0-9]+')
     ->name('survey.store');
+
+// Corporate website public stats (standalone corporate app — aggregates only)
+Route::middleware([EnsurePublicStatsToken::class, 'throttle:60,1'])->group(function () {
+    Route::get('/public/corporate-stats/summary', [CorporateStatsController::class, 'summary'])
+        ->name('api.public.corporate-stats.summary');
+    Route::get('/public/corporate-stats/operations', [CorporateStatsController::class, 'operations'])
+        ->name('api.public.corporate-stats.operations');
+});
 
 // LINE Messaging API webhook (no auth — signature verified in controller)
 Route::post('/line/webhook', [LineWebhookController::class, 'handle']);

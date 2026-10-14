@@ -8,10 +8,8 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/css/portal.css',
-                'resources/css/corporate.css',
                 'resources/js/app.js',
                 'resources/js/portal.js',
-                'resources/js/corporate.js',
                 'resources/js/pages/chart.js',
             ],
             refresh: true,

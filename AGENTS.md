@@ -10,7 +10,7 @@ Topic rules live in `.ai/rules/` and are synced into each tool's own folder by
 | Key | Value |
 |---|---|
 | Project name | `TES Group — Waste Transportation Management System` |
-| Table prefix | `tb_` (primary; also `corporate_` for CMS) — `APP_TABLE_PREFIX` in `.env` |
+| Table prefix | `tb_` — `APP_TABLE_PREFIX` in `.env` |
 | Stack | Laravel 13.x (PHP 8.3+), MariaDB 11.4 LTS+, Blade + Alpine.js, Tailwind CSS v4, Vite |
 | Locale / timezone | `th` / `Asia/Bangkok` |
 | Date display | Thai short date, Buddhist year: `29 ก.ย. 2569` |
