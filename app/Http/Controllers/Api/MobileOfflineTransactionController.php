@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Http\Concerns\HandlesMobileIdempotency;
 use App\Http\Requests\StoreOfflineTransactionRequest;
+use App\Http\Requests\StoreOfflineTransactionWeightsRequest;
 use App\Services\Mobile\OfflineTransactionIngestService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,21 +35,13 @@ class MobileOfflineTransactionController extends Controller
         return response()->json($payload, (int) ($result['http_status'] ?? 200));
     }
 
-    public function weights(Request $request, string $clientTxnId): JsonResponse
+    public function weights(StoreOfflineTransactionWeightsRequest $request, string $clientTxnId): JsonResponse
     {
         if ($cached = $this->mobileIdempotencyCachedResponse($request)) {
             return response()->json($cached, 200);
         }
 
-        $request->validate([
-            'bag_mode' => 'nullable|boolean',
-            'bag_count' => 'required_if:bag_mode,true|integer|min:1|max:999',
-            'total_weight_kg' => 'required_if:bag_mode,true|numeric|min:0.01|max:99999',
-            'lines' => 'required_unless:bag_mode,true|array',
-            'lines.*.qrcode' => 'required_with:lines|string',
-        ]);
-
-        $result = $this->ingest->saveWeights($clientTxnId, $request->all(), (int) ($request->user()?->id ?? 0));
+        $result = $this->ingest->saveWeights($clientTxnId, $request->validated(), (int) ($request->user()?->id ?? 0));
         $payload = $this->payloadFromResult($result);
         if (($result['ok'] ?? false) === true) {
             $this->mobileIdempotencyStore($request, $payload);
