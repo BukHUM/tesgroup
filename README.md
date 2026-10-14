@@ -1,275 +1,225 @@
-# ระบบจัดการการขนส่งมูลฝอย (TES Group - Waste Management System)
+# Laravel AI Rules Kit
 
-ระบบบริหารจัดการการขนส่งขยะมูลฝอยติดเชื้อแบบครบวงจร พัฒนาด้วยเทคโนโลยีเว็บ (Laravel) และแอปพลิเคชันมือถือ (Flutter) เพื่อเชื่อมโยงข้อมูลระหว่างโรงพยาบาล โรงกำจัดมูลฝอย และพนักงานขับรถขนส่งได้อย่างมีประสิทธิภาพ
+ชุดกฎและไฟล์ตั้งต้นสำหรับพัฒนาระบบ Laravel + MariaDB + Blade/Alpine ด้วย AI
+(Cursor, Claude Code, Google Antigravity, OpenAI Codex) ให้ทุกเครื่องมือทำงานตามมาตรฐานเดียวกัน
+นำไปใช้ซ้ำได้ทุกโปรเจกต์
 
----
-
-## 🚀 ฟีเจอร์หลัก (Web Application)
-
-### 🏥 ระบบโรงพยาบาล (Hospital Management)
-- จัดการข้อมูลพื้นฐานและพิกัดตำแหน่ง (ละติจูด, ลองติจูด) ของโรงพยาบาล
-- ตั้งค่าการแจ้งเตือนผ่านอีเมลตามประเภทเอกสาร (ตช.01/1 - ตช.05)
-- กำหนดประเภทการชำระเงินและข้อมูลสำหรับการออกเอกสาร
-
-### 🏭 ระบบโรงกำจัดมูลฝอย (Factory Management)
-- บันทึกและจัดการข้อมูลโรงกำจัดมูลฝอย รวมถึงสถานที่ตั้งและเบอร์ติดต่อ
-- จัดกลุ่มตามภูมิภาคและกำหนดพิกัดบนแผนที่
-
-### 📋 ระบบสัญญาจ้างและแผนงาน (Contracts & Plans)
-- บันทึกสัญญาจ้าง กำหนดปริมาณน้ำหนัก ระยะเวลา และเงื่อนไขการเก็บถัง
-- วางแผนการเข้าจัดเก็บล่วงหน้า ระบุวัน สัปดาห์ และมอบหมายพนักงานขับรถ
-- ระบบแจ้งเตือนเมื่อใกล้หมดสัญญาหรือน้ำหนักใกล้ครบกำหนด
-
-### 🚛 ระบบการขนส่ง (Transportation Management)
-- ติดตามสถานะการขนส่งแบบเรียลไทม์ (รอการขนส่ง, กำลังขนส่ง, เสร็จสิ้น, คงค้าง)
-- จัดการข้อมูลรถเก็บขน เครื่องชั่งน้ำหนัก ปริ๊นเตอร์ และถังมูลฝอย
-- บันทึกรายละเอียดการขนส่งจริงเทียบกับแผนงาน
-
-### 📱 ระบบ QR Code (Asset Tracking)
-- จัดการและสร้าง QR Code สำหรับถังมูลฝอยแต่ละใบ
-- ตรวจสอบสถานะการใช้งาน ประวัติการชำรุด และการซื้อถังใหม่
-
-### ⚙️ การตั้งค่าและดูแลระบบ (System & Support)
-- **การจัดการผู้ใช้:** กำหนดสิทธิ์ 5 ระดับ (Admin, Manager, Hospital, Factory, Driver)
-- **ตรวจสอบระบบ (System Health):** แดชบอร์ดตรวจสอบประสิทธิภาพเซิร์ฟเวอร์ ฐานข้อมูล และการใช้หน่วยความจำ
-- **แจ้งปัญหา (Feedback & Tickets):** ระบบให้ผู้ใช้แจ้งปัญหาการใช้งานหรือขอฟีเจอร์ใหม่ พร้อมแนบไฟล์ภาพได้
-- **รายงาน (Reports):** สรุปข้อมูลเชิงสถิติและการปฏิบัติงานรายเดือน
+> ไฟล์กฎสำหรับ AI เขียนเป็นภาษาอังกฤษ เพราะ AI ทำตามได้แม่นกว่า และตัวอักษรไทยกินพื้นที่ 3 ไบต์ต่อตัว
+> (Antigravity จำกัด 12,000 ตัวอักษรต่อไฟล์) ส่วนเอกสารสำหรับคน (README นี้และ `docs/`) เขียนเป็นภาษาไทย
+> และกฎกำหนดให้ AI ตอบผู้ใช้เป็นภาษาไทย
 
 ---
 
-## 📱 ฟีเจอร์หลัก (Mobile Application)
+## 1. สรุปกฎทั้งหมด (จาก requirement เดิม → อยู่ที่ไฟล์ไหน)
 
-แอปพลิเคชันสำหรับพนักงานขับรถและเจ้าหน้าที่ภาคสนาม เพื่อความสะดวกในการปฏิบัติงาน
+| # | Requirement | กฎที่ใช้จริง | ไฟล์ |
+|---|---|---|---|
+| 1 | เก็บเอกสารออกแบบและ mockup | `docs/` แยกโฟลเดอร์ย่อย (หัวข้อ 3) + template ทุกประเภท | `docs/`, `90-docs` |
+| 2 | Laravel + MariaDB | Laravel 13.x, PHP 8.3+, MariaDB 11.4 LTS+, `DB_CONNECTION=mariadb`, InnoDB, utf8mb4 | `AGENTS.md` §0, `20-database` |
+| 3 | ไฟล์กฎสำหรับ Cursor / Claude / Antigravity / Codex | แหล่งเดียว `.ai/rules/` → สคริปต์สร้างไฟล์ให้แต่ละเครื่องมือ | หัวข้อ 4 |
+| 4 | วันที่แบบไทย `29 ก.ย. 2569` | เก็บ ค.ศ. ใน DB, แสดงผ่าน `ThaiDate` เท่านั้น (+543), มี `@thaidate()` และ `->toThaiDate()` | `70-localization`, `app/Support/ThaiDate.php` |
+| 5 | โค้ดสะอาด ไม่ซ้ำ ใช้ซ้ำได้ | ค้นหาของเดิมก่อนเขียน, ใช้ซ้ำครั้งที่ 2 ต้องแยกเป็น Action/Query/Component, controller บาง, strict types | `10-architecture` |
+| 6 | DB ระดับมืออาชีพ | 3NF, FK จริงทุกความสัมพันธ์, index ตาม query, ห้าม N+1 / query ซ้ำ / query ช้า, EXPLAIN ทุก list, DECIMAL สำหรับเงิน, ไม่ใช้ ENUM | `20-database` |
+| 7 | มาตรฐาน OWASP | OWASP Top 10:2025 ครบ A01–A10 แปลงเป็นกฎ Laravel ที่ตรวจได้ + checklist | `30-security`, `docs/security/` |
+| 8 | Verify ทุกครั้งหลังเขียน | ชุดคำสั่งบังคับ (pint, phpstan, test, migrate:fresh, build, audit) + รายงาน verification | `AGENTS.md` §3, `80-testing` |
+| 9 | วิเคราะห์/วางแผนก่อนทำ ดูความซ้ำซ้อน | Workflow 6 ขั้น: เข้าใจ → วิเคราะห์ของเดิม → แผนทีละ step → mockup → ลงมือทีละขั้น → เอกสาร | `AGENTS.md` §2, `docs/plans/_TEMPLATE.md` |
+| 10 | API เร็วและปลอดภัย | `/api/v1`, Sanctum, Form Request + API Resource, rate limit, p95 < 300 ms, cache, queue | `40-api` |
+| 11 | UX/UI ใหม่ สะอาด ไม่ดูเป็น AI | โทนเรียบ 1 สีแบรนด์, token กลาง, รายการ "ห้ามใช้" ที่ทำให้ดูเป็น AI (gradient ม่วง, glass, emoji, การ์ด KPI สำเร็จรูป ฯลฯ) | `50-ui-ux`, `docs/design/ui/` |
+| 12 | รองรับทุกอุปกรณ์ ตารางดูได้ทุกจอ | คอลัมน์มี priority (primary/secondary/tertiary), จอ < 640px เปลี่ยนเป็น lite card list + drawer รายละเอียด | `50-ui-ux`, `<x-ui.table>` |
+| 13 | เว็บเร็วทั้งหน้าบ้านหลังบ้าน | งบประมาณชัดเจน: TTFB < 200 ms, ≤ 15 query/หน้า, LCP < 2.5 s, JS < 100 KB | `60-performance` |
+| 14 | Mockup ก่อนลงโค้ด | ห้ามเขียน Blade จนกว่า mockup จะอนุมัติ ต้องมี 3 ขนาดจอ + state ว่าง/โหลด/error | `AGENTS.md` กฎข้อ 2, `docs/mockups/` |
+| 15 | Prefix ทุกตาราง | `{prefix}{ชื่อตาราง}` เช่น `crm_orders`, ตาราง Laravel คงชื่อเดิม, มี test บังคับ | `20-database`, `TablePrefixTest` |
+| 16 | Alpine + Blade | Blade components + `Alpine.data()` แยกไฟล์, ไม่ใช้ jQuery | `50-ui-ux` |
+| 17 | ไม่แตะ Laravel core | ห้ามแก้ `vendor/`, ขยายผ่าน provider/macro/middleware, config โปรเจกต์อยู่ `config/project.php` | `10-architecture` |
+| 18 | Focus มีแค่ ring หรือ border อย่างเดียว | เลือก **ring อย่างเดียว** — สี border ไม่เปลี่ยนตอน focus (`.form-control`) | `50-ui-ux`, `ui-kit.css` |
+| 19 | Pagination 20 / 40 / 50 / 100 | `PerPage` whitelist (ค่าอื่นกลับเป็น 20), `paginateFromRequest()`, `<x-ui.pagination>` ภาษาไทย | `app/Support/PerPage.php` |
+| 20 | สรุปโฟลเดอร์ที่ใช้ | หัวข้อ 2 และ 3 | — |
+| 21 | Sidebar: เมนูหลักคลิกขยายเมนูย่อย, ค่าเริ่มต้นปิดทั้งหมด | กำหนดเมนูที่ `config/navigation.php` ที่เดียว, กลุ่มปิดหมด ยกเว้นกลุ่มของหน้าปัจจุบัน | `55-layout` → Sidebar navigation |
+| 22 | จำสถานะเมนูเฉพาะแต่ละคน login ใหม่ยังเหมือนเดิม | เก็บใน DB ตาราง `{prefix}user_preferences` ต่อผู้ใช้ (ไม่ใช้ localStorage) โหลด 1 query/request, render ฝั่ง server ไม่กระพริบ | `Navigation`, `UserPreferences`, `SidebarPreferenceTest` |
+| 23 | Sidebar ไม่มี scrollbar แต่เลื่อนได้ | utility `scrollbar-none` + `overflow-y-auto` (ล้อเมาส์/ทัช/คีย์บอร์ดยังใช้ได้) | `ui-kit.css` |
+| 24 | มีปุ่ม hamburger เปิด/ปิดเมนู / ย่อแล้วต้องเห็นไอคอน | จอ ≥ 1024px สลับเต็ม ↔ **แถบไอคอน** (ไม่ซ่อนหมด, จำต่อผู้ใช้): tooltip ชื่อเมนู, คลิกไอคอนกลุ่มเปิด flyout รายการย่อย · จอเล็กเป็น drawer + overlay ปิดด้วย Esc | `components/layouts/app.blade.php` |
+| 25 | หน้าย่อย (เช่น ตั้งค่า) แบ่ง section เป็นแถบ | `<x-ui.tabs>` เลือกด้วย `?tab=` (whitelist), โหลดเฉพาะแถบที่เปิด, จอเล็กเลื่อนแถบได้ไม่มี scrollbar | `50-ui-ux` → Settings & multi-section pages |
+| 26 | section ย่อยไม่ใช้แถบ แต่เป็นการ์ดย่อ/ขยายได้ ค่าเริ่มต้นย่อ จำสถานะล่าสุด | `<x-ui.panel>` จำต่อผู้ใช้ในตาราง `user_preferences` (key `panels`), มี error แล้วเปิดเอง, badge สถานะเห็นแม้ย่อ | `PanelState`, `PanelPreferenceTest` |
+| 27 | Hint ทุกส่วนงาน + ลิงก์ไปเอา API key | `<x-ui.hint>`: ทำไม → ลิงก์ทางการ (`config/external_links.php` เช่น Google Cloud Console, LINE Developers) → ขั้นตอน → ค่าที่ต้องคัดลอกกลับ (`<x-ui.copy-field>`) | `50-ui-ux`, `hint.blade.php` |
+| 28 | `docs/credentials/` เก็บ credential แต่ไม่ขึ้น git | `.gitignore` ในโฟลเดอร์ (`*`) + บรรทัดใน root `.gitignore` (`.gitignore.kit`) กัน 2 ชั้น, AI ห้ามอ่าน/คัดลอก (`.cursorignore`, `.aiexclude`, `.claude/settings.json`), มีคำสั่งตรวจก่อน commit | `90-docs`, `docs/credentials/README.md` |
+| 29 | เนื้อหาหลักต้องไม่แคบ ชิดขวาตรงกับ header | `<main>` ไม่มี `mx-auto max-w-*`, header + main ใช้ `.page-gutter` เดียวกัน, จำกัดความกว้างเฉพาะช่องกรอก/ข้อความยาว | `55-layout` → App shell width, `UserMenuTest` |
+| 30 | เมนูโปรไฟล์ผู้ใช้มุมขวาบน ไม่มีออกจากระบบใน sidebar | `<x-user-menu>` + `config/user_menu.php` (โปรไฟล์, เปลี่ยนรหัสผ่าน, 2FA, ออกจากระบบแบบ POST), รองรับคีย์บอร์ด | `55-layout` → User menu, `dropdown.js` |
 
-- **เข้าสู่ระบบ:** ยืนยันตัวตนสำหรับพนักงานขับรถ
-- **รายการงานประจำวัน:** ดูแผนการขนส่งและเส้นทางที่ได้รับมอบหมาย
-- **สแกน QR Code:** สแกนถังมูลฝอยเพื่อบันทึกการรับ-ส่งถัง
-- **บันทึกน้ำหนัก:** เชื่อมต่อและกรอกข้อมูลน้ำหนักขยะที่จุดรับ
-- **Check-in / Check-out:** บันทึกเวลาและพิกัดเมื่อถึงโรงพยาบาลและโรงกำจัด
-- **ลายเซ็นอิเล็กทรอนิกส์:** ลูกค้าสามารถเซ็นยืนยันการรับส่งผ่านแอปพลิเคชันได้ทันที
+## 2. โครงสร้างของ kit
 
----
+```
+.
+├── AGENTS.md                      ← กฎหลัก (ทุกเครื่องมืออ่าน) — แก้ส่วน "Project facts" ต่อโปรเจกต์
+├── CLAUDE.md                      ← @AGENTS.md + ข้อเฉพาะ Claude Code
+├── .gitignore.kit                 ← บรรทัดที่ต้องเพิ่มใน .gitignore ของโปรเจกต์ (docs/credentials)
+├── .cursorignore  .aiexclude      ← กัน AI อ่าน docs/credentials และ .env
+├── .claude/settings.json          ← deny Read/Edit docs/credentials/** และ .env
+├── .ai/rules/                     ← ★ แหล่งกฎรายหัวข้อ (แก้ที่นี่ที่เดียว)
+│   ├── 10-architecture.md   20-database.md    30-security.md
+│   ├── 40-api.md            50-ui-ux.md       55-layout.md      60-performance.md
+│   └── 70-localization.md   80-testing.md     90-docs.md
+├── .cursor/rules/*.mdc            ← สร้างอัตโนมัติ (Cursor)
+├── .claude/rules/*.md             ← สร้างอัตโนมัติ (Claude Code)
+├── .agents/rules/*.md             ← สร้างอัตโนมัติ (Antigravity)
+├── scripts/sync-ai-rules.php      ← สคริปต์ sync กฎ (+ --check สำหรับ CI)
+├── scripts/sync-mockup-css.php    ← คัดลอก ui-kit.css เข้า mockup (+ --check)
+├── config/project.php             ← prefix, page size, query monitor
+├── config/navigation.php          ← เมนู sidebar (ที่เดียว)
+├── config/user_menu.php           ← รายการเมนูผู้ใช้มุมขวาบน
+├── config/external_links.php      ← ลิงก์ทางการสำหรับ hint (Google Cloud, LINE Developers …)
+├── database/migrations/…create_user_preferences_table.php
+├── routes/preferences.php         ← PATCH /preferences/sidebar
+├── app/
+│   ├── Providers/ProjectServiceProvider.php   ← strict mode, macro วันที่ไทย, pagination, password policy
+│   ├── Support/ThaiDate.php  PerPage.php  QueryMonitor.php
+│   ├── Support/Navigation.php  UserPreferences.php   ← สร้างเมนู + จำสถานะต่อผู้ใช้
+│   ├── Support/PanelState.php  TabSelection.php      ← panel ย่อ/ขยาย + แถบ
+│   ├── View/Components/Ui/Panel.php
+│   ├── Models/UserPreference.php
+│   ├── Http/Controllers/SidebarPreferenceController.php  Http/Requests/UpdateSidebarPreferenceRequest.php
+│   ├── Http/Middleware/SecurityHeaders.php    ← CSP, HSTS, nosniff ฯลฯ
+│   └── View/TablePriority.php                 ← class ซ่อน/แสดงคอลัมน์ตามจอ
+├── resources/
+│   ├── css/ui-kit.css             ← design token + .form-control (ring อย่างเดียว) + .btn
+│   ├── js/components/auto-submit.js  sidebar.js  panel.js  copy-value.js  dropdown.js
+│   ├── js/lib/patch-json.js
+│   └── views/components/
+│       ├── layouts/app.blade.php  ← app shell: top bar + hamburger + sidebar
+│       ├── sidebar.blade.php
+│       ├── user-menu.blade.php    ← avatar + dropdown (โปรไฟล์ … ออกจากระบบ)
+│       └── ui/                    ← input, table, th, td, pagination, per-page, icon, tabs, panel, hint, external-link, copy-field
+├── tests/
+│   ├── Concerns/AssertsQueries.php            ← assertNoDuplicateQueries(), assertQueryCountAtMost()
+│   └── Feature/{Conventions,Support,Navigation,Ui}/  ← TablePrefixTest, ThaiDateTest, PerPageTest, SidebarPreferenceTest, NavigationConfigTest, PanelPreferenceTest
+└── docs/                          ← หัวข้อ 3
+```
 
-## 🛠 เทคโนโลยีที่ใช้
+## 3. โครงสร้าง `docs/`
 
-**Web Application (Backend & Frontend):**
-- Laravel Framework (PHP)
-- MySQL Database
-- Vue.js + Quasar Framework (บางส่วน)
-- Tailwind CSS v4 & Alpine.js (UI & Components)
-- Chart.js & SweetAlert2
+```
+docs/
+├── README.md                     สารบัญเอกสาร
+├── requirements/                 ความต้องการ 1 ไฟล์/ฟีเจอร์  (REQ-001-*.md, มี _TEMPLATE.md)
+├── plans/                        ผลวิเคราะห์ของเดิม + แผนทีละขั้น (YYYY-MM-DD-*.md, มี _TEMPLATE.md)
+├── mockups/
+│   ├── _shared/template.html     ต้นแบบ app shell + sidebar + หน้า list (ตาราง responsive + lite list + pagination)
+│   ├── _shared/settings.html     ต้นแบบหน้าตั้งค่า (แถบ + panel ย่อ/ขยาย + hint + ลิงก์)
+│   └── <feature>/                mockup ของแต่ละฟีเจอร์ + README (ผู้อนุมัติ/วันที่)
+├── design/
+│   ├── architecture.md           stack, โมดูล, layer, integration
+│   ├── database/                 erd.md (Mermaid), data-dictionary.md
+│   ├── api/                      api-v1.md หรือ openapi.yaml
+│   └── ui/                       design-system.md (token, component, สิ่งที่ห้ามใช้)
+├── decisions/                    ADR — เหตุผลการตัดสินใจทางเทคนิค
+├── security/                     threat-model.md, owasp-checklist.md
+├── ops/                          environments, deployment, runbook, backup-restore, monitoring
+├── qa/                           test-plan.md, verification-log/
+├── credentials/                  ⚠ เฉพาะบนเครื่อง ไม่ขึ้น git — API key / secret / service account (มี README + .gitignore ของตัวเอง)
+└── changelog.md
+```
 
-**Mobile Application:**
-- Flutter (Dart)
-- RESTful API (เชื่อมต่อกับ Backend Laravel)
+## 4. ไฟล์กฎของแต่ละเครื่องมือ
 
----
+| เครื่องมือ | อ่านอะไร | หมายเหตุ |
+|---|---|---|
+| **Codex** | `AGENTS.md` | AGENTS.md สั่งให้เปิด `.ai/rules/<หัวข้อ>.md` ก่อนทำงานในส่วนนั้น |
+| **Cursor** | `AGENTS.md` + `.cursor/rules/*.mdc` | โหลดตาม `globs` ของไฟล์ที่กำลังแก้ |
+| **Claude Code** | `CLAUDE.md` (import `@AGENTS.md`) + `.claude/rules/*.md` | โหลดตาม `paths` |
+| **Antigravity** | `AGENTS.md` + `.agents/rules/*.md` | `trigger: model_decision` — agent เปิดอ่านเมื่อตรงกับ description |
 
-## 🚀 การติดตั้งและใช้งานระบบ
-
-### ส่วนที่ 1: Web Application (Laravel)
-
-**ความต้องการของระบบ:** PHP 8.3+ (แนะนำ 8.4), Composer, Node.js, MySQL
-
-1. **Clone Repository:**
-   ```bash
-   git clone [repository-url]
-   cd tesgroup
-   ```
-
-2. **ติดตั้ง Dependencies:**
-   ```bash
-   composer install
-   npm install
-   ```
-
-3. **ตั้งค่า Environment:**
-   ```bash
-   cp .env.example .env
-   php artisan key:generate
-   ```
-   *อย่าลืมเข้าไปแก้ไขการเชื่อมต่อฐานข้อมูล (`DB_*`) และกำหนด `APP_URL` ในไฟล์ `.env`*
-
-4. **สร้างฐานข้อมูลและข้อมูลทดสอบ (เฉพาะเครื่อง dev — ห้ามใช้บน production):**
-   ```bash
-   php artisan migrate:fresh --seed
-   ```
-   บน production หลัง `git pull` ใช้ `migrate:check-pending` แล้ว `migrate --force` — ดู [docs/PRODUCTION_MIGRATE.md](docs/PRODUCTION_MIGRATE.md)
-
-5. **คอมไพล์ Assets:**
-   ```bash
-   npm run build
-   ```
-
-6. **เชื่อมโฟลเดอร์ public กับไฟล์อัปโหลด (สำคัญ):**
-   ```bash
-   php artisan storage:link
-   ```
-   คำสั่งนี้สร้าง **symlink** `public/storage` ชี้ไปที่ `storage/app/public` เพื่อให้ URL แบบ `/storage/...` (เช่น รูปถัง หรือ path ที่ใช้ `asset('storage/...')`) โหลดได้จากเว็บเซิร์ฟเวอร์
-
-7. **เริ่มรันเซิร์ฟเวอร์:**
-   ```bash
-   php artisan serve
-   ```
-   *เข้าใช้งานผ่านเว็บบราวเซอร์ที่ `http://localhost:8000`*
-
-### รัน PHP / Artisan บนเซิร์ฟเวอร์ (staging / production)
-
-บนเซิร์ฟเวอร์บางแห่งคำสั่ง `php` ใน shell ชี้ไปเวอร์ชันเก่า (เช่น 8.2) ในขณะที่โปรเจกต์ต้องการ **PHP 8.3+** (หรือ lock ใน `vendor` อาจกำหนด **≥ 8.4**) — ถ้ารัน `php artisan ...` แล้วเจอ error จาก `vendor/composer/platform_check.php` ให้ใช้ **binary ของ PHP เวอร์ชันที่ติดตั้งไว้** แทน
-
-#### 1) หา path ของ PHP ที่ต้องการ
+**การแก้กฎ:** แก้ที่ `AGENTS.md` หรือ `.ai/rules/*.md` เท่านั้น แล้วรัน
 
 ```bash
-# aaPanel / 宝塔 มักติดตั้งหลายเวอร์ชันใต้ /www/server/php/
-ls -la /www/server/php/*/bin/php
-
-/www/server/php/84/bin/php -v
+php scripts/sync-ai-rules.php          # สร้าง/อัปเดตไฟล์ของ Cursor, Claude, Antigravity
+php scripts/sync-ai-rules.php --check  # ใช้ใน CI — fail ถ้าไฟล์ที่สร้างไม่ตรงกับต้นฉบับ
 ```
 
-#### 2) รัน Artisan ด้วย PHP 8.4
+## 5. วิธีติดตั้งในโปรเจกต์ใหม่
+
+Rules ของโปรเจกต์นี้อยู่ที่ root แล้ว (`AGENTS.md`, `.ai/rules/`, `.gitignore.kit`) — ไม่ต้องคัดลอกโฟลเดอร์ `laravel-ai-rules-kit` ซ้ำ
 
 ```bash
-cd /www/wwwroot/staging.wtms.thaien.co.th   # เปลี่ยนเป็น path โปรเจกต์จริง
-
-/www/server/php/84/bin/php artisan cache:clear
-/www/server/php/84/bin/php artisan config:clear
-/www/server/php/84/bin/php artisan optimize:clear
-/www/server/php/84/bin/php artisan migrate:check-pending
-/www/server/php/84/bin/php artisan migrate --force
-/www/server/php/84/bin/php artisan storage:link
+laravel new my-project        # หรือ composer create-project laravel/laravel my-project
+cd my-project
+# คัดลอกเฉพาะไฟล์กฎจากโปรเจกต์ต้นแบบ (AGENTS.md, .ai/, scripts/sync-ai-rules.php, docs/ skeleton ฯลฯ)
+# แล้วรวมกฎ credentials เข้า .gitignore:
+cat .gitignore.kit >> .gitignore && rm .gitignore.kit
+git check-ignore -q docs/credentials/probe.txt && echo "credentials ignored OK"
 ```
+> ถ้าโปรเจกต์มี `.claude/settings.json`, `.cursorignore` หรือ `.aiexclude` อยู่แล้ว ให้รวมบรรทัด deny ของ credentials เข้าไปเอง
 
-ตั้งตัวแปรช่วย (ใน session ปัจจุบัน):
-
-```bash
-export PHP=/www/server/php/84/bin/php
-$PHP artisan cache:clear
-```
-
-#### 3) รัน Composer ด้วย PHP เวอร์ชันเดียวกัน
-
-```bash
-cd /path/to/tesgroup
-/www/server/php/84/bin/php $(which composer) install --no-dev --optimize-autoloader
-```
-
-อย่ารัน `composer install` ด้วย `php` 8.2 ถ้า lock ต้องการ 8.4 — จะติด platform check เหมือน `artisan`
-
-#### 4) ตั้งเว็บไซต์ให้ใช้ PHP-FPM 8.4 (aaPanel)
-
-CLI ใช้ 8.4 แล้ว แต่ถ้า **Nginx + PHP-FPM ยังเป็น 8.2** หน้าเว็บอาจ error ได้:
-
-1. **Website** → เลือกโดเมน (เช่น `staging.wtms.thaien.co.th`)
-2. **PHP Version** → เลือก **PHP 8.4**
-3. บันทึก แล้ว **Restart PHP 8.4** (และ Nginx ตามความจำเป็น)
-
-ถ้ายังไม่มี PHP 8.4 ในแผงควบคุม → **App Store → PHP 8.4 → Install** ก่อน
-
-#### 5) สคริปต์ deploy ตัวอย่าง
-
-```bash
-#!/bin/bash
-set -e
-PHP=/www/server/php/84/bin/php
-APP=/www/wwwroot/staging.wtms.thaien.co.th
-
-cd "$APP"
-$PHP artisan down || true
-$PHP $(which composer) install --no-dev --optimize-autoloader
-$PHP artisan migrate --force
-$PHP artisan storage:link || true
-$PHP artisan optimize:clear
-$PHP artisan config:cache
-$PHP artisan route:cache
-$PHP artisan view:cache
-$PHP artisan up
-```
-
-### ส่วนที่ 2: Mobile Application (Flutter)
-
-**ความต้องการของระบบ:** Flutter SDK, Android Studio / Xcode
-
-1. **เข้าไปที่โฟลเดอร์ Mobile App:**
-   ```bash
-   cd mobile_app
+1. **ตั้งค่าโปรเจกต์** — แทนที่ `{{PROJECT_NAME}}` และ `{{TABLE_PREFIX}}` ใน `AGENTS.md`, `docs/` แล้วเพิ่มใน `.env`
+   ```dotenv
+   APP_LOCALE=th
+   APP_FALLBACK_LOCALE=en
+   APP_TIMEZONE=Asia/Bangkok
+   APP_TABLE_PREFIX=crm_
+   DB_CONNECTION=mariadb
    ```
-
-2. **ติดตั้ง Packages:**
-   ```bash
-   flutter pub get
+2. **ลงทะเบียน provider** — เพิ่ม `App\Providers\ProjectServiceProvider::class` ใน `bootstrap/providers.php`
+3. **Security headers** — ใน `bootstrap/app.php`
+   ```php
+   ->withMiddleware(function (Middleware $middleware): void {
+       $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
+   })
    ```
-
-3. **ตั้งค่า API Endpoint:**
-   ตรวจสอบและแก้ไขไฟล์ตั้งค่าในแอปให้ชี้ไปยัง `APP_URL` ของเซิร์ฟเวอร์ Laravel (เช่น ในโฟลเดอร์ `lib/config` หรือ `lib/constants.dart`)
-
-4. **รันแอปพลิเคชัน:**
-   ```bash
-   flutter run
+4. **CSS** — ใน `resources/css/app.css` ต่อจาก `@import "tailwindcss";` เพิ่ม `@import "./ui-kit.css";`
+5. **Alpine** — `npm i @alpinejs/csp` แล้วใน `resources/js/app.js`
+   ```js
+   import Alpine from '@alpinejs/csp'
+   import autoSubmit from './components/auto-submit'
+   import sidebar from './components/sidebar'
+   import panel from './components/panel'
+   import copyValue from './components/copy-value'
+   import dropdown from './components/dropdown'
+   Alpine.data('autoSubmit', autoSubmit)
+   Alpine.data('sidebar', sidebar)
+   Alpine.data('panel', panel)
+   Alpine.data('copyValue', copyValue)
+   Alpine.data('dropdown', dropdown)
+   window.Alpine = Alpine
+   Alpine.start()
    ```
+6. **Sidebar** — เพิ่ม `require __DIR__.'/preferences.php';` ใน `routes/web.php`, แก้เมนูใน `config/navigation.php`,
+   ติดตั้งไอคอน `composer require mallardduck/blade-lucide-icons`, แล้ว `php artisan migrate`
+   (อย่าลืมแทน `{{TABLE_PREFIX}}` ใน migration และ `app/Models/UserPreference.php`) — หน้าที่ login แล้วใช้ `<x-layouts.app>`
+7. **ฟอนต์** — self-host `IBM Plex Sans Thai` (เช่น `npm i @fontsource/ibm-plex-sans-thai`)
+8. **เครื่องมือตรวจสอบ** — `composer require --dev larastan/larastan barryvdh/laravel-debugbar` แล้วสร้าง `phpstan.neon` (level 6)
+9. **ทดสอบบน MariaDB** — ตั้ง `DB_DATABASE=<ชื่อ>_testing` ใน `phpunit.xml` แล้วรัน `php artisan test`
+10. **Sync กฎ** — `php scripts/sync-ai-rules.php` และ `php scripts/sync-mockup-css.php` ใส่ `--check` ทั้งคู่ใน CI
 
----
+## 6. ตัวอย่างการใช้งาน
 
-## 📂 ไฟล์อัปโหลดและ `storage:link` (local / staging / production)
+```php
+// Model — ระบุตารางพร้อม prefix เสมอ
+protected $table = 'crm_orders';
 
-ไฟล์ที่บันทึกผ่าน Laravel disk `public` จะอยู่ที่ **`storage/app/public`** แต่เบราว์เซอร์เข้าถึงผ่าน **`https://โดเมนของคุณ/storage/...`** ซึ่งอ่านจากโฟลเดอร์ **`public/storage`** เท่านั้น
-
-### รันคำสั่งนี้เมื่อไหร่
-
-รันจาก root ของโปรเจกต์ (โฟลเดอร์เดียวกับ `artisan`):
-
-```bash
-php artisan storage:link
+// Controller — pagination ตามกฎ (20/40/50/100)
+$orders = Order::query()
+    ->select(['id', 'public_id', 'customer_id', 'status', 'total_amount', 'created_at'])
+    ->with('customer:id,name')
+    ->latest()
+    ->paginateFromRequest();
 ```
 
-ควรรันเมื่อ:
+```blade
+<x-ui.input name="email" label="อีเมล" type="email" required />
 
-- ติดตั้งโปรเจกต์ครั้งแรกหลัง `git clone`
-- deploy ขึ้นเซิร์ฟเวอร์ใหม่หรือ release ใหม่ ถ้า **`public/storage` ยังไม่มี** หรือไม่ใช่ symlink ที่ชี้ถูกต้อง
-- พบอาการ **HTTP 404** เมื่อเปิด URL ลักษณะ `.../storage/user_avatars/...` หรือรูปอื่นที่เก็บใต้ `storage/app/public` แต่โหลดไม่ได้
+<td>@thaidate($order->created_at)</td>          {{-- 29 ก.ย. 2569 --}}
+<td>{{ $order->approved_at?->toThaiDateTime() }}</td>   {{-- 29 ก.ย. 2569 14:30 น. --}}
 
-ถ้า symlink มีอยู่แล้ว Laravel จะถามหรือข้ามได้ตามเวอร์ชัน — ไม่ทำให้ไฟล์เดิมหาย
-
-### ถ้ายัง 404 หลังรันแล้ว
-
-- ตรวจว่าไฟล์มีจริงใน `storage/app/public/...` บนเครื่องที่รันแอป
-- บน nginx ตรวจว่าไม่ได้ตั้งค่าที่ **ห้ามตาม symbolic link** (เช่น `disable_symlinks` ใน context ที่กระทบ `public/`)
-- หลัง deploy โค้ดใหม่ ถ้าใช้ OPcache แนะนำรีสตาร์ท PHP-FPM แล้วรัน `php artisan optimize:clear` ตามความจำเป็น (บน staging/production ใช้ path PHP 8.4 ตามหัวข้อ **รัน PHP / Artisan บนเซิร์ฟเวอร์** ด้านบน)
-
-### รูปโปรไฟล์ผู้ใช้ (`user_avatars/`)
-
-ในโค้ดปัจจุบัน รูปโปรไฟล์บางกรณีอาจถูกส่งผ่าน route ภายในแอป (ไม่ผ่าน `/storage/...` โดยตรง) เพื่อลดการพึ่ง symlink แต่ฟีเจอร์อื่นที่ยังใช้ `asset('storage/...')` ยังต้องมี **`php artisan storage:link`** บนเซิร์ฟเวอร์จริงอยู่ดี
-
----
-
-## 👤 บัญชีผู้ใช้ทดสอบ
-
-เมื่อรัน `--seed` สำเร็จ ระบบจะสร้างบัญชีทดสอบดังนี้ (รหัสผ่านสำหรับทุกบัญชีคือ `password`):
-
-1. **Admin** - `admin@tesgroup.com`
-2. **Manager** - `manager@tesgroup.com`
-3. **Hospital Staff** - `hospital@tesgroup.com`
-4. **Factory Staff** - `factory@tesgroup.com`
-5. **Driver** - `driver@tesgroup.com`
-
----
-
-## 📁 โครงสร้างโปรเจกต์โดยสังเขป
-
-```text
-tesgroup/
-├── app/                  # ลอจิกหลักของ Web App (Controllers, Models, Policies)
-├── database/             # โครงสร้างฐานข้อมูล (Migrations, Seeders)
-├── mobile_app/           # โค้ดแอปพลิเคชันมือถือ (Flutter)
-├── public/               # ไฟล์สาธารณะ (Images, CSS, JS, Favicon)
-├── resources/            # ส่วนของ UI (Blade Views, CSS, JS)
-├── routes/               # เส้นทาง API และ Web
-└── tests/                # สคริปต์การทดสอบระบบ
+<x-ui.pagination :paginator="$orders" />
 ```
 
----
+## 7. ค่าที่ kit เลือกให้ (ปรับได้)
 
-## 🤝 การมีส่วนร่วมและการสนับสนุน
-
-หากพบปัญหาการใช้งานหรือต้องการเสนอแนะฟีเจอร์ สามารถใช้งานเมนู **"แจ้งปัญหา / ขอฟีเจอร์"** ภายในระบบเว็บได้โดยตรง หรือติดต่อทีมงานผู้พัฒนา TES Group
-
-**License:** MIT License
+- Focus: เลือก **ring** (ไม่เปลี่ยน border) เพราะไม่ทำให้ layout ขยับ และเห็นชัดกว่า
+- สีแบรนด์เริ่มต้น: teal เข้ม `#1f6f67` — เปลี่ยนใน `ui-kit.css` ที่เดียว
+- Timezone ของแอป `Asia/Bangkok` (ไทยไม่มี daylight saving) — API ส่ง ISO 8601 พร้อม `+07:00`
+- ID สาธารณะใช้ ULID (`public_id`) ไม่เปิดเผย auto-increment ID ใน URL
+- Tailwind CSS v4 (Laravel skeleton มาให้แล้ว) — requirement ไม่ได้ระบุ CSS framework
+- Sidebar: กลุ่มที่มีหน้าปัจจุบันเปิดให้อัตโนมัติ (เพื่อให้เห็นเมนูที่กำลังใช้) กลุ่มอื่นปิดตามค่าเริ่มต้น/ตามที่ผู้ใช้เคยเลือก
+- จอเล็กกว่า 1024px ไม่จำสถานะเปิด drawer (เปิดเมื่อกดเท่านั้น) แต่ยังจำกลุ่มที่ขยาย
+- ไอคอนในเมนูใช้ SVG (Lucide) แทน emoji ตามกฎ "ไม่ดูเป็น AI"
+- หน้าตั้งค่า: แถบไม่ได้จำต่อผู้ใช้ (ใช้ URL `?tab=` แทน เพื่อให้แชร์ลิงก์ได้) ส่วน panel จำต่อผู้ใช้
+- ค่า secret (API key, channel secret) ไม่แสดงซ้ำ แสดงเป็น "ตั้งค่าแล้ว" และเว้นว่าง = ไม่เปลี่ยน

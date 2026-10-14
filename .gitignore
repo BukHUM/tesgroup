@@ -25,10 +25,14 @@ yarn-error.log*
 .vscode/
 .idea/
 
+# Local credentials (docs/credentials/README.md explains the rules)
+/docs/credentials/*
+!/docs/credentials/.gitignore
+!/docs/credentials/README.md
+
 # Large backup files
 *.sql
 !tesgroup_db_structure.sql
-docs/staging_wtms_tha.sql
 backup_*.sql
 *.dump
 

@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mockup · รายการใบสั่งซื้อ</title>
+    <!-- Mockup only: CDN builds. The app uses Vite + resources/css/ui-kit.css (same tokens). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+    <style type="text/tailwindcss">
+        /* Generated from resources/css/ui-kit.css by scripts/sync-mockup-css.php — do not edit inside the markers. */
+        /* ui-kit:start */
+/*
+ * UI kit tokens + component classes (Tailwind CSS v4).
+ * In resources/css/app.css, after `@import "tailwindcss";` add:  @import "./ui-kit.css";
+ * Change tokens here only — never hard-code colours in views.
+ */
+
+@theme {
+    --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+
+    /* One brand colour (deep teal). Replace per project. */
+    --color-brand-50: #eef7f6;
+    --color-brand-100: #d5ecea;
+    --color-brand-500: #2a8a80;
+    --color-brand-600: #1f6f67;
+    --color-brand-700: #195a54;
+
+    /* Neutrals */
+    --color-ink-400: #a1a1aa;
+    --color-ink-500: #71717a;
+    --color-ink-600: #52525b;
+    --color-ink-700: #3f3f46;
+    --color-ink-800: #27272a;
+    --color-ink-900: #18181b;
+    --color-line: #e4e4e7;
+    --color-line-strong: #d4d4d8;
+    --color-surface: #ffffff;
+    --color-surface-muted: #f7f7f8;
+
+    /* Semantic */
+    --color-success-600: #15803d;
+    --color-warning-600: #b45309;
+    --color-danger-500: #e5484d;
+    --color-danger-600: #c62a2f;
+    --color-info-600: #1d4ed8;
+}
+
+@layer base {
+    body {
+        @apply bg-surface-muted font-sans text-[15px] leading-relaxed text-ink-800 antialiased;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .form-label {
+        @apply block text-sm font-medium text-ink-700;
+    }
+
+    .form-hint {
+        @apply text-xs text-ink-500;
+    }
+
+    .form-error {
+        @apply text-xs text-danger-600;
+    }
+
+    /* ONE focus indicator: ring only. The border colour is identical before and after focus. */
+    .form-control {
+        @apply block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink-900 outline-none transition-shadow duration-150 placeholder:text-ink-400;
+    }
+
+    .form-control:focus {
+        @apply border-line-strong ring-2 ring-brand-600/30;
+    }
+
+    .form-control:disabled {
+        @apply cursor-not-allowed bg-surface-muted text-ink-500;
+    }
+
+    .form-control-invalid,
+    .form-control-invalid:focus {
+        @apply border-danger-500;
+    }
+
+    .form-control-invalid:focus {
+        @apply ring-danger-600/20;
+    }
+
+    .btn {
+        @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply bg-brand-600 text-white hover:bg-brand-700;
+    }
+
+    .btn-secondary {
+        @apply border border-line-strong bg-surface text-ink-800 hover:bg-surface-muted;
+    }
+
+    .btn-danger {
+        @apply bg-danger-600 text-white hover:bg-danger-500;
+    }
+
+    .btn-sm {
+        @apply h-8 px-3 text-xs;
+    }
+}
+
+/* ---------- App shell + sidebar ---------- */
+
+/* Scrollable, but no visible scrollbar (wheel / touch / keyboard still work). */
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@layer components {
+    .app-shell {
+        @apply flex min-h-dvh;
+    }
+
+    /* < lg: off-canvas drawer, closed by default */
+    .app-sidebar {
+        @apply fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-line bg-surface transition-transform duration-200 motion-reduce:transition-none;
+    }
+
+    [data-mobile-open="true"] .app-sidebar {
+        @apply translate-x-0;
+    }
+
+    .app-sidebar-overlay {
+        @apply fixed inset-0 z-30 hidden bg-ink-900/30;
+    }
+
+    [data-mobile-open="true"] .app-sidebar-overlay {
+        @apply block lg:hidden;
+    }
+
+    .sidebar-brand {
+        @apply flex h-16 shrink-0 items-center gap-3 overflow-hidden border-b border-line px-4;
+    }
+
+    .sidebar-nav {
+        @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3;
+    }
+
+    .nav-label {
+        @apply min-w-0 truncate;
+    }
+
+    /* Group icons are only needed in the icon rail. */
+    .nav-group-icon {
+        @apply hidden;
+    }
+
+    .nav-sublist {
+        @apply mb-1 space-y-0.5 pb-1;
+    }
+
+    .nav-flyout-title {
+        @apply hidden;
+    }
+
+    /* ≥ lg: in-flow column. "Collapsed" = icon rail (w-16): icons stay visible, labels become tooltips. */
+    @media (width >= 64rem) {
+        .app-sidebar {
+            @apply sticky top-0 h-dvh translate-x-0 transition-[width] duration-200;
+        }
+
+        [data-sidebar-collapsed="true"] .app-sidebar {
+            @apply w-16;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-brand {
+            @apply justify-center px-0;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-brand-text,
+        [data-sidebar-collapsed="true"] .app-sidebar .chevron {
+            @apply hidden;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-nav {
+            @apply px-2;
+        }
+
+        /* Labels leave the layout but stay readable by screen readers. */
+        [data-sidebar-collapsed="true"] .sidebar-nav > ul > li > .nav-link .nav-label,
+        [data-sidebar-collapsed="true"] .nav-group .nav-label {
+            @apply sr-only;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-nav > ul > li > .nav-link,
+        [data-sidebar-collapsed="true"] .nav-group {
+            @apply mx-auto mt-1 size-10 justify-center p-0;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-group-icon {
+            @apply block;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-group-active {
+            @apply bg-brand-50 text-brand-700;
+        }
+
+        /* Sub-lists never render inline in the rail — only as a flyout. */
+        [data-sidebar-collapsed="true"] .nav-sublist {
+            display: none !important;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-sublist[data-flyout-open="true"] {
+            display: block !important;
+            @apply fixed left-[4.5rem] top-[var(--flyout-top,4rem)] z-50 m-0 w-60 space-y-0.5 rounded-lg border border-line bg-surface p-1.5 shadow-lg;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-flyout-title {
+            @apply block px-2 pt-1 pb-1.5 text-xs font-medium text-ink-500;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-sublist .nav-link {
+            @apply pl-2;
+        }
+    }
+
+    .nav-group {
+        @apply mt-3 flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-ink-600 hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    /* Shared by sidebar groups and panels: rotates when its button is expanded. */
+    .chevron {
+        @apply size-3.5 shrink-0 text-ink-400 transition-transform duration-150 motion-reduce:transition-none;
+    }
+
+    [aria-expanded="true"] > .chevron {
+        @apply rotate-90;
+    }
+
+    .nav-link {
+        @apply flex items-center gap-2.5 rounded-md px-2 py-2 text-sm text-ink-700 hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .nav-group + ul .nav-link {
+        @apply pl-4;
+    }
+
+    .nav-link-active {
+        @apply bg-brand-50 font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-700;
+    }
+}
+
+/* ---------- Tabs, panels, hints (settings-type pages) ---------- */
+
+@layer components {
+    .tabs {
+        @apply -mb-px flex gap-1 overflow-x-auto border-b border-line;
+    }
+
+    .tab {
+        @apply shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm whitespace-nowrap text-ink-600 hover:text-ink-900 focus-visible:rounded-t-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .tab-active {
+        @apply border-brand-600 font-medium text-ink-900;
+    }
+
+    .panel {
+        @apply rounded-lg border border-line bg-surface;
+    }
+
+    .panel-header {
+        @apply flex w-full items-center gap-3 rounded-lg px-4 py-4 text-left hover:bg-surface-muted/60 sm:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600/40;
+    }
+
+    .panel-title {
+        @apply block text-[15px] font-semibold text-ink-900;
+    }
+
+    .panel-description {
+        @apply mt-0.5 block text-sm text-ink-500;
+    }
+
+    .panel-body {
+        @apply space-y-5 border-t border-line px-4 py-5 sm:px-5;
+    }
+
+    .hint {
+        @apply flex gap-3 rounded-md border border-line bg-surface-muted px-4 py-3 text-sm leading-relaxed text-ink-700;
+    }
+
+    .hint-steps ol {
+        @apply list-decimal space-y-1 pl-5;
+    }
+
+    .external-link {
+        @apply inline-flex max-w-full flex-wrap items-center gap-x-1.5 text-sm font-medium text-brand-700 underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .badge {
+        @apply inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-medium;
+    }
+
+    .badge-muted {
+        @apply bg-surface-muted text-ink-500;
+    }
+
+    .badge-success {
+        @apply bg-brand-50 text-success-600;
+    }
+
+    .badge-warning {
+        @apply bg-amber-50 text-warning-600;
+    }
+}
+
+/* ---------- Page gutter, dropdown, user menu ---------- */
+
+@layer components {
+    /* ONE horizontal gutter for header AND main, so their edges line up. No max-width on the page. */
+    .page-gutter {
+        @apply px-4 sm:px-6 lg:px-8;
+    }
+
+    .dropdown-menu {
+        @apply absolute right-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface py-1 shadow-lg;
+    }
+
+    .dropdown-item {
+        @apply flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-700 hover:bg-surface-muted hover:text-ink-900 focus-visible:bg-surface-muted focus-visible:text-ink-900 focus-visible:outline-none;
+    }
+
+    .dropdown-item-danger {
+        @apply text-danger-600 hover:text-danger-600 focus-visible:text-danger-600;
+    }
+
+    .dropdown-divider {
+        @apply my-1 border-t border-line;
+    }
+
+    .avatar {
+        @apply grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700;
+    }
+}
+/* ui-kit:end */
+    </style>
+</head>
+<body>
+<!-- Mockup: sidebar state is kept per demo user in localStorage only to demonstrate the behaviour.
+     The real app saves it per user in the DB (App\Support\Navigation + PATCH /preferences/sidebar). -->
+<div x-data="sidebar" class="app-shell" data-mobile-open="false" x-bind:data-sidebar-collapsed="collapsed" x-bind:data-mobile-open="mobileOpen" x-on:keydown.escape.window="closeMobile">
+<aside id="app-sidebar" class="app-sidebar" aria-label="เมนูหลัก" x-on:click.outside="closeFlyout">
+    <div class="sidebar-brand">
+        <span class="grid size-8 shrink-0 place-items-center rounded-md bg-brand-50 text-sm font-semibold text-brand-700">ต</span>
+        <div class="sidebar-brand-text min-w-0"><p class="truncate text-sm font-semibold text-ink-900">สวนเกษตรต้นกล้า</p><p class="truncate text-xs text-ink-500">Organic Farm</p></div>
+    </div>
+    <nav class="sidebar-nav scrollbar-none" x-on:scroll="closeFlyout">
+        <ul class="space-y-0.5">
+            <li class="mb-2"><a href="#" class="nav-link" data-nav-label="แดชบอร์ดภาพรวม" aria-label="แดชบอร์ดภาพรวม" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg><span class="nav-label">แดชบอร์ดภาพรวม</span></a></li>
+            <li>
+                <button type="button" class="nav-group nav-group-active" x-on:click="groupClick('sales')" x-bind:aria-expanded="groupExpanded('sales')" aria-expanded="false" aria-controls="nav-sales" data-nav-label="จัดการการขาย & จัดส่ง"><svg class="nav-group-icon size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 2.5h2l1.6 7.5h6.8l1.5-5.5H4.5"/><circle cx="6.5" cy="13" r=".9"/><circle cx="11.5" cy="13" r=".9"/></svg><span class="nav-label">จัดการการขาย & จัดส่ง</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <ul id="nav-sales" class="nav-sublist" x-show="isOpen('sales')" x-bind:data-flyout-open="isFlyout('sales')" style="display: none"><li class="nav-flyout-title" aria-hidden="true">จัดการการขาย & จัดส่ง</li><li><a href="#" class="nav-link nav-link-active" aria-current="page" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">คำสั่งซื้อ</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">การจัดส่ง</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">ใบแจ้งหนี้</span></a></li></ul>
+            </li>
+            <li>
+                <button type="button" class="nav-group" x-on:click="groupClick('production')" x-bind:aria-expanded="groupExpanded('production')" aria-expanded="false" aria-controls="nav-production" data-nav-label="ผลผลิต & โควตา (สวน)"><svg class="nav-group-icon size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13c0-6 4-9.5 10-10 0 6-3.5 10-9 10"/><path d="M3 13l5-5"/></svg><span class="nav-label">ผลผลิต & โควตา (สวน)</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <ul id="nav-production" class="nav-sublist" x-show="isOpen('production')" x-bind:data-flyout-open="isFlyout('production')" style="display: none"><li class="nav-flyout-title" aria-hidden="true">ผลผลิต & โควตา (สวน)</li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">แผนการปลูก</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">ผลผลิตรายแปลง</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">โควตาสมาชิก</span></a></li></ul>
+            </li>
+            <li>
+                <button type="button" class="nav-group" x-on:click="groupClick('customers')" x-bind:aria-expanded="groupExpanded('customers')" aria-expanded="false" aria-controls="nav-customers" data-nav-label="ลูกค้า & สมาชิก"><svg class="nav-group-icon size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5.5" r="2.2"/><path d="M2 13c.5-2.5 2-3.8 4-3.8s3.5 1.3 4 3.8"/><circle cx="11.5" cy="6" r="1.6"/><path d="M11 9.4c1.6.2 2.6 1.4 3 3.6"/></svg><span class="nav-label">ลูกค้า & สมาชิก</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <ul id="nav-customers" class="nav-sublist" x-show="isOpen('customers')" x-bind:data-flyout-open="isFlyout('customers')" style="display: none"><li class="nav-flyout-title" aria-hidden="true">ลูกค้า & สมาชิก</li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">รายชื่อลูกค้า CRM</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">กลุ่มสมาชิก</span></a></li></ul>
+            </li>
+            <li>
+                <button type="button" class="nav-group" x-on:click="groupClick('marketing')" x-bind:aria-expanded="groupExpanded('marketing')" aria-expanded="false" aria-controls="nav-marketing" data-nav-label="การตลาด & โปรโมชั่น"><svg class="nav-group-icon size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".9"/></svg><span class="nav-label">การตลาด & โปรโมชั่น</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <ul id="nav-marketing" class="nav-sublist" x-show="isOpen('marketing')" x-bind:data-flyout-open="isFlyout('marketing')" style="display: none"><li class="nav-flyout-title" aria-hidden="true">การตลาด & โปรโมชั่น</li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">คูปอง & โค้ดส่วนลด</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">แคมเปญ</span></a></li></ul>
+            </li>
+            <li>
+                <button type="button" class="nav-group" x-on:click="groupClick('reports')" x-bind:aria-expanded="groupExpanded('reports')" aria-expanded="false" aria-controls="nav-reports" data-nav-label="รายงาน & บัญชี"><svg class="nav-group-icon size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13.5h12M4 13V8.5M8 13V3.5M12 13V6.5"/></svg><span class="nav-label">รายงาน & บัญชี</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <ul id="nav-reports" class="nav-sublist" x-show="isOpen('reports')" x-bind:data-flyout-open="isFlyout('reports')" style="display: none"><li class="nav-flyout-title" aria-hidden="true">รายงาน & บัญชี</li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">รายงานยอดขาย & บัญชี</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">สรุปภาษีขาย</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">รายงานสต็อก</span></a></li></ul>
+            </li>
+            <li>
+                <button type="button" class="nav-group" x-on:click="groupClick('settings')" x-bind:aria-expanded="groupExpanded('settings')" aria-expanded="false" aria-controls="nav-settings" data-nav-label="ตั้งค่าระบบ"><svg class="nav-group-icon size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3"/></svg><span class="nav-label">ตั้งค่าระบบ</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <ul id="nav-settings" class="nav-sublist" x-show="isOpen('settings')" x-bind:data-flyout-open="isFlyout('settings')" style="display: none"><li class="nav-flyout-title" aria-hidden="true">ตั้งค่าระบบ</li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">ผู้ใช้และสิทธิ์</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">ตั้งค่าทั่วไป</span></a></li><li><a href="#" class="nav-link" x-on:click="closeMobile"><svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg><span class="nav-label">การแจ้งเตือน</span></a></li></ul>
+            </li>
+        </ul>
+    </nav>
+</aside>
+<div class="app-sidebar-overlay" x-on:click="closeMobile" aria-hidden="true"></div>
+
+<div class="min-w-0 flex-1" x-data="orderList">
+<header class="page-gutter sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface">
+    <button type="button" id="hamburger" class="btn btn-secondary size-9 px-0" x-on:click="toggleSidebar" aria-controls="app-sidebar" x-bind:aria-expanded="menuVisible" aria-label="ย่อ/ขยายเมนู">
+        <svg class="size-4" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+    <div class="min-w-0 flex-1 truncate text-sm text-ink-500">การขาย / <span class="text-ink-900">ใบสั่งซื้อ</span></div>
+    <div x-data="dropdown" class="relative" x-on:keydown.escape="close" x-on:click.outside="dismiss">
+        <button type="button" id="user-button" x-ref="button" class="flex items-center gap-2 rounded-md py-1 pl-1 pr-2 text-sm text-ink-700 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40" x-on:click="toggle" aria-haspopup="menu" aria-expanded="false" x-bind:aria-expanded="open" aria-controls="user-menu">
+            <span class="avatar" aria-hidden="true" x-text="demoInitial">ส</span>
+            <span class="hidden max-w-40 truncate sm:block" x-text="demoName">สมชาย ใจดี</span>
+            <svg class="chevron hidden rotate-90 sm:block" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="sr-only">เมนูบัญชีผู้ใช้</span>
+        </button>
+        <div id="user-menu" x-ref="menu" class="dropdown-menu" role="menu" aria-label="บัญชีผู้ใช้" x-show="open" style="display: none" x-on:keydown.arrow-down.prevent="next" x-on:keydown.arrow-up.prevent="prev" x-on:keydown.tab="dismiss">
+            <div class="px-3 py-2"><p class="truncate text-sm font-medium text-ink-900" x-text="demoName"></p><p class="truncate text-xs text-ink-500" x-text="demoEmail"></p></div>
+            <div class="dropdown-divider" role="separator"></div>
+            <a href="#" role="menuitem" tabindex="-1" class="dropdown-item">โปรไฟล์</a>
+            <a href="#" role="menuitem" tabindex="-1" class="dropdown-item">เปลี่ยนรหัสผ่าน</a>
+            <a href="#" role="menuitem" tabindex="-1" class="dropdown-item">ความปลอดภัยบัญชี (2FA)</a>
+            <div class="dropdown-divider" role="separator"></div>
+            <p class="px-3 pt-1 text-xs text-ink-400">สลับผู้ใช้ (เฉพาะ mockup)</p>
+            <button type="button" role="menuitem" tabindex="-1" class="dropdown-item" data-user="somchai" x-on:click="switchUser('somchai')">สมชาย ใจดี</button>
+            <button type="button" role="menuitem" tabindex="-1" class="dropdown-item" data-user="waraporn" x-on:click="switchUser('waraporn')">วราภรณ์ สุขใจ</button>
+            <div class="dropdown-divider" role="separator"></div>
+            <form method="POST" action="#" onsubmit="return false"><button type="submit" role="menuitem" tabindex="-1" class="dropdown-item dropdown-item-danger">ออกจากระบบ</button></form>
+        </div>
+    </div>
+</header>
+
+<main class="page-gutter py-6">
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-semibold text-ink-900">ใบสั่งซื้อ</h1>
+            <p class="text-sm text-ink-500">ข้อมูล ณ 29 ก.ย. 2569 14:30 น.</p>
+        </div>
+        <button type="button" class="btn btn-primary">สร้างใบสั่งซื้อ</button>
+    </div>
+
+    <form class="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem_auto]" role="search">
+        <div>
+            <label for="q" class="sr-only">ค้นหา</label>
+            <input id="q" type="search" class="form-control" placeholder="ค้นหาเลขที่ หรือชื่อลูกค้า">
+        </div>
+        <div>
+            <label for="status" class="sr-only">สถานะ</label>
+            <select id="status" class="form-control">
+                <option>ทุกสถานะ</option><option>รออนุมัติ</option><option>อนุมัติแล้ว</option><option>ยกเลิก</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">กรอง</button>
+    </form>
+
+    <div class="overflow-hidden rounded-lg border border-line bg-surface">
+        <!-- Lite list (< 640px) -->
+        <ul class="divide-y divide-line sm:hidden">
+            <template x-for="o in orders" :key="o.no">
+                <li>
+                    <button type="button" class="flex w-full items-start justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600/40" x-on:click="row = o; drawer = true">
+                        <span>
+                            <span class="block text-sm font-medium text-ink-900" x-text="o.no"></span>
+                            <span class="block text-xs text-ink-500" x-text="o.customer + ' · ' + o.date"></span>
+                        </span>
+                        <span class="text-right">
+                            <span class="block text-sm tabular-nums text-ink-900" x-text="o.total"></span>
+                            <span class="badge" :class="o.tone" x-text="o.status"></span>
+                        </span>
+                    </button>
+                </li>
+            </template>
+        </ul>
+
+        <!-- Table (≥ 640px). secondary = md+, tertiary = lg+ -->
+        <div class="hidden overflow-x-auto sm:block">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-surface-muted text-xs font-medium text-ink-500">
+                    <tr>
+                        <th class="px-4 py-2.5 font-medium">เลขที่</th>
+                        <th class="px-4 py-2.5 font-medium">ลูกค้า</th>
+                        <th class="hidden px-4 py-2.5 font-medium md:table-cell">วันที่สั่ง</th>
+                        <th class="hidden px-4 py-2.5 font-medium lg:table-cell">ผู้บันทึก</th>
+                        <th class="px-4 py-2.5 text-right font-medium">ยอดรวม (บาท)</th>
+                        <th class="px-4 py-2.5 font-medium">สถานะ</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-line text-ink-800">
+                    <template x-for="o in orders" :key="o.no">
+                        <tr class="hover:bg-surface-muted/60">
+                            <td class="px-4 py-3 font-medium text-ink-900"><a href="#" class="hover:underline" x-text="o.no"></a></td>
+                            <td class="px-4 py-3" x-text="o.customer"></td>
+                            <td class="hidden px-4 py-3 md:table-cell" x-text="o.date"></td>
+                            <td class="hidden px-4 py-3 lg:table-cell" x-text="o.by"></td>
+                            <td class="px-4 py-3 text-right tabular-nums" x-text="o.total"></td>
+                            <td class="px-4 py-3"><span class="badge" :class="o.tone" x-text="o.status"></span></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <nav aria-label="การแบ่งหน้า" class="flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-600">
+                <p>แสดง <span class="font-medium tabular-nums text-ink-900">1–20</span> จาก <span class="font-medium tabular-nums text-ink-900">356</span> รายการ</p>
+                <label class="flex items-center gap-2">แสดงหน้าละ
+                    <select class="form-control w-auto py-1.5 pr-8"><option>20</option><option>40</option><option>50</option><option>100</option></select>
+                    รายการ</label>
+            </div>
+            <div class="flex items-center justify-between gap-2 sm:hidden">
+                <span class="btn btn-secondary pointer-events-none opacity-40">ก่อนหน้า</span>
+                <span class="text-sm text-ink-600">หน้า 1 จาก 18</span>
+                <a href="#" class="btn btn-secondary">ถัดไป</a>
+            </div>
+            <ul class="hidden items-center gap-1 text-sm sm:flex">
+                <li><span class="inline-flex h-9 min-w-9 items-center justify-center rounded-md bg-ink-900 px-3 font-medium text-white" aria-current="page">1</span></li>
+                <li><a href="#" class="inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-ink-700 hover:bg-surface-muted">2</a></li>
+                <li><a href="#" class="inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-ink-700 hover:bg-surface-muted">3</a></li>
+                <li><span class="inline-flex h-9 min-w-9 items-center justify-center px-2 text-ink-400">…</span></li>
+                <li><a href="#" class="inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-ink-700 hover:bg-surface-muted">18</a></li>
+                <li><a href="#" class="inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-ink-700 hover:bg-surface-muted" aria-label="หน้าถัดไป">›</a></li>
+            </ul>
+        </nav>
+    </div>
+</main>
+
+<!-- Detail drawer (mobile lite list → full record) -->
+<div x-cloak x-show="drawer" class="fixed inset-0 z-40 sm:hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title" x-on:keydown.escape.window="drawer = false">
+    <div class="absolute inset-0 bg-ink-900/30" x-on:click="drawer = false"></div>
+    <section class="absolute inset-x-0 bottom-0 rounded-t-lg bg-surface p-4" x-show="drawer" x-transition.opacity.duration.150ms>
+        <div class="mb-3 flex items-center justify-between">
+            <h2 id="drawer-title" class="text-base font-semibold text-ink-900" x-text="row?.no"></h2>
+            <button type="button" class="btn btn-secondary h-8 px-3 text-xs" x-on:click="drawer = false">ปิด</button>
+        </div>
+        <dl class="grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
+            <dt class="text-ink-500">ลูกค้า</dt><dd x-text="row?.customer"></dd>
+            <dt class="text-ink-500">วันที่สั่ง</dt><dd x-text="row?.date"></dd>
+            <dt class="text-ink-500">ผู้บันทึก</dt><dd x-text="row?.by"></dd>
+            <dt class="text-ink-500">ยอดรวม</dt><dd class="tabular-nums" x-text="row?.total + ' บาท'"></dd>
+            <dt class="text-ink-500">สถานะ</dt><dd x-text="row?.status"></dd>
+        </dl>
+    </section>
+</div>
+
+</div>
+</div>
+
+<script>
+    document.addEventListener('alpine:init', () => {
+        const tone = { 'รออนุมัติ': 'bg-amber-50 text-warning-600', 'อนุมัติแล้ว': 'bg-green-50 text-success-600', 'ยกเลิก': 'bg-surface-muted text-ink-500' };
+        const rows = [
+            ['PO-2569-00356', 'บริษัท สยามวัสดุ จำกัด', '29 ก.ย. 2569', 'วราภรณ์ ส.', '48,250.00', 'รออนุมัติ'],
+            ['PO-2569-00355', 'หจก. เชียงใหม่การค้า', '28 ก.ย. 2569', 'ธนากร พ.', '12,900.00', 'อนุมัติแล้ว'],
+            ['PO-2569-00354', 'ร้านรุ่งเรืองพาณิชย์', '28 ก.ย. 2569', 'วราภรณ์ ส.', '3,480.50', 'อนุมัติแล้ว'],
+            ['PO-2569-00353', 'บริษัท ไทยโลจิสติกส์ จำกัด', '27 ก.ย. 2569', 'ศุภชัย ก.', '156,000.00', 'ยกเลิก'],
+            ['PO-2569-00352', 'บริษัท ขอนแก่นอุตสาหกรรม จำกัด', '26 ก.ย. 2569', 'ธนากร พ.', '27,615.00', 'อนุมัติแล้ว'],
+        ];
+        // Demo only: per-user state in localStorage. Real app: DB via PATCH /preferences/sidebar.
+        const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} } };
+        const currentUser = () => store.get('mock-user') || 'somchai';
+        Alpine.data('dropdown', () => ({
+            open: false,
+            toggle() { this.open ? this.close() : this.show() },
+            show() { this.open = true; this.$nextTick(() => this.items()[0]?.focus()) },
+            close() { if (!this.open) return; this.open = false; this.$refs.button?.focus() },
+            dismiss() { this.open = false },
+            items() { return [...(this.$refs.menu?.querySelectorAll('[role="menuitem"]') ?? [])] },
+            move(step) { const i = this.items(); if (!i.length) return; const n = i.indexOf(document.activeElement); i[(n + step + i.length) % i.length].focus() },
+            next() { this.move(1) }, prev() { this.move(-1) },
+        }));
+        Alpine.data('sidebar', () => ({
+            expanded: [], collapsed: false, mobileOpen: false, flyout: null,
+            init() {
+                const s = JSON.parse(store.get('mock-sidebar-' + currentUser()) || '{}');
+                this.expanded = s.expanded || []; this.collapsed = !!s.collapsed;
+                this.syncTitles(); this.$watch('collapsed', () => this.syncTitles());
+                window.addEventListener('resize', () => { this.closeFlyout(); this.syncTitles() });
+            },
+            get rail() { return this.collapsed && matchMedia('(min-width: 64rem)').matches },
+            syncTitles() { this.$root.querySelectorAll('[data-nav-label]').forEach(el => this.rail ? el.setAttribute('title', el.dataset.navLabel) : el.removeAttribute('title')) },
+            isOpen(k) { return this.expanded.includes(k) },
+            toggleGroup(k) { this.expanded = this.isOpen(k) ? this.expanded.filter(x => x !== k) : [...this.expanded, k]; this.save() },
+            groupClick(k) { this.rail ? this.toggleFlyout(k) : this.toggleGroup(k) },
+            groupExpanded(k) { return this.rail ? this.flyout === k : this.isOpen(k) },
+            isFlyout(k) { return this.rail && this.flyout === k },
+            toggleFlyout(k) {
+                if (this.flyout === k) return this.closeFlyout();
+                const b = this.$root.querySelector('[aria-controls="nav-' + k + '"]');
+                this.$root.style.setProperty('--flyout-top', b.getBoundingClientRect().top + 'px'); this.flyout = k;
+                this.$nextTick(() => { const l = document.getElementById('nav-' + k); const o = l.getBoundingClientRect().bottom - (innerHeight - 8);
+                    if (o > 0) this.$root.style.setProperty('--flyout-top', Math.max(8, b.getBoundingClientRect().top - o) + 'px'); l.querySelector('a')?.focus() });
+            },
+            closeFlyout() { this.flyout = null },
+            get menuVisible() { return matchMedia('(min-width: 64rem)').matches ? !this.collapsed : this.mobileOpen },
+            toggleSidebar() { if (matchMedia('(min-width: 64rem)').matches) { this.collapsed = !this.collapsed; this.closeFlyout(); this.save() } else { this.mobileOpen = !this.mobileOpen } },
+            closeMobile() { this.mobileOpen = false; this.closeFlyout() },
+            get demoName() { return currentUser() === 'waraporn' ? 'วราภรณ์ สุขใจ' : 'สมชาย ใจดี' },
+            get demoInitial() { return this.demoName.slice(0, 1) },
+            get demoEmail() { return currentUser() + '@example.co.th' },
+            switchUser(u) { store.set('mock-user', u); location.reload() },
+            save() { store.set('mock-sidebar-' + currentUser(), JSON.stringify({ expanded: this.expanded, collapsed: this.collapsed })) },
+        }));
+        Alpine.data('orderList', () => ({
+            drawer: false,
+            row: null,
+            orders: rows.map(([no, customer, date, by, total, status]) => ({ no, customer, date, by, total, status, tone: tone[status] })),
+        }));
+    });
+</script>
+</body>
+</html>
