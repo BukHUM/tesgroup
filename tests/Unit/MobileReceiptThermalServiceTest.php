@@ -354,11 +354,13 @@ class MobileReceiptThermalServiceTest extends TestCase
         $this->assertSame(1, $details[0]['SEQ']);
         $this->assertSame('ถุงติดเชื้อ', $details[0]['QRCODE']);
         $this->assertSame('000', $details[0]['BAG_CODE']);
+        $this->assertSame('1', $details[0]['BAG_COUNT']);
         $this->assertSame('0.00', $details[0]['TANK_WEIGHT']);
         $this->assertSame('10.50', $details[0]['WASTE_WEIGHT']);
         $this->assertSame('10.50', $details[0]['TANK_WASTE_WEIGHT']);
         $this->assertSame(2, $details[1]['SEQ']);
         $this->assertSame('000', $details[1]['BAG_CODE']);
+        $this->assertSame('1', $details[1]['BAG_COUNT']);
         $this->assertSame('15.00', $details[1]['TANK_WASTE_WEIGHT']);
     }
 

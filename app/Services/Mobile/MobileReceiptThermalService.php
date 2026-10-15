@@ -3,9 +3,11 @@
 namespace App\Services\Mobile;
 
 use App\Models\Transaction;
+use App\Models\TransactionDtl;
 use App\Models\TransactionSign;
 use App\Models\User;
 use App\Services\TransactionPersonnelService;
+use App\Support\SchemaCache;
 use App\Support\TransactionCollectionMode;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -226,7 +228,9 @@ class MobileReceiptThermalService
             if ($seq <= 0) {
                 $seq = count($rows) + 1;
             }
-            $bagCount = TransactionCollectionMode::bagCountFromLabel($detail->qrcode);
+            $bagCount = TransactionCollectionMode::bagCountFromLabel(
+                $this->legacyDetailQrcodeLabel($detail),
+            );
             if ($bagCount <= 0) {
                 $bagCount = 1;
             }
@@ -297,6 +301,26 @@ class MobileReceiptThermalService
         }
 
         return trim((string) ($user->uname ?? ''));
+    }
+
+    /**
+     * Legacy tb_transaction_dtl.qrcode (bag round label) — column dropped in phase 7.
+     * Never read $detail->qrcode under Model::shouldBeStrict().
+     */
+    private function legacyDetailQrcodeLabel(TransactionDtl $detail): ?string
+    {
+        if (! SchemaCache::hasColumn($detail->getTable(), 'qrcode')) {
+            return null;
+        }
+
+        $attrs = $detail->getAttributes();
+        if (! array_key_exists('qrcode', $attrs)) {
+            return null;
+        }
+
+        $label = trim((string) ($attrs['qrcode'] ?? ''));
+
+        return $label !== '' ? $label : null;
     }
 
     private function formatWeight(mixed $value): string
