@@ -18,6 +18,29 @@ final class EquipmentFormRequestTest extends TestCase
     {
         $this->assertArrayHasKey('photo', EquipmentFormRules::photo());
         $this->assertArrayHasKey('route_zone_ids', EquipmentFormRules::routeZones());
+        $this->assertArrayHasKey('notes', EquipmentFormRules::notes());
+    }
+
+    public function test_attributes_for_model_strips_upload_and_route_keys(): void
+    {
+        $attrs = EquipmentFormRules::attributesForModel([
+            'brand' => 'Brother',
+            'model' => 'X',
+            'notes' => 'ok',
+            'photo' => 'file',
+            'remove_equipment_photo' => '1',
+            'route_zone_ids' => [1, 2],
+            'route_parent_zone_id' => 3,
+            'generate_qr' => '1',
+            'qr_code' => 'PRT-1',
+            'parent_zone_id' => 9,
+        ]);
+
+        $this->assertSame([
+            'brand' => 'Brother',
+            'model' => 'X',
+            'notes' => 'ok',
+        ], $attrs);
     }
 
     public function test_store_printer_rules_include_assignment_fields(): void

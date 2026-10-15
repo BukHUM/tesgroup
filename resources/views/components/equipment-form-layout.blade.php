@@ -1,5 +1,5 @@
 {{-- Two-column create/edit shell for equipment forms (main 8 + aside 4).
-     Parent must @include('partials.equipment-form-field-classes') so $fc/$fl/… exist in slots. --}}
+     Parent should extract(EquipmentFormFieldClasses::tokens()) in the same view before this component. --}}
 @props([])
 
 <div {{ $attributes->class('grid grid-cols-1 items-start xl:grid-cols-12') }}>

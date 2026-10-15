@@ -5,9 +5,8 @@
     $tankMaterials = $tankMaterials ?? collect();
     $tankColors = $tankColors ?? collect();
     $cancelUrl = $cancelUrl ?? route('tanks.index');
+    extract(\App\Support\EquipmentFormFieldClasses::tokens(), EXTR_SKIP);
 @endphp
-@include('partials.equipment-form-field-classes')
-
 <x-equipment-form-layout>
     <x-slot:main>
         @component('partials.show-section', [

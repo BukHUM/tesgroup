@@ -2,9 +2,8 @@
     $printer = $printer ?? null;
     $routeZones = $routeZones ?? collect();
     $cancelUrl = $cancelUrl ?? route('printers.index');
+    extract(\App\Support\EquipmentFormFieldClasses::tokens(), EXTR_SKIP);
 @endphp
-@include('partials.equipment-form-field-classes')
-
 <x-equipment-form-layout>
     <x-slot:main>
         @component('partials.show-section', [

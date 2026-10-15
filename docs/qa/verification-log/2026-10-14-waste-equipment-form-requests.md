@@ -11,6 +11,9 @@
 ## Follow-up (done same day)
 - Tank + ParentZone Form Requests → [2026-10-14-tank-parent-zone-form-requests.md](2026-10-14-tank-parent-zone-form-requests.md)
 
+## Follow-up (2026-10-15)
+- Mass-assignment บน Printer/Scale/Inverter update → [2026-10-15-equipment-mass-assignment.md](2026-10-15-equipment-mass-assignment.md)
+
 ## Tests
 ```
 php vendor/phpunit/phpunit/phpunit --filter "/(ChecksWebPermissionPolicyTest|WasteTypeFormRequestTest|EquipmentFormRequestTest)/"

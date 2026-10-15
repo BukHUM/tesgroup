@@ -215,8 +215,9 @@ class User extends Authenticatable
             ->values()
             ->all();
 
-        if ($ids === [] && $this->user_level !== null && trim((string) $this->user_level) !== '') {
-            $ids = [trim((string) $this->user_level)];
+        $primaryLevel = $this->attributeIfLoaded('user_level');
+        if ($ids === [] && $primaryLevel !== null && trim((string) $primaryLevel) !== '') {
+            $ids = [trim((string) $primaryLevel)];
         }
 
         return array_values(array_unique($ids));
@@ -229,8 +230,9 @@ class User extends Authenticatable
     {
         $this->loadMissing('departments');
         $depIds = $this->departments->pluck('dep_id')->all();
-        if ($depIds === [] && $this->user_level !== null && trim((string) $this->user_level) !== '') {
-            $depIds = [(string) trim((string) $this->user_level)];
+        $primaryLevel = $this->attributeIfLoaded('user_level');
+        if ($depIds === [] && $primaryLevel !== null && trim((string) $primaryLevel) !== '') {
+            $depIds = [(string) trim((string) $primaryLevel)];
         }
 
         return UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);

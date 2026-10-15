@@ -60,8 +60,13 @@ class TankOptionSyncService
         }
 
         $stringColumn = $optionType === TankOption::TYPE_MATERIAL ? 'material' : 'color';
-        if ($this->hasTankColumn($stringColumn)) {
-            $legacy = trim((string) ($tank->{$stringColumn} ?? ''));
+        // Legacy string columns may still exist in schema cache after migration to *_option_id;
+        // only read when the attribute was actually loaded (strict models throw otherwise).
+        if (
+            $this->hasTankColumn($stringColumn)
+            && array_key_exists($stringColumn, $tank->getAttributes())
+        ) {
+            $legacy = trim((string) ($tank->getAttributes()[$stringColumn] ?? ''));
 
             return $legacy !== '' ? $legacy : null;
         }

@@ -27,4 +27,38 @@ final class EquipmentFormRules
             'route_zone_ids.*' => 'integer',
         ];
     }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function notes(): array
+    {
+        return [
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ];
+    }
+
+    /**
+     * Strip upload / route-sync keys from Form Request validated() for Model::create/update.
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  list<string>  $except
+     * @return array<string, mixed>
+     */
+    public static function attributesForModel(array $validated, array $except = []): array
+    {
+        $defaultExcept = [
+            'photo',
+            'remove_equipment_photo',
+            'route_zone_ids',
+            'route_parent_zone_id',
+            'generate_qr',
+            'qr_code',
+            'parent_zone_id',
+        ];
+
+        return collect($validated)
+            ->except(array_values(array_unique(array_merge($defaultExcept, $except))))
+            ->all();
+    }
 }

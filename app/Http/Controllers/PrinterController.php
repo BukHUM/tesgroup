@@ -13,6 +13,7 @@ use App\Models\Printer;
 use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\PrinterQrCodeGenerator;
 use App\Services\PrinterQrPdfExporter;
+use App\Support\EquipmentFormRules;
 use App\Support\EquipmentInventoryStatus;
 use App\Support\EquipmentQrPrintScope;
 use App\Support\ParentZoneRouteLookup;
@@ -352,7 +353,7 @@ class PrinterController extends Controller
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_zone_ids']);
+            $data = EquipmentFormRules::attributesForModel($request->validated());
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'printer-photos');
             $data['qr_code'] = $this->printerQrCodeGenerator->generateNext();
             $printer = Printer::create($data);
@@ -402,7 +403,7 @@ class PrinterController extends Controller
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_zone_ids']);
+            $data = EquipmentFormRules::attributesForModel($request->validated());
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $printer->photo_path, 'printer-photos');
             if (empty($printer->qr_code)) {
                 $data['qr_code'] = $this->printerQrCodeGenerator->generateNext();

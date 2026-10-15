@@ -13,6 +13,7 @@ use App\Models\Scale;
 use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\ScaleQrCodeGenerator;
 use App\Services\ScaleQrPdfExporter;
+use App\Support\EquipmentFormRules;
 use App\Support\EquipmentInventoryStatus;
 use App\Support\EquipmentQrPrintScope;
 use App\Support\ParentZoneRouteLookup;
@@ -205,7 +206,7 @@ class ScaleController extends Controller
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'route_zone_ids']);
+            $data = EquipmentFormRules::attributesForModel($request->validated());
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'scale-photos');
             $data['qr_code'] = $this->scaleQrCodeGenerator->generateNext();
             $scale = Scale::create($data);
@@ -254,7 +255,7 @@ class ScaleController extends Controller
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'route_zone_ids']);
+            $data = EquipmentFormRules::attributesForModel($request->validated());
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $scale->photo_path, 'scale-photos');
             if (empty($scale->qr_code)) {
                 $data['qr_code'] = $this->scaleQrCodeGenerator->generateNext();

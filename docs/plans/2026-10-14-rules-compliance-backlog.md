@@ -73,6 +73,7 @@
 - [ ] Form Request จุด write อื่นที่เสี่ยง (โมดูลอื่นเมื่อแตะ)
 - [x] Form Request `StoreWasteTypeRequest` / `UpdateWasteTypeRequest`
 - [x] Form Request Printer / Scale / Inverter / Tank store·update + `EquipmentFormRules` / `TankFormRules`
+- [x] Equipment store/update: `attributesForModel(validated())` แทน `$request->except` (กัน mass-assignment `_token`/`_method`) — verify `2026-10-15-equipment-mass-assignment.md`
 - [x] Form Request ParentZone: region store / route store / update + sync staff·hospitals·factories
 - [x] Form Request `StoreHospitalTypeRequest` / `UpdateHospitalTypeRequest` + `HospitalTypeFormRules`
 - [x] Policy `HospitalPolicy` + `TransactionPolicy` + `authorize()` บน CRUD ใน controller

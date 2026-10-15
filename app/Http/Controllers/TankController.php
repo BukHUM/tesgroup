@@ -411,7 +411,7 @@ class TankController extends Controller
     {
         $this->authorize('update', $tank);
 
-        $tank->loadMissing(['hospital.parentZone', 'parentZones']);
+        $tank->loadMissing(['hospital.parentZone', 'parentZones', 'materialOption', 'colorOption']);
         $lookups = $this->tankFormLookups($tank);
 
         return view('tanks.edit', array_merge($lookups, compact('tank')));
@@ -568,11 +568,11 @@ class TankController extends Controller
 
         $tankMaterials = $this->tankOptionsForForm(
             TankOption::TYPE_MATERIAL,
-            old('material', $tank?->material)
+            old('material', $tank?->resolvedMaterial())
         );
         $tankColors = $this->tankOptionsForForm(
             TankOption::TYPE_COLOR,
-            old('color', $tank?->color)
+            old('color', $tank?->resolvedColor())
         );
 
         $routeZones = $this->assignableRouteZones();

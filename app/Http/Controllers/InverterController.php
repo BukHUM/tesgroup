@@ -13,6 +13,7 @@ use App\Models\ParentZone;
 use App\Services\InverterQrCodeGenerator;
 use App\Services\InverterQrPdfExporter;
 use App\Services\Mobile\EquipmentOperationalStatusService;
+use App\Support\EquipmentFormRules;
 use App\Support\EquipmentInventoryStatus;
 use App\Support\EquipmentQrPrintScope;
 use App\Support\ParentZoneRouteLookup;
@@ -205,7 +206,7 @@ class InverterController extends Controller
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'parent_zone_id', 'route_zone_ids']);
+            $data = EquipmentFormRules::attributesForModel($request->validated());
             $data['parent_zone_id'] = null;
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'inverter-photos');
             $data['qr_code'] = $this->inverterQrCodeGenerator->generateNext();
@@ -260,7 +261,7 @@ class InverterController extends Controller
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'parent_zone_id', 'route_zone_ids']);
+            $data = EquipmentFormRules::attributesForModel($request->validated());
             $data['parent_zone_id'] = null;
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $inverter->photo_path, 'inverter-photos');
             if (empty($inverter->qr_code)) {

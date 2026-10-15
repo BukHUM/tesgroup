@@ -30,7 +30,8 @@ class RouteEntityAssignmentService
             ->active()
             ->with(['departments', 'department'])
             ->orderByRaw('COALESCE(NULLIF(full_name, \'\'), uname)')
-            ->get(['id', 'full_name', 'uname', 'user_code']);
+            // user_level required for belongsTo department() under Model::shouldBeStrict()
+            ->get(['id', 'full_name', 'uname', 'user_code', 'user_level']);
     }
 
     /**

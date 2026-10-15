@@ -1,9 +1,6 @@
 @php
     $car = $car ?? null;
-    $fl = $fl ?? 'mb-2 block text-[11px] font-semibold uppercase tracking-wider text-gray-500';
-    $fe = $fe ?? 'mt-1.5 text-sm text-red-600';
-    $fh = $fh ?? 'mt-2 text-[11px] leading-relaxed text-gray-500';
-    $fg = $fg ?? 'gap-3';
+    extract(\App\Support\EquipmentFormFieldClasses::tokens(), EXTR_SKIP);
 @endphp
 
 <div class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">

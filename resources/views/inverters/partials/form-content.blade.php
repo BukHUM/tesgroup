@@ -4,9 +4,8 @@
     $routeZones = $routeZones ?? collect();
     $submitLabel = $submitLabel ?? 'บันทึก';
     $cancelUrl = $cancelUrl ?? route('inverters.index');
+    extract(\App\Support\EquipmentFormFieldClasses::tokens(), EXTR_SKIP);
 @endphp
-@include('partials.equipment-form-field-classes')
-
 <x-equipment-form-layout>
     <x-slot:main>
         @component('partials.show-section', [

@@ -3,8 +3,8 @@
     $routeZones = $routeZones ?? collect();
     $selectedRouteZoneIds = $selectedRouteZoneIds ?? ($car ? $car->parentZones->pluck('id')->all() : []);
     $cancelUrl = $cancelUrl ?? route('vehicles.index');
+    extract(\App\Support\EquipmentFormFieldClasses::tokens(), EXTR_SKIP);
 @endphp
-@include('partials.equipment-form-field-classes')
 
 <x-equipment-form-layout>
     <x-slot:main>
