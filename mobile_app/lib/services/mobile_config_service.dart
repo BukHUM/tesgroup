@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutterapp/api/app_api_client.dart';
+import 'package:flutterapp/api/mobile_api_retry.dart';
 import 'package:flutterapp/models/mobile_public_config.dart';
 import 'package:flutterapp/models/mobile_remote_config.dart';
 import 'package:flutterapp/login/maintenance_session_guard.dart';
@@ -256,7 +257,11 @@ class MobileConfigService extends ChangeNotifier {
     int statusCode, {
     Object? error,
   }) async {
-    final level = statusCode == 200 ? 'I' : 'W';
+    // Transport/DNS/offline stays info — still uploaded, but not Warning spam.
+    final level = statusCode == 200 ||
+            (error != null && MobileApiRetry.isTransportFailure(error))
+        ? 'I'
+        : 'W';
     var msg = '$label → $statusCode';
     if (error != null) {
       msg = '$msg ($error)';

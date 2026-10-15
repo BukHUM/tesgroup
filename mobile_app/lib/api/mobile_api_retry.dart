@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -11,16 +12,30 @@ class MobileApiRetry {
   static const Set<int> retryableHttpStatuses = {408, 429, 502, 503, 504};
 
   static bool isRetryable(Object error, {int? statusCode}) {
-    if (error is TimeoutException) {
-      return true;
-    }
-    if (error is http.ClientException) {
+    if (isTransportFailure(error)) {
       return true;
     }
     if (statusCode != null && retryableHttpStatuses.contains(statusCode)) {
       return true;
     }
     return false;
+  }
+
+  /// DNS / offline / timeout — expected in the field; log as info, not warning.
+  static bool isTransportFailure(Object error) {
+    if (error is TimeoutException || error is SocketException) {
+      return true;
+    }
+    if (error is http.ClientException) {
+      return true;
+    }
+    final text = error.toString().toLowerCase();
+    return text.contains('failed host lookup') ||
+        text.contains('socketexception') ||
+        text.contains('network is unreachable') ||
+        text.contains('connection refused') ||
+        text.contains('connection reset') ||
+        text.contains('timed out');
   }
 
   /// Runs [action] up to [maxAttempts] times when failures look transient.

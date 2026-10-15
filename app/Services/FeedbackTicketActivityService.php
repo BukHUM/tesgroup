@@ -24,19 +24,17 @@ class FeedbackTicketActivityService
             $meta['auto_from_customer_satisfaction'] = true;
         }
 
-        return $ticket->activities()->create([
+        return $this->createActivity($ticket, [
             'user_id' => $ticket->isSystemAutoReporter() ? null : $ticket->user_id,
             'type' => FeedbackTicketActivity::TYPE_CREATED,
             'body' => $ticket->body,
             'meta' => $meta,
-            'created_at' => $ticket->created_at,
-            'updated_at' => $ticket->created_at,
-        ]);
+        ], $ticket->created_at);
     }
 
     public function logComment(FeedbackTicket $ticket, User $user, string $body): FeedbackTicketActivity
     {
-        return $ticket->activities()->create([
+        return $this->createActivity($ticket, [
             'user_id' => $user->id,
             'type' => FeedbackTicketActivity::TYPE_COMMENT,
             'body' => $body,
@@ -52,7 +50,7 @@ class FeedbackTicketActivityService
         $fromUser = $fromUserId ? User::find($fromUserId) : null;
         $toUser = $toUserId ? User::find($toUserId) : null;
 
-        return $ticket->activities()->create([
+        return $this->createActivity($ticket, [
             'user_id' => $actor->id,
             'type' => FeedbackTicketActivity::TYPE_ASSIGNED,
             'meta' => [
@@ -70,7 +68,7 @@ class FeedbackTicketActivityService
         string $from,
         string $to
     ): FeedbackTicketActivity {
-        return $ticket->activities()->create([
+        return $this->createActivity($ticket, [
             'user_id' => $user->id,
             'type' => FeedbackTicketActivity::TYPE_STATUS_CHANGED,
             'meta' => [
@@ -91,7 +89,7 @@ class FeedbackTicketActivityService
         string $to,
         array $extraMeta = []
     ): FeedbackTicketActivity {
-        return $ticket->activities()->create([
+        return $this->createActivity($ticket, [
             'user_id' => null,
             'type' => FeedbackTicketActivity::TYPE_STATUS_CHANGED,
             'meta' => array_merge([
@@ -118,7 +116,7 @@ class FeedbackTicketActivityService
             $summary !== '' ? 'สรุป: '.$summary : null,
         ])));
 
-        return $ticket->activities()->create([
+        return $this->createActivity($ticket, [
             'user_id' => null,
             'type' => FeedbackTicketActivity::TYPE_LOG_RECURRENCE,
             'body' => $body,
@@ -137,7 +135,7 @@ class FeedbackTicketActivityService
         User $user,
         FeedbackTicketAttachment $attachment
     ): FeedbackTicketActivity {
-        return $ticket->activities()->create([
+        return $this->createActivity($ticket, [
             'user_id' => $user->id,
             'type' => FeedbackTicketActivity::TYPE_ATTACHMENT_ADDED,
             'meta' => [
@@ -164,42 +162,58 @@ class FeedbackTicketActivityService
             $this->logCreated($ticket);
 
             foreach ($ticket->attachments as $attachment) {
-                $ticket->activities()->create([
+                $this->createActivity($ticket, [
                     'user_id' => $ticket->user_id,
                     'type' => FeedbackTicketActivity::TYPE_ATTACHMENT_ADDED,
                     'meta' => [
                         'attachment_id' => $attachment->id,
                         'original_name' => $attachment->original_name,
                     ],
-                    'created_at' => $attachment->created_at ?? $ticket->created_at,
-                    'updated_at' => $attachment->created_at ?? $ticket->created_at,
-                ]);
+                ], $attachment->created_at ?? $ticket->created_at);
             }
 
             if ($ticket->admin_note) {
-                $ticket->activities()->create([
+                $this->createActivity($ticket, [
                     'user_id' => $ticket->updated_by,
                     'type' => FeedbackTicketActivity::TYPE_COMMENT,
                     'body' => $ticket->admin_note,
-                    'created_at' => $ticket->updated_at,
-                    'updated_at' => $ticket->updated_at,
-                ]);
+                ], $ticket->updated_at);
             }
 
             if ($ticket->status !== FeedbackTicket::STATUS_PENDING
                 && $ticket->updated_at
                 && $ticket->updated_at->ne($ticket->created_at)) {
-                $ticket->activities()->create([
+                $this->createActivity($ticket, [
                     'user_id' => $ticket->updated_by,
                     'type' => FeedbackTicketActivity::TYPE_STATUS_CHANGED,
                     'meta' => [
                         'from' => FeedbackTicket::STATUS_PENDING,
                         'to' => $ticket->status,
                     ],
-                    'created_at' => $ticket->updated_at,
-                    'updated_at' => $ticket->updated_at,
-                ]);
+                ], $ticket->updated_at);
             }
         });
+    }
+
+    /**
+     * Create activity without mass-assigning timestamps (Model::shouldBeStrict).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createActivity(
+        FeedbackTicket $ticket,
+        array $attributes,
+        mixed $occurredAt = null,
+    ): FeedbackTicketActivity {
+        $activity = $ticket->activities()->make($attributes);
+
+        if ($occurredAt !== null) {
+            $activity->created_at = $occurredAt;
+            $activity->updated_at = $occurredAt;
+        }
+
+        $activity->save();
+
+        return $activity;
     }
 }
