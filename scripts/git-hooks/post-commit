@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs after `git commit` — keep local Source Code badge in sync with HEAD.
+set -e
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+if command -v php >/dev/null 2>&1; then
+  php artisan deploy:write-manifest --quiet 2>/dev/null \
+    || php artisan deploy:write-manifest
+fi

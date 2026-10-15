@@ -10,7 +10,7 @@ class WriteDeployManifestCommand extends Command
     protected $signature = 'deploy:write-manifest
                             {--from-git : บังคับอ่านจาก Git แม้มีไฟล์เดิม}';
 
-    protected $description = 'บันทึก branch/commit/deploy time ลง storage/app/deploy.json (รันหลัง git pull บนเซิร์ฟเวอร์)';
+    protected $description = 'บันทึก branch/commit/deploy time ลง storage/app/deploy.json (หลัง git pull/commit หรือเรียกจาก git hooks)';
 
     public function handle(): int
     {
