@@ -65,6 +65,21 @@ void main() {
     expect(out.map((e) => e.id).toList(), ['1', '2', '3']);
   });
 
+  test('inProgress uses departureStartedAt even when status still pending', () {
+    final started = HospitalsModel(
+      id: '9',
+      docdate: today,
+      status: 'pending',
+      departureStartedAt: '2026-06-03 08:00:00',
+    );
+    final out = applyHospitalStatsFilter(
+      [started],
+      today,
+      HospitalStatsFilter.inProgress,
+    );
+    expect(out.map((e) => e.id).toList(), ['9']);
+  });
+
   test('inProgress excludes factory weighing complete', () {
     final weighed = row(id: '3', docdate: today, status: 'en_route_factory');
     weighed.factoryWeighingComplete = true;

@@ -137,3 +137,6 @@ docs/credentials/       LOCAL ONLY, git-ignored — never read or commit
 - Answer the user in Thai unless asked otherwise; code, identifiers and commit messages in English.
 - When you are unsure, say so and ask — do not invent tables, routes, packages or config keys.
 - Do not add a new Composer/NPM package without stating why an existing one is not enough.
+
+> **Monorepo:** everything under `mobile_app/` is a Flutter app and follows `mobile_app/AGENTS.md`
+> and `mobile_app/.ai/rules/` instead of the Laravel rules in this file.

@@ -1,0 +1,49 @@
+{
+  "@@locale": "th",
+  "appTitle": "{{PROJECT_NAME}}",
+  "navDashboard": "ภาพรวม",
+  "navGroupSales": "งานขาย",
+  "navOrders": "คำสั่งซื้อ",
+  "navCustomers": "ลูกค้า",
+  "navGroupReports": "รายงาน",
+  "navSalesReport": "รายงานยอดขาย",
+  "navGroupSystem": "ตั้งค่าระบบ",
+  "navSettings": "การตั้งค่า",
+  "navUsers": "ผู้ใช้งาน",
+  "toggleNavigation": "เปิด/ปิดเมนู",
+  "userMenuLabel": "เมนูบัญชีผู้ใช้",
+  "menuProfile": "โปรไฟล์",
+  "menuChangePassword": "เปลี่ยนรหัสผ่าน",
+  "menuAccountSecurity": "ความปลอดภัยบัญชี",
+  "menuLogout": "ออกจากระบบ",
+  "paginationPrevious": "ก่อนหน้า",
+  "paginationNext": "ถัดไป",
+  "paginationPerPage": "แสดงหน้าละ",
+  "paginationSummary": "แสดง {from}–{to} จาก {total} รายการ",
+  "@paginationSummary": {
+    "placeholders": { "from": { "type": "String" }, "to": { "type": "String" }, "total": { "type": "String" } }
+  },
+  "paginationPageOf": "หน้า {page} จาก {pages}",
+  "@paginationPageOf": {
+    "placeholders": { "page": { "type": "String" }, "pages": { "type": "String" } }
+  },
+  "actionCopy": "คัดลอก",
+  "copied": "คัดลอกแล้ว",
+  "secretIsSet": "ตั้งค่าแล้ว",
+  "secretChange": "เปลี่ยนค่า",
+  "secretKeepHint": "เว้นว่างไว้หากไม่ต้องการเปลี่ยนค่าเดิม",
+  "testConnection": "ทดสอบการเชื่อมต่อ",
+  "statusConnected": "เชื่อมต่อแล้ว",
+  "statusNotEnabled": "ยังไม่เปิดใช้",
+  "errorNetwork": "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง",
+  "errorServer": "ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง",
+  "errorForbidden": "คุณไม่มีสิทธิ์ใช้งานส่วนนี้",
+  "errorNotFound": "ไม่พบข้อมูลที่ต้องการ",
+  "errorRateLimited": "ลองใหม่อีกครั้งในอีกสักครู่",
+  "errorLogin": "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+  "retry": "ลองอีกครั้ง",
+  "lastUpdated": "ข้อมูลล่าสุดเมื่อ {date}",
+  "@lastUpdated": {
+    "placeholders": { "date": { "type": "String" } }
+  }
+}

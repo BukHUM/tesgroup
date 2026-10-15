@@ -43,7 +43,8 @@ class HospitalsListLoader {
   int get _preferredPerPage {
     final filter = statsFilter;
     if (filter == HospitalStatsFilter.pendingBacklog ||
-        filter == HospitalStatsFilter.scheduledDue) {
+        filter == HospitalStatsFilter.scheduledDue ||
+        filter == HospitalStatsFilter.inProgress) {
       final want = expectedFilteredCount > 0
           ? expectedFilteredCount
           : HospitalService.maxPerPage;

@@ -230,6 +230,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
               statsFilter: filter,
               homeScheduledDueCount: _display.scheduledDue,
               homePendingBacklogCount: _display.pendingBacklog,
+              homeInProgressCount: _display.inProgress,
             ),
           ),
         )

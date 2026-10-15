@@ -1,0 +1,12 @@
+# Flutter AI Rules Kit — keep secrets out of AI context (Gemini / Antigravity)
+docs/credentials/
+.env
+.env.*
+env/*.json
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.p8
+**/*.mobileprovision
+android/key.properties
+build/symbols/

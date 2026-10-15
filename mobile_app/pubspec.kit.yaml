@@ -1,0 +1,26 @@
+# Flutter AI Rules Kit — merge into the project's pubspec.yaml (do not use this file directly).
+# Add packages with `flutter pub add` so pub resolves the current compatible versions
+# (README §5). Versions verified on 14 ต.ค. 2569 are listed in HANDOFF.md.
+
+environment:
+  sdk: ^3.13.0          # Dart shipped with Flutter 3.47
+  flutter: ">=3.47.0"   # material_ui 1.x requires 3.47+
+
+# dependencies (flutter pub add …):
+#   material_ui flutter_riverpod go_router drift drift_flutter dio flutter_secure_storage
+#   intl url_launcher lucide_icons_flutter meta
+# dev_dependencies (flutter pub add --dev …):
+#   build_runner drift_dev mocktail, and: flutter pub add 'dev:integration_test:{"sdk":"flutter"}'
+#   (flutter_test and flutter_lints come with `flutter create`)
+
+flutter:
+  generate: true        # gen-l10n from lib/l10n/*.arb (l10n.yaml)
+  uses-material-design: true
+  fonts:
+    - family: IBM Plex Sans Thai
+      fonts:
+        - asset: assets/fonts/IBMPlexSansThai-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansThai-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansThai-SemiBold.ttf
+          weight: 600

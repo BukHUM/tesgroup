@@ -37,6 +37,7 @@ class Hospitals extends StatefulWidget {
     this.statsFilter,
     this.homeScheduledDueCount,
     this.homePendingBacklogCount,
+    this.homeInProgressCount,
   });
 
   final dynamic userinfo;
@@ -44,6 +45,7 @@ class Hospitals extends StatefulWidget {
   /// ตัวเลขจาก stats — ใช้แสดง gate ก่อนโหลดรายการครบ
   final int? homeScheduledDueCount;
   final int? homePendingBacklogCount;
+  final int? homeInProgressCount;
 
   @override
   State<Hospitals> createState() => _HospitalsState();
@@ -658,7 +660,8 @@ class _HospitalsState extends State<Hospitals> {
 
   bool _filterNeedsListPrefetch(HospitalStatsFilter? filter) {
     return filter == HospitalStatsFilter.scheduledDue ||
-        filter == HospitalStatsFilter.pendingBacklog;
+        filter == HospitalStatsFilter.pendingBacklog ||
+        filter == HospitalStatsFilter.inProgress;
   }
 
   int _expectedCountForFilter(HospitalStatsFilter filter) {
@@ -667,6 +670,10 @@ class _HospitalsState extends State<Hospitals> {
         return _gateScheduledDueCount;
       case HospitalStatsFilter.pendingBacklog:
         return _gatePendingBacklogCount;
+      case HospitalStatsFilter.inProgress:
+        return widget.homeInProgressCount ??
+            _hubTodayStats?.inProgress ??
+            0;
       default:
         return 0;
     }
@@ -709,7 +716,8 @@ class _HospitalsState extends State<Hospitals> {
     final filter = _activeStatsFilter;
     final expected = filter != null ? _expectedCountForFilter(filter) : 0;
     final preferLarge = filter == HospitalStatsFilter.pendingBacklog ||
-        filter == HospitalStatsFilter.scheduledDue;
+        filter == HospitalStatsFilter.scheduledDue ||
+        filter == HospitalStatsFilter.inProgress;
     final perPage = preferLarge
         ? math.min(
             HospitalService.maxPerPage,

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>คำสั่งซื้อ — mockup</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui-kit.css">
+</head>
+<body data-state="normal">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <!-- Lucide icons (ISC licence, lucide.dev) — same set as AppIcons -->
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" /></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+  <symbol id="i-layout-dashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></symbol>
+  <symbol id="i-shopping-cart" viewBox="0 0 24 24"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /> <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /> <circle cx="18" cy="20" r="2" /> <circle cx="8" cy="20" r="2" /></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M12 17V7" /> <path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8" /> <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+  <symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+  <symbol id="i-ellipsis-vertical" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="5" r="1" /> <circle cx="12" cy="19" r="1" /></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol>
+  <symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+  <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></symbol>
+  <symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol>
+  <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="M10 14 21 3" /> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+  <symbol id="i-user-cog" viewBox="0 0 24 24"><path d="M10 15H6a4 4 0 0 0-4 4v2" /> <path d="m14.305 16.53.923-.382" /> <path d="m15.228 13.852-.923-.383" /> <path d="m16.852 12.228-.383-.923" /> <path d="m16.852 17.772-.383.924" /> <path d="m19.148 12.228.383-.923" /> <path d="m19.53 18.696-.382-.924" /> <path d="m20.772 13.852.924-.383" /> <path d="m20.772 16.148.924.383" /> <circle cx="18" cy="15" r="3" /> <circle cx="9" cy="7" r="4" /></symbol>
+</svg>
+
+<div class="review-bar" role="region" aria-label="เครื่องมือรีวิว mockup (ไม่ใช่ส่วนของแอป)">
+  <strong>สถานะ mockup:</strong>
+  <button type="button" data-state="normal" aria-pressed="true">ปกติ</button>
+  <button type="button" data-state="many" aria-pressed="false">หลายแถว</button>
+  <button type="button" data-state="loading" aria-pressed="false">กำลังโหลด</button>
+  <button type="button" data-state="empty" aria-pressed="false">ว่าง</button>
+  <button type="button" data-state="error" aria-pressed="false">ผิดพลาด</button>
+  <span class="muted">ตรวจที่ 360 / 768 / 1280 px · สถานะเมนูและ panel ในแอปจริงจำต่อผู้ใช้</span>
+</div>
+<div class="shell" data-rail="false" data-drawer="closed">
+  <nav class="sidebar" id="app-sidebar" aria-label="เมนูหลัก">
+    <div class="sidebar__brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">{{PROJECT_NAME}}</span></div>
+    <div class="sidebar__nav">
+      <a class="nav-item" href="#" data-label="ภาพรวม"><svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"/></svg><span class="label">ภาพรวม</span></a>
+      <div class="nav-group is-active">
+        <button class="nav-group__header" type="button" aria-expanded="true" aria-controls="grp-sales" data-label="งานขาย"><svg class="icon" aria-hidden="true"><use href="#i-shopping-cart"/></svg><span class="label">งานขาย</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+        <div class="nav-group__items" id="grp-sales">
+          <a class="nav-item" href="template.html" aria-current="page" data-label="คำสั่งซื้อ"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg><span class="label">คำสั่งซื้อ</span></a>
+          <a class="nav-item" href="#" data-label="ลูกค้า"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span class="label">ลูกค้า</span></a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <button class="nav-group__header" type="button" aria-expanded="false" aria-controls="grp-reports" data-label="รายงาน"><svg class="icon" aria-hidden="true"><use href="#i-chart-column"/></svg><span class="label">รายงาน</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+        <div class="nav-group__items" id="grp-reports" hidden>
+          <a class="nav-item" href="#" data-label="รายงานยอดขาย"><svg class="icon" aria-hidden="true"><use href="#i-chart-column"/></svg><span class="label">รายงานยอดขาย</span></a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <button class="nav-group__header" type="button" aria-expanded="false" aria-controls="grp-system" data-label="ตั้งค่าระบบ"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span class="label">ตั้งค่าระบบ</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+        <div class="nav-group__items" id="grp-system" hidden>
+          <a class="nav-item" href="settings.html" data-label="การตั้งค่า"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span class="label">การตั้งค่า</span></a>
+          <a class="nav-item" href="#" data-label="ผู้ใช้งาน"><svg class="icon" aria-hidden="true"><use href="#i-user-cog"/></svg><span class="label">ผู้ใช้งาน</span></a>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <div class="scrim" hidden></div>
+  <div class="main">
+    <header class="topbar page-gutter">
+      <button class="icon-btn" type="button" data-action="toggle-nav" aria-controls="app-sidebar" aria-expanded="true" aria-label="เปิด/ปิดเมนู" title="เปิด/ปิดเมนู"><svg class="icon icon--20" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <div class="topbar__title">คำสั่งซื้อ</div>
+      <div class="user-menu">
+        <button class="user-menu__button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="เมนูบัญชีผู้ใช้">
+          <span class="avatar" aria-hidden="true">สจ</span><span class="user-menu__name">สมหญิง ใจดี</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div class="menu" id="user-menu" role="menu" hidden>
+          <div class="menu__header"><div>สมหญิง ใจดี</div><div class="email">somying@example.co.th</div></div>
+          <hr>
+          <a class="menu__item" role="menuitem" href="#"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>โปรไฟล์</a>
+          <a class="menu__item" role="menuitem" href="#"><svg class="icon" aria-hidden="true"><use href="#i-key-round"/></svg>เปลี่ยนรหัสผ่าน</a>
+          <a class="menu__item" role="menuitem" href="#"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"/></svg>ความปลอดภัยบัญชี</a>
+          <hr>
+          <form method="post" action="#"><button class="menu__item" role="menuitem" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-log-out"/></svg>ออกจากระบบ</button></form>
+        </div>
+      </div>
+    </header>
+    <main class="content page-gutter">
+      <div class="page-head">
+        <div><h1>คำสั่งซื้อ</h1><p class="muted">คำสั่งซื้อทั้งหมดของสาขาที่คุณดูแล</p></div>
+        <a class="btn btn--primary" href="#"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>สร้างคำสั่งซื้อ</a>
+      </div>
+      <div class="toolbar">
+        <div class="field field--wide">
+          <label for="q">ค้นหา</label>
+          <input class="form-control" id="q" type="search" placeholder="เลขที่คำสั่งซื้อ หรือชื่อลูกค้า">
+        </div>
+      </div>
+      <div class="chips" aria-label="ตัวกรองที่ใช้อยู่">
+        <span class="muted" id="result-count">พบ 356 รายการ</span>
+        <span class="chip">สถานะ: รออนุมัติ <button type="button" aria-label="ลบตัวกรอง สถานะ"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></span>
+        <span class="chip">เดือน: ก.ย. 2569 <button type="button" aria-label="ลบตัวกรอง เดือน"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></span>
+      </div>
+      <section class="card table-card" aria-label="รายการคำสั่งซื้อ">
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr>
+              <th scope="col">เลขที่</th>
+              <th scope="col">ลูกค้า</th>
+              <th scope="col">สถานะ</th>
+              <th scope="col" class="col-secondary" aria-sort="descending"><button class="sort-btn" type="button">วันที่สั่ง <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg></button></th>
+              <th scope="col" class="col-secondary num">ยอดรวม</th>
+              <th scope="col" class="col-tertiary">ผู้รับผิดชอบ</th>
+              <th scope="col"><span class="sr-only">การทำงาน</span></th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <ul class="lite-list" id="lite"></ul>
+      <div id="state-box" hidden></div>
+      <nav class="pagination" aria-label="เลขหน้า" id="pager">
+        <p class="pagination__summary">แสดง 1–20 จาก 356 รายการ</p>
+        <div class="pagination__controls">
+          <label for="per-page">แสดงหน้าละ</label>
+          <select id="per-page"><option selected>20</option><option>40</option><option>50</option><option>100</option></select>
+          <button class="page-btn" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg><span class="sr-only">ก่อนหน้า</span></button>
+          <button class="page-btn" type="button" aria-current="page">1</button>
+          <button class="page-btn" type="button">2</button>
+          <button class="page-btn" type="button">3</button>
+          <span aria-hidden="true">…</span>
+          <button class="page-btn" type="button">18</button>
+          <button class="page-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg><span class="sr-only">ถัดไป</span></button>
+        </div>
+        <div class="pagination__mobile">
+          <button class="btn btn--quiet" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>ก่อนหน้า</button>
+          <span>หน้า 1 จาก 18</span>
+          <button class="btn btn--quiet" type="button">ถัดไป<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+        </div>
+      </nav>
+    </main>
+  </div>
+</div>
+<script src="mockup.js"></script>
+<script>
+const { $, $$ } = window.Mockup;
+const names = ['บริษัท สยามวัสดุ จำกัด','ร้านเจริญพาณิชย์','หจก. ทรัพย์ทวี','คุณวิภาวรรณ ศรีสุข','บริษัท ล้านนาฟู้ดส์ จำกัด','ร้านบ้านช่างไม้','คุณประเสริฐ มั่นคง','บริษัท อันดามันเทรด จำกัด'];
+const staff = ['สมชาย','อรทัย','ธนพล','กมลวรรณ'];
+const statuses = [['รออนุมัติ','warning'],['อนุมัติแล้ว','success'],['ร่าง','neutral'],['ยกเลิก','danger']];
+const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const money = (n) => '฿' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function rows(count) {
+  return Array.from({ length: count }, (_, i) => {
+    const [label, tone] = statuses[i % 4];
+    return { no: 'SO-2569-' + String(1356 - i).padStart(5, '0'), customer: names[i % names.length], label, tone,
+      date: `${29 - (i % 28)} ${months[8]} 2569`, total: money(1250 + i * 1873.5), owner: staff[i % staff.length] };
+  });
+}
+const kebab = '<button class="icon-btn" type="button" aria-label="การทำงานเพิ่มเติม"><svg class="icon" aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg></button>';
+function render(list) {
+  $('#rows').innerHTML = list.map((r) => `<tr><td class="nowrap"><a href="#">${r.no}</a></td><td>${r.customer}</td>
+    <td><span class="badge badge--${r.tone}">${r.label}</span></td><td class="col-secondary nowrap">${r.date}</td>
+    <td class="col-secondary num">${r.total}</td><td class="col-tertiary">${r.owner}</td><td class="num">${kebab}</td></tr>`).join('');
+  $('#lite').innerHTML = list.map((r, i) => `<li><button class="card lite-card" type="button" data-i="${i}"><dl>
+    <dt>เลขที่</dt><dd>${r.no}</dd><dt>ลูกค้า</dt><dd>${r.customer}</dd><dt>สถานะ</dt><dd><span class="badge badge--${r.tone}">${r.label}</span></dd>
+    </dl></button></li>`).join('');
+  $$('#lite .lite-card').forEach((b) => b.addEventListener('click', () => sheet(list[+b.dataset.i])));
+}
+function closeSheet() { $('.sheet')?.remove(); $('.sheet-backdrop')?.remove(); }
+function sheet(r) {
+  closeSheet();
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sheet-backdrop'; backdrop.addEventListener('click', closeSheet);
+  document.body.append(backdrop);
+  const s = document.createElement('div');
+  s.className = 'sheet'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-label', 'รายละเอียดคำสั่งซื้อ');
+  s.innerHTML = `<div class="sheet__handle"></div><dl><dt>เลขที่</dt><dd>${r.no}</dd><dt>ลูกค้า</dt><dd>${r.customer}</dd>
+    <dt>สถานะ</dt><dd><span class="badge badge--${r.tone}">${r.label}</span></dd><dt>วันที่สั่ง</dt><dd>${r.date}</dd>
+    <dt>ยอดรวม</dt><dd class="num" style="text-align:start">${r.total}</dd><dt>ผู้รับผิดชอบ</dt><dd>${r.owner}</dd></dl>
+    <button class="btn btn--secondary" type="button">ดูรายละเอียด</button>`;
+  document.body.append(s);
+}
+const box = $('#state-box');
+const show = (html) => { box.innerHTML = html; box.hidden = !html; };
+document.addEventListener('mockup:state', ({ detail }) => {
+  const table = $('.table-card'), lite = $('#lite'), pager = $('#pager');
+  table.hidden = lite.hidden = pager.hidden = false; show('');
+  $('#result-count').textContent = 'พบ 356 รายการ';
+  if (detail === 'normal') render(rows(20));
+  if (detail === 'many') render(rows(100));
+  if (detail === 'loading') {
+    $('#rows').innerHTML = Array.from({ length: 8 }, () => '<tr>' + '<td><div class="skeleton"></div></td>'.repeat(7) + '</tr>').join('');
+    lite.innerHTML = Array.from({ length: 4 }, () => '<li class="card lite-card"><div class="skeleton" style="width:70%"></div></li>').join('');
+    $('#result-count').textContent = 'กำลังโหลด…'; pager.hidden = true;
+  }
+  if (detail === 'empty') {
+    table.hidden = lite.hidden = pager.hidden = true; $('#result-count').textContent = 'พบ 0 รายการ';
+    show('<div class="card state"><h2>ไม่พบคำสั่งซื้อตามตัวกรองนี้</h2><p class="muted">ลองลบตัวกรองบางรายการ หรือสร้างคำสั่งซื้อใหม่</p><div class="form-actions"><button class="btn btn--secondary" type="button">ล้างตัวกรอง</button><a class="btn btn--primary" href="#">สร้างคำสั่งซื้อ</a></div></div>');
+  }
+  if (detail === 'error') {
+    table.hidden = lite.hidden = pager.hidden = true; $('#result-count').textContent = '';
+    show('<div class="card state" role="alert"><h2>โหลดรายการไม่สำเร็จ</h2><p class="muted">เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง · ข้อมูลล่าสุดเมื่อ 29 ก.ย. 2569 14:30 น.</p><button class="btn btn--primary" type="button">ลองอีกครั้ง</button></div>');
+  }
+});
+render(rows(20));
+</script>
+</body>
+</html>

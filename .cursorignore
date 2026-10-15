@@ -3,3 +3,11 @@ docs/credentials/
 .env
 .env.*
 !.env.example
+mobile_app/env/*.json
+mobile_app/android/key.properties
+mobile_app/build/symbols/
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.p8
+**/*.mobileprovision

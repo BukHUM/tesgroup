@@ -216,10 +216,20 @@ class HospitalsModel {
     return status == 'in_progress' || status == 'completed';
   }
 
-  bool get hasDeparted =>
-      status == 'departing' ||
-      status == 'in_progress' ||
-      status == 'en_route_factory';
+  bool get hasDeparted {
+    final d = departureStartedAt.trim();
+    if (d.isNotEmpty && d != 'null') {
+      return true;
+    }
+    if (hasCheckedIn) {
+      return true;
+    }
+    return status == 'departing' ||
+        status == 'in_progress' ||
+        status == 'en_route_factory' ||
+        status == 'near_arrival';
+  }
+
   bool get isCompleted => status == 'completed';
 
   /// เช็คเอาท์จาก รพ. แล้ว (กำลังไปศูนย์กำจัด)

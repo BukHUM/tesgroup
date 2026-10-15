@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./docs/credentials/**)",
+      "Edit(./docs/credentials/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Read(./env/*.json)",
+      "Edit(./env/*.json)",
+      "Read(./android/key.properties)",
+      "Edit(./android/key.properties)",
+      "Read(./**/*.jks)",
+      "Read(./**/*.keystore)",
+      "Read(./**/*.p12)",
+      "Read(./**/*.p8)",
+      "Read(./**/*.mobileprovision)"
+    ]
+  }
+}
