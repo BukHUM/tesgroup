@@ -99,9 +99,126 @@ class DeployManifest
         return $data;
     }
 
+    /**
+     * อ่าน branch/commit จากไฟล์ใน .git โดยไม่ shell `git` (ถูกกับ web request)
+     *
+     * @return array{branch: string, commit: string, commit_short: string, head_mtime: int|null}|null
+     */
+    public static function readWorkingTreeHead(?string $basePath = null): ?array
+    {
+        $base = $basePath ?? base_path();
+        $gitPath = $base.DIRECTORY_SEPARATOR.'.git';
+        $gitDir = null;
+
+        if (is_file($gitPath)) {
+            $raw = trim((string) file_get_contents($gitPath));
+            if (! preg_match('/^gitdir:\s*(.+)$/i', $raw, $matches)) {
+                return null;
+            }
+            $gitDir = trim($matches[1]);
+            if (! self::isAbsolutePath($gitDir)) {
+                $gitDir = $base.DIRECTORY_SEPARATOR.$gitDir;
+            }
+        } elseif (is_dir($gitPath)) {
+            $gitDir = $gitPath;
+        }
+
+        if ($gitDir === null || ! is_dir($gitDir)) {
+            return null;
+        }
+
+        $headFile = $gitDir.DIRECTORY_SEPARATOR.'HEAD';
+        if (! is_file($headFile)) {
+            return null;
+        }
+
+        $head = trim((string) file_get_contents($headFile));
+        $mtime = @filemtime($headFile) ?: null;
+        $branch = 'HEAD';
+        $commit = null;
+
+        if (str_starts_with($head, 'ref:')) {
+            $ref = trim(substr($head, strlen('ref:')));
+            if (str_starts_with($ref, 'refs/heads/')) {
+                $branch = substr($ref, strlen('refs/heads/'));
+            } else {
+                $branch = $ref;
+            }
+
+            $refFile = $gitDir.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $ref);
+            if (is_file($refFile)) {
+                $commit = trim((string) file_get_contents($refFile));
+                $mtime = @filemtime($refFile) ?: $mtime;
+            } else {
+                $commit = self::resolvePackedRef($gitDir, $ref);
+            }
+        } elseif (preg_match('/^[0-9a-f]{40,64}$/i', $head) === 1) {
+            $commit = strtolower($head);
+        }
+
+        if ($commit === null || $commit === '' || preg_match('/^[0-9a-f]{7,64}$/i', $commit) !== 1) {
+            return null;
+        }
+
+        $commit = strtolower($commit);
+
+        return [
+            'branch' => $branch !== '' ? $branch : 'unknown',
+            'commit' => $commit,
+            'commit_short' => substr($commit, 0, 7),
+            'head_mtime' => $mtime,
+        ];
+    }
+
+    private static function isAbsolutePath(string $path): bool
+    {
+        if ($path === '') {
+            return false;
+        }
+
+        if ($path[0] === '/' || $path[0] === '\\') {
+            return true;
+        }
+
+        return (bool) preg_match('/^[A-Za-z]:[\\\\\\/]/', $path);
+    }
+
+    private static function resolvePackedRef(string $gitDir, string $ref): ?string
+    {
+        $packed = $gitDir.DIRECTORY_SEPARATOR.'packed-refs';
+        if (! is_file($packed)) {
+            return null;
+        }
+
+        $handle = fopen($packed, 'rb');
+        if ($handle === false) {
+            return null;
+        }
+
+        try {
+            while (($line = fgets($handle)) !== false) {
+                $line = trim($line);
+                if ($line === '' || str_starts_with($line, '#') || str_starts_with($line, '^')) {
+                    continue;
+                }
+                $parts = preg_split('/\s+/', $line, 2);
+                if (! is_array($parts) || count($parts) !== 2) {
+                    continue;
+                }
+                if ($parts[1] === $ref && preg_match('/^[0-9a-f]{40,64}$/i', $parts[0]) === 1) {
+                    return strtolower($parts[0]);
+                }
+            }
+        } finally {
+            fclose($handle);
+        }
+
+        return null;
+    }
+
     private static function gitLine(string $base, array $args): ?string
     {
-        if (! is_dir($base.DIRECTORY_SEPARATOR.'.git')) {
+        if (! is_dir($base.DIRECTORY_SEPARATOR.'.git') && ! is_file($base.DIRECTORY_SEPARATOR.'.git')) {
             return null;
         }
 

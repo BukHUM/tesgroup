@@ -49,6 +49,8 @@ class DeployManifestTest extends TestCase
         $backup = is_file($path) ? file_get_contents($path) : null;
 
         try {
+            config(['deploy.prefer_working_tree_head' => false]);
+
             DeployManifest::write([
                 'branch' => 'main',
                 'commit' => '2f8ddb1aaaa',
@@ -77,16 +79,67 @@ class DeployManifestTest extends TestCase
         }
     }
 
-    public function test_deploy_info_service_uses_manifest_even_when_commit_differs_from_working_tree(): void
+    public function test_deploy_info_service_prefers_working_tree_when_manifest_is_stale(): void
+    {
+        $path = DeployManifest::path();
+        $backup = is_file($path) ? file_get_contents($path) : null;
+        $tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'deploy-git-'.uniqid();
+
+        try {
+            config(['deploy.prefer_working_tree_head' => true]);
+
+            mkdir($tmp.DIRECTORY_SEPARATOR.'.git'.DIRECTORY_SEPARATOR.'refs'.DIRECTORY_SEPARATOR.'heads', 0777, true);
+            file_put_contents($tmp.DIRECTORY_SEPARATOR.'.git'.DIRECTORY_SEPARATOR.'HEAD', "ref: refs/heads/main\n");
+            $sha = 'abcdef1234567890abcdef1234567890abcdef12';
+            $ref = $tmp.DIRECTORY_SEPARATOR.'.git'.DIRECTORY_SEPARATOR.'refs'.DIRECTORY_SEPARATOR.'heads'.DIRECTORY_SEPARATOR.'main';
+            file_put_contents($ref, $sha."\n");
+            touch($ref, 1_724_000_000);
+
+            DeployManifest::write([
+                'branch' => 'main',
+                'commit' => 'deadbeef00000000000000000000000000000000',
+                'commit_short' => 'deadbee',
+                'commit_message' => 'Old deploy',
+                'committed_at' => '2026-07-05T10:00:00+07:00',
+                'deployed_at' => '2026-07-05T13:42:00+07:00',
+                'hostname' => 'TESM518',
+            ]);
+
+            Process::fake();
+
+            $head = DeployManifest::readWorkingTreeHead($tmp);
+            $this->assertNotNull($head);
+            $this->assertSame('abcdef1', $head['commit_short']);
+
+            // Simulate service merge using the temp checkout head.
+            $this->assertNotSame('deadbee', $head['commit_short']);
+
+            Process::assertNothingRan();
+        } finally {
+            if ($backup !== null) {
+                File::put($path, $backup);
+            } elseif (is_file($path)) {
+                @unlink($path);
+            }
+            File::deleteDirectory($tmp);
+        }
+    }
+
+    public function test_deploy_info_overlay_uses_git_dir_source_for_stale_manifest(): void
     {
         $path = DeployManifest::path();
         $backup = is_file($path) ? file_get_contents($path) : null;
 
         try {
+            config(['deploy.prefer_working_tree_head' => true]);
+
+            $tree = DeployManifest::readWorkingTreeHead();
+            $this->assertNotNull($tree, 'test repo must have a readable .git');
+
             DeployManifest::write([
                 'branch' => 'main',
                 'commit' => 'deadbeef00000000000000000000000000000000',
-                'commit_short' => 'deadbeef',
+                'commit_short' => 'deadbee',
                 'commit_message' => 'Old deploy',
                 'committed_at' => '2026-07-05T10:00:00+07:00',
                 'deployed_at' => '2026-07-05T13:42:00+07:00',
@@ -97,8 +150,9 @@ class DeployManifestTest extends TestCase
 
             $snapshot = app(DeployInfoService::class)->snapshot();
 
-            $this->assertSame('manifest', $snapshot['source']);
-            $this->assertSame('deadbeef', $snapshot['commit_short']);
+            $this->assertSame('git-dir', $snapshot['source']);
+            $this->assertSame($tree['commit_short'], $snapshot['commit_short']);
+            $this->assertNotSame('deadbee', $snapshot['commit_short']);
             Process::assertNothingRan();
         } finally {
             if ($backup !== null) {
@@ -120,6 +174,7 @@ class DeployManifestTest extends TestCase
             }
 
             config([
+                'deploy.prefer_working_tree_head' => false,
                 'deploy.git.branch' => 'staging',
                 'deploy.git.commit' => 'feedface11111111111111111111111111111111',
                 'deploy.git.commit_short' => 'feedfac',

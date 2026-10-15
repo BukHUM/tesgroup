@@ -6,7 +6,7 @@ use App\Support\DeployManifest;
 use Carbon\Carbon;
 
 /**
- * ข้อมูล deploy สำหรับแสดงบน UI — อ่าน manifest / config เท่านั้น (ไม่ shell git บน web request)
+ * ข้อมูล deploy สำหรับแสดงบน UI — อ่าน manifest / ไฟล์ .git / config (ไม่ shell git บน web)
  */
 class DeployInfoService
 {
@@ -17,16 +17,49 @@ class DeployInfoService
     {
         $manifest = DeployManifest::read();
         $configFallback = $this->configFallback();
+        $workingTree = config('deploy.prefer_working_tree_head', true)
+            ? DeployManifest::readWorkingTreeHead()
+            : null;
 
-        if ($manifest !== null) {
+        $source = 'unknown';
+        $active = [];
+
+        if ($workingTree !== null && $manifest !== null) {
+            $manifestCommit = strtolower((string) ($manifest['commit'] ?? ''));
+            $treeCommit = strtolower((string) $workingTree['commit']);
+            if ($manifestCommit !== '' && $this->commitsMatch($manifestCommit, $treeCommit)) {
+                $source = 'manifest';
+                $active = $manifest;
+            } else {
+                // Pull แล้ว แต่ hook ไม่เขียน deploy.json — แสดง HEAD จริงจากไฟล์ .git
+                $source = 'git-dir';
+                $active = [
+                    'branch' => $workingTree['branch'],
+                    'commit' => $workingTree['commit'],
+                    'commit_short' => $workingTree['commit_short'],
+                    'commit_message' => (string) ($manifest['commit_message'] ?? ''),
+                    'committed_at' => $manifest['committed_at'] ?? null,
+                    'deployed_at' => $this->isoFromUnix($workingTree['head_mtime']),
+                    'hostname' => (string) ($manifest['hostname'] ?? gethostname() ?: php_uname('n')),
+                ];
+            }
+        } elseif ($workingTree !== null) {
+            $source = 'git-dir';
+            $active = [
+                'branch' => $workingTree['branch'],
+                'commit' => $workingTree['commit'],
+                'commit_short' => $workingTree['commit_short'],
+                'commit_message' => '',
+                'committed_at' => null,
+                'deployed_at' => $this->isoFromUnix($workingTree['head_mtime']),
+                'hostname' => (string) (gethostname() ?: php_uname('n')),
+            ];
+        } elseif ($manifest !== null) {
             $source = 'manifest';
             $active = $manifest;
         } elseif ($this->hasCommitMeta($configFallback)) {
             $source = 'config';
             $active = $configFallback;
-        } else {
-            $source = 'unknown';
-            $active = [];
         }
 
         $env = (string) config('app.env');
@@ -45,10 +78,10 @@ class DeployInfoService
         );
 
         $deployedAt = null;
-        if ($source === 'manifest') {
+        if (in_array($source, ['manifest', 'git-dir'], true)) {
             $deployedAt = DeployManifest::parseTimestamp(
-                isset($manifest['deployed_at'])
-                    ? (string) $manifest['deployed_at']
+                isset($active['deployed_at'])
+                    ? (string) $active['deployed_at']
                     : (is_string($configFallback['deployed_at'] ?? null) ? $configFallback['deployed_at'] : null)
             );
         }
@@ -77,6 +110,26 @@ class DeployInfoService
             'app_version' => (string) config('app.version', '1.0.2'),
             'app_build' => (string) config('app.build', '5'),
         ];
+    }
+
+    private function commitsMatch(string $a, string $b): bool
+    {
+        if ($a === $b) {
+            return true;
+        }
+
+        $min = min(strlen($a), strlen($b));
+
+        return $min >= 7 && strncmp($a, $b, $min) === 0;
+    }
+
+    private function isoFromUnix(?int $timestamp): ?string
+    {
+        if ($timestamp === null || $timestamp <= 0) {
+            return null;
+        }
+
+        return Carbon::createFromTimestamp($timestamp, config('app.timezone'))->toIso8601String();
     }
 
     /**

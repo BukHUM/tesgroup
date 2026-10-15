@@ -15,6 +15,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Prefer working-tree HEAD for Source Code badge
+    |--------------------------------------------------------------------------
+    |
+    | When true, badge reads branch/commit from .git files (no `git` process).
+    | If storage/app/deploy.json is stale after `git pull`, the badge still
+    | follows the checkout. Set false only for special packaging without .git.
+    |
+    */
+    'prefer_working_tree_head' => (bool) env('DEPLOY_PREFER_WORKING_TREE_HEAD', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Git / deploy metadata fallbacks (web-safe)
     |--------------------------------------------------------------------------
     |
