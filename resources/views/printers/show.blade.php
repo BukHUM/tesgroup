@@ -1,8 +1,3 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดปริ๊นเตอร์ - TES Group')
-
-@section('content')
 @php
     use App\Support\ThaiDateFormatter;
 
@@ -22,6 +17,7 @@
     $fg = 'gap-3';
     $subtitle = $printer->brand_text . ' · ' . $printer->model;
 @endphp
+<x-layouts.app title="รายละเอียดปริ๊นเตอร์ - TES Group">
 
 <div class="p-6">
     <x-page-header title="รายละเอียดปริ๊นเตอร์" :subtitle="$subtitle">
@@ -150,11 +146,11 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @if($printer->qr_code)
 @push('scripts')
-<script>
+<x-csp-script>
     document.addEventListener('DOMContentLoaded', function () {
         var display = document.getElementById('printerQrDisplay');
         if (!display) return;
@@ -173,6 +169,7 @@
         };
         display.appendChild(img);
     });
-</script>
+</x-csp-script>
 @endpush
 @endif
+</x-layouts.app>

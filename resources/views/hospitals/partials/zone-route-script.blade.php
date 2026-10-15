@@ -11,9 +11,9 @@
 @endphp
 
 @push('scripts')
-<script>
+<x-csp-script>
 window.hospitalSearchRoutes = @json($hospitalSearchRoutes);
-</script>
+</x-csp-script>
 @endpush
 
 @include('partials.bind-searchable-route-dropdown-script', [
@@ -24,7 +24,7 @@ window.hospitalSearchRoutes = @json($hospitalSearchRoutes);
 ])
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const routesByRegion = @json($routesByRegionId);
     const hospitalSearchRoutes = window.hospitalSearchRoutes || [];
@@ -386,5 +386,5 @@ document.addEventListener('DOMContentLoaded', function () {
         resolveRegionFromCoords(latEl.value, lngEl.value);
     }
 });
-</script>
+</x-csp-script>
 @endpush

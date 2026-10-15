@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ผู้ใช้ในบทบาท: '.$role->name.' - TES Group')
-
-@section('content')
+<x-layouts.app :title="'ผู้ใช้ในบทบาท: '.$role->name.' - TES Group'">
 <div class="p-6">
     <!-- Page header (สอดคล้องหน้าพนักงาน — ไม่มี stats / filter) -->
     <div class="tes-page-header mb-8">
@@ -130,4 +126,4 @@
         </div>
     </div>
 </div>
-@endsection
+</x-layouts.app>

@@ -1,5 +1,5 @@
 @push('scripts')
-<script>
+<x-csp-script>
 window.FeedbackTicketUI = (function () {
     const pendingFiles = [];
 
@@ -480,5 +480,5 @@ window.FeedbackTicketUI = (function () {
         bootFeedbackTicketUi();
     }
 })();
-</script>
+</x-csp-script>
 @endpush

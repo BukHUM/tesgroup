@@ -6,7 +6,7 @@ use App\Support\DeployManifest;
 use Carbon\Carbon;
 
 /**
- * ข้อมูล deploy สำหรับแสดงบน UI — อ่าน manifest หรือ fallback จาก Git / .env
+ * ข้อมูล deploy สำหรับแสดงบน UI — อ่าน manifest / config เท่านั้น (ไม่ shell git บน web request)
  */
 class DeployInfoService
 {
@@ -16,15 +16,14 @@ class DeployInfoService
     public function snapshot(): array
     {
         $manifest = DeployManifest::read();
-        $liveGit = DeployManifest::readGitHead();
-        $hasLiveGit = ($liveGit['commit'] ?? '') !== '';
+        $configFallback = $this->configFallback();
 
-        if ($hasLiveGit && ($manifest === null || $this->manifestIsStale($manifest, $liveGit))) {
-            $source = 'git';
-            $active = $liveGit;
-        } elseif ($manifest !== null) {
+        if ($manifest !== null) {
             $source = 'manifest';
             $active = $manifest;
+        } elseif ($this->hasCommitMeta($configFallback)) {
+            $source = 'config';
+            $active = $configFallback;
         } else {
             $source = 'unknown';
             $active = [];
@@ -33,19 +32,26 @@ class DeployInfoService
         $env = (string) config('app.env');
         $envLabel = (string) (config('deploy.env_label') ?: $env);
 
-        $branch = (string) ($active['branch'] ?? env('DEPLOY_GIT_BRANCH', ''));
-        $commitShort = (string) ($active['commit_short'] ?? env('DEPLOY_GIT_COMMIT_SHORT', ''));
-        $commitFull = (string) ($active['commit'] ?? env('DEPLOY_GIT_COMMIT', ''));
-        $commitMessage = (string) ($active['commit_message'] ?? env('DEPLOY_GIT_COMMIT_MESSAGE', ''));
+        $branch = (string) ($active['branch'] ?? $configFallback['branch'] ?? '');
+        $commitShort = (string) ($active['commit_short'] ?? $configFallback['commit_short'] ?? '');
+        $commitFull = (string) ($active['commit'] ?? $configFallback['commit'] ?? '');
+        $commitMessage = (string) ($active['commit_message'] ?? $configFallback['commit_message'] ?? '');
 
+        $committedAtRaw = isset($active['committed_at'])
+            ? (string) $active['committed_at']
+            : ($configFallback['committed_at'] ?? null);
         $committedAt = DeployManifest::parseTimestamp(
-            isset($active['committed_at']) ? (string) $active['committed_at'] : env('DEPLOY_GIT_COMMITTED_AT')
+            is_string($committedAtRaw) ? $committedAtRaw : null
         );
-        $deployedAt = $source === 'manifest'
-            ? DeployManifest::parseTimestamp(
-                isset($manifest['deployed_at']) ? (string) $manifest['deployed_at'] : (env('DEPLOY_GIT_DEPLOYED_AT') ?: null)
-            )
-            : null;
+
+        $deployedAt = null;
+        if ($source === 'manifest') {
+            $deployedAt = DeployManifest::parseTimestamp(
+                isset($manifest['deployed_at'])
+                    ? (string) $manifest['deployed_at']
+                    : (is_string($configFallback['deployed_at'] ?? null) ? $configFallback['deployed_at'] : null)
+            );
+        }
 
         $hostname = (string) ($active['hostname'] ?? gethostname() ?: php_uname('n'));
         $hasCommit = $commitShort !== '' || $commitFull !== '';
@@ -74,15 +80,22 @@ class DeployInfoService
     }
 
     /**
-     * @param  array<string, mixed>  $manifest
-     * @param  array<string, mixed>  $liveGit
+     * @return array<string, mixed>
      */
-    private function manifestIsStale(array $manifest, array $liveGit): bool
+    private function configFallback(): array
     {
-        $manifestCommit = (string) ($manifest['commit'] ?? '');
-        $liveCommit = (string) ($liveGit['commit'] ?? '');
+        $git = config('deploy.git', []);
 
-        return $manifestCommit !== '' && $liveCommit !== '' && $manifestCommit !== $liveCommit;
+        return is_array($git) ? $git : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function hasCommitMeta(array $meta): bool
+    {
+        return trim((string) ($meta['commit_short'] ?? '')) !== ''
+            || trim((string) ($meta['commit'] ?? '')) !== '';
     }
 
     private function envBadgeClass(string $envLabel): string

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รายงานพิกัดเช็คอิน - TES Group')
-
-@section('content')
+<x-layouts.app title="รายงานพิกัดเช็คอิน - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -40,7 +36,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">โรงกำจัด</label>
-                    <select name="factory_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <select name="factory_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="">ทั้งหมด</option>
                         @foreach($factories as $factory)
                             <option value="{{ $factory->id }}" @selected((string) $factoryId === (string) $factory->id)>
@@ -51,7 +47,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">สายงาน</label>
-                    <select name="route_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <select name="route_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="">ทุกสายงาน</option>
                         @foreach($routes as $route)
                             <option value="{{ $route->id }}" @selected((string) $routeId === (string) $route->id)>
@@ -62,7 +58,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ประเภท</label>
-                    <select name="checkin_type" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <select name="checkin_type" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="">ทั้งหมด</option>
                         <option value="emp" @selected($checkinType === 'emp')>พนักงาน</option>
                         <option value="car" @selected($checkinType === 'car')>รถ</option>
@@ -142,6 +138,7 @@
         </table>
     </div>
 </div>
-@endsection
+
 
 @include('partials.flatpickr-dmy-assets')
+</x-layouts.app>

@@ -30,7 +30,9 @@ final class TransactionInProgressScope
         $checks = [];
         foreach (self::ACTIVITY_COLUMNS as $column) {
             if (SchemaCache::hasColumn('tb_transaction', $column)) {
-                $checks[] = $transactionAlias.'.'.$column.' IS NOT NULL';
+                $col = $transactionAlias.'.'.$column;
+                // กันค่าว่าง / วันที่ศูนย์ ที่ IS NOT NULL แต่ยังไม่ใช่การเริ่มงานจริง
+                $checks[] = "({$col} IS NOT NULL AND TRIM({$col}) <> '' AND {$col} <> '0000-00-00 00:00:00')";
             }
         }
 

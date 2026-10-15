@@ -1,5 +1,5 @@
 {{-- Optimized JavaScript for Suppliers --}}
-<script>
+<x-csp-script>
 // Performance-optimized shared functionality for all supplier pages
 window.SupplierUtils = {
     // Debounced function for performance
@@ -220,4 +220,4 @@ window.addEventListener('beforeunload', function() {
         window.SupplierUtils.cache.clear();
     }
 });
-</script>
+</x-csp-script>

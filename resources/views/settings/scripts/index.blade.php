@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เครื่องมือสคริปต์ - TES Group')
-
-@section('content')
+<x-layouts.app title="เครื่องมือสคริปต์ - TES Group">
 @php
     $accentMap = [
         'teal' => [
@@ -71,7 +67,7 @@
                     <input type="search"
                            id="scriptSearch"
                            placeholder="ค้นหาชื่อสคริปต์ คำสั่ง หรือคำอธิบาย…"
-                           class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:ring-primary-500"
+                           class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:ring-primary-500"
                            autocomplete="off">
                 </div>
                 <p id="scriptFilterHint" class="text-xs text-gray-500 shrink-0">ทั้งหมด {{ $totalScripts }} เครื่องมือ</p>
@@ -201,7 +197,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const page = document.getElementById('scriptsToolsPage');
     if (!page) return;
@@ -269,6 +265,6 @@
         setActiveChip('all');
     });
 })();
-</script>
+</x-csp-script>
 @endpush
-@endsection
+</x-layouts.app>

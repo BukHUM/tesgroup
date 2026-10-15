@@ -11,6 +11,9 @@ class DashboardAccessResolver
 {
     public const SESSION_KEY = 'dashboard_preview_code';
 
+    /** @var array<string, bool> */
+    private array $codeExistsMemo = [];
+
     /**
      * @return Collection<int, Dashboard>
      */
@@ -83,7 +86,10 @@ class DashboardAccessResolver
                 return false;
             }
 
-            return Dashboard::query()->active()->where('code', $code)->exists();
+            return $this->codeExistsMemo[$code] ??= Dashboard::query()
+                ->active()
+                ->where('code', $code)
+                ->exists();
         }
 
         $allowed ??= $this->allowedFor($user);

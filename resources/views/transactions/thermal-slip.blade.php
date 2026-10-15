@@ -1,12 +1,7 @@
-@extends('layouts.app')
-
-@section('title', 'สลิป thermal — '.$transaction->display_ref_no)
-
+<x-layouts.app :title="'สลิป thermal — '.$transaction->display_ref_no">
 @php
     $isSummary = ($variant ?? 'full') === 'summary';
 @endphp
-
-@section('content')
 <div class="p-6 tes-thermal-slip-page">
     <div class="mb-6 tes-thermal-slip-chrome">
         <a href="{{ route('transactions.show', $transaction->id) }}"
@@ -136,4 +131,4 @@
     }
 }
 </style>
-@endsection
+</x-layouts.app>

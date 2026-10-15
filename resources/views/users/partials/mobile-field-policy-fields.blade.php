@@ -15,7 +15,7 @@
         return $value ? '1' : '0';
     };
     $isCreate = $isCreate ?? false;
-    $selectClass = $fc ?? 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $selectClass = $fc ?? 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary-500';
 @endphp
 
 <div class="mt-4 space-y-4 rounded-lg border border-amber-200/70 bg-amber-50/40 p-3 ring-1 ring-amber-100/60">
@@ -56,3 +56,4 @@
         </div>
     </div>
 </div>
+

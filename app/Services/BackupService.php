@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Support\SchemaCache;
-
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -543,7 +542,7 @@ class BackupService
 
     private function findMysqldump(): ?string
     {
-        $custom = config('backup.mysqldump_path') ?? env('BACKUP_MYSQLDUMP_PATH');
+        $custom = config('backup.mysqldump_path');
         if (is_string($custom) && $custom !== '' && $this->safeIsFile($custom)) {
             return $custom;
         }
@@ -1059,10 +1058,7 @@ class BackupService
         static $skip = null;
 
         if ($skip === null) {
-            $configured = (string) env(
-                'BACKUP_STRUCTURE_ONLY_TABLES',
-                'tb_audit_logs'
-            );
+            $configured = (string) config('backup.structure_only_tables', 'tb_audit_logs');
             $skip = array_flip(array_filter(array_map('trim', explode(',', $configured))));
         }
 
@@ -1104,7 +1100,7 @@ class BackupService
             $string = '[TRUNCATED '.strlen($string).' bytes]';
         }
 
-        return "'".str_replace(["\\", "'"], ["\\\\", "''"], $string)."'";
+        return "'".str_replace(['\\', "'"], ['\\\\', "''"], $string)."'";
     }
 
     private function tableOrderColumn(string $tableName): ?string

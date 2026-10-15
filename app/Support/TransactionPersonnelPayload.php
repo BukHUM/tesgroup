@@ -77,4 +77,32 @@ final class TransactionPersonnelPayload
             'workers' => $workers,
         ];
     }
+
+    /**
+     * Keys that belong to personnel sync, not Transaction table columns.
+     * Strip before Model::update() under shouldBeStrict() mass-assignment.
+     *
+     * @var list<string>
+     */
+    public const NON_COLUMN_KEYS = [
+        'workers',
+        'worker_id1',
+        'worker_id2',
+        'worker_id3',
+        'worker_id4',
+        'worker_id5',
+    ];
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public static function stripFrom(array $payload): array
+    {
+        foreach (self::NON_COLUMN_KEYS as $key) {
+            unset($payload[$key]);
+        }
+
+        return $payload;
+    }
 }

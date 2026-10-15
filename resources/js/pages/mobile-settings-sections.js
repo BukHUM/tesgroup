@@ -13,39 +13,24 @@ function smoothScrollTo(element) {
     });
 }
 
-function storageKeyForNav(nav) {
-    return nav.dataset.storageKey || 'tes.mobile-settings.sections';
-}
+function openPanelInSection(section) {
+    if (!section) {
+        return;
+    }
 
-function loadOpenState(nav) {
-    try {
-        const raw = localStorage.getItem(storageKeyForNav(nav));
-        return raw ? JSON.parse(raw) : {};
-    } catch {
-        return {};
+    const header = section.querySelector('.panel-header');
+    if (header && header.getAttribute('aria-expanded') === 'false') {
+        header.click();
     }
 }
 
-function saveOpenState(nav, state) {
-    localStorage.setItem(storageKeyForNav(nav), JSON.stringify(state));
-}
-
-function openSection(sectionId, nav, { persist = true, scroll = false } = {}) {
+function openSection(sectionId, nav, { scroll = false } = {}) {
     const section = document.getElementById(sectionId);
     if (!section) {
         return;
     }
 
-    const details = section.querySelector('[data-settings-section]');
-    if (details) {
-        details.open = true;
-
-        if (persist) {
-            const state = loadOpenState(nav);
-            state[sectionId] = true;
-            saveOpenState(nav, state);
-        }
-    }
+    openPanelInSection(section);
 
     if (scroll) {
         smoothScrollTo(section);
@@ -93,23 +78,11 @@ function initScrollSpy(nav) {
 }
 
 function initSectionState(nav) {
-    const saved = loadOpenState(nav);
-
-    document.querySelectorAll('[data-settings-section]').forEach((details) => {
-        const id = details.dataset.settingsSection;
-        details.open = saved[id] === true;
-
-        details.addEventListener('toggle', () => {
-            const state = loadOpenState(nav);
-            state[id] = details.open;
-            saveOpenState(nav, state);
-        });
-    });
-
+    // Panel open/closed state comes from DB via <x-ui.panel> / PanelState — no localStorage.
     const hashId = window.location.hash ? window.location.hash.slice(1) : '';
     if (hashId && document.getElementById(hashId)) {
         requestAnimationFrame(() => {
-            openSection(hashId, nav, { persist: true, scroll: true });
+            openSection(hashId, nav, { scroll: true });
             setActiveNavLink(nav, hashId);
         });
     }
@@ -125,7 +98,7 @@ function initAnchorNav(nav) {
                 return;
             }
 
-            openSection(sectionId, nav, { persist: true, scroll: true });
+            openSection(sectionId, nav, { scroll: true });
             history.replaceState(null, '', `#${sectionId}`);
             setActiveNavLink(nav, sectionId);
         });

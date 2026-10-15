@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แจ้งปัญหา / ขอฟีเจอร์ - TES Group')
-
-@section('content')
+<x-layouts.app title="แจ้งปัญหา / ขอฟีเจอร์ - TES Group">
 @php
     $maxFiles = (int) config('feedback.attachments.max_per_ticket', 5);
     $maxImageMb = round(config('feedback.attachments.max_image_bytes', 5 * 1024 * 1024) / 1024 / 1024);
@@ -167,8 +163,8 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.js"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.js" />
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const textarea = document.getElementById('body');
     const editorEl = document.getElementById('body-editor');
@@ -491,6 +487,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
-</script>
+</x-csp-script>
 @endpush
-@endsection
+</x-layouts.app>

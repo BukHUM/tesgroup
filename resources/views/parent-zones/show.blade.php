@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', ($parentZone->isRoute() ? 'รายละเอียดสายงาน' : 'รายละเอียดภูมิภาค').' - TES Group')
-
-@section('content')
+<x-layouts.app :title="($parentZone->isRoute() ? 'รายละเอียดสายงาน' : 'รายละเอียดภูมิภาค').' - TES Group'">
 @php
     $isRoute = $parentZone->isRoute();
     $fg = 'gap-3';
@@ -346,18 +342,18 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 function deleteParentZone(id) {
     submitListDelete({
         url: `/parent-zones/${id}`,
         confirmText: 'ต้องการลบรายการนี้หรือไม่?',
     });
 }
-</script>
+</x-csp-script>
 @if($isRoute)
     @include('parent-zones.partials.route-form-modals')
     @include('parent-zones.partials.route-form-modals-script')
@@ -365,3 +361,4 @@ function deleteParentZone(id) {
     @include('parent-zones.partials.route-assign-modals-script')
 @endif
 @endpush
+</x-layouts.app>

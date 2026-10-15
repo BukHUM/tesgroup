@@ -225,9 +225,9 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
+<x-csp-script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" />
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const statsDetails = document.getElementById('show-collection-stats-details');
     if (statsDetails) {
@@ -371,5 +371,5 @@ document.addEventListener('DOMContentLoaded', function () {
         initHospitalStatsCharts();
     }
 });
-</script>
+</x-csp-script>
 @endpush

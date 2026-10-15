@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ประเภทโรงพยาบาล - TES Group')
-
-@section('content')
+<x-layouts.app title="ประเภทโรงพยาบาล - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-8">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -56,7 +52,7 @@
                         </div>
                         <input type="text" name="search" value="{{ request('search') }}"
                                placeholder="ค้นหาชื่อประเภท..."
-                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500">
+                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500">
                     </div>
                 </div>
                 <div class="w-full sm:w-auto">
@@ -171,10 +167,10 @@
         <x-list-pagination :paginator="$hospitalTypes" :query="request()->query()" />
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('partials.list-bulk-scripts', [
     'bulkUrl' => route('hospital-types.bulk-action'),
     'prefix' => 'hospitalType',
@@ -182,3 +178,4 @@
     'selectAllId' => 'selectAllHospitalTypes',
 ])
 @endpush
+</x-layouts.app>

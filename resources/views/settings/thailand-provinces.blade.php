@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'จังหวัดและภูมิภาค - TES Group')
-
-@section('content')
+<x-layouts.app title="จังหวัดและภูมิภาค - TES Group">
 <div class="p-6 max-w-6xl mx-auto">
     <div class="tes-page-header mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
@@ -151,7 +147,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const modal = document.getElementById('editProvinceModal');
     const form = document.getElementById('editProvinceForm');
@@ -175,6 +171,6 @@
         modal.classList.remove('flex');
     });
 })();
-</script>
+</x-csp-script>
 @endpush
-@endsection
+</x-layouts.app>

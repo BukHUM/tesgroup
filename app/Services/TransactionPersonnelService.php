@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Models\Transaction;
 use App\Models\TransactionWorker;
 use App\Models\User;
-use Illuminate\Support\Collection;
 use App\Support\SchemaCache;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\DB;
  */
 class TransactionPersonnelService
 {
-    /** @var bool|null */
     private static ?bool $transactionWorkerTableExists = null;
 
     /**
@@ -132,7 +131,7 @@ class TransactionPersonnelService
             }
         }
 
-        return User::query()->find($driverId, ['id', 'full_name', 'uname', 'user_code']);
+        return User::query()->find($driverId, User::IDENTITY_COLUMNS);
     }
 
     /**
@@ -154,7 +153,7 @@ class TransactionPersonnelService
                             return $row->user;
                         }
 
-                        return User::query()->find($row->user_id, ['id', 'full_name', 'uname', 'user_code']);
+                        return User::query()->find($row->user_id, User::IDENTITY_COLUMNS);
                     })
                     ->filter()
                     ->values();
@@ -175,7 +174,7 @@ class TransactionPersonnelService
 
         $usersById = User::query()
             ->whereIn('id', array_values($workerIds))
-            ->get(['id', 'full_name', 'uname', 'user_code'])
+            ->get(User::IDENTITY_COLUMNS)
             ->keyBy('id');
 
         return collect($workerIds)

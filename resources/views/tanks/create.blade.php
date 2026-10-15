@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มถังขยะ - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มถังขยะ - TES Group">
 <div class="p-6">
     @include('partials.form-page-header', [
         'title' => 'เพิ่มถังขยะ',
@@ -33,10 +29,11 @@
 </div>
 
 @include('tanks.partials.tank-option-modals')
-@endsection
+
 
 @push('scripts')
 @include('tanks.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('tanks.partials.form-qr-script')
 @include('tanks.partials.tank-option-script')
 @endpush
+</x-layouts.app>

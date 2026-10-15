@@ -275,7 +275,7 @@
         </tr>
     </table>
 
-    <script type="text/php">
+    <x-csp-script type="text/php">
         if (isset($pdf) && isset($fontMetrics)) {
             $font = $fontMetrics->get_font('thsarabun', 'normal');
             $size = 9;
@@ -284,6 +284,6 @@
             $tw = $fontMetrics->get_text_width($sample, $font, $size);
             $pdf->page_text($pdf->get_width() - 22 - $tw, 12, $text, $font, $size);
         }
-    </script>
+    </x-csp-script>
 </body>
 </html>

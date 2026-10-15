@@ -118,7 +118,7 @@
 </form>
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.querySelectorAll('.rule-channel-box').forEach(box => {
     const select = box.querySelector('.rule-mode');
     const payloads = box.querySelectorAll('.rule-payload');
@@ -130,5 +130,5 @@ document.querySelectorAll('.rule-channel-box').forEach(box => {
     };
     select.addEventListener('change', sync);
 });
-</script>
+</x-csp-script>
 @endpush

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขโรงกำจัดมูลฝอย - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขโรงกำจัดมูลฝอย - TES Group">
 @php
     $factoryDisplayName = filled($factory->full_name) ? $factory->full_name : $factory->shot_name;
 @endphp
@@ -41,9 +37,10 @@
         'submitLabel' => 'บันทึกการเปลี่ยนแปลง',
     ])
 </div>
-@endsection
+
 
 @push('scripts')
 @include('factories.partials.form-location-script')
 @include('factories.partials.form-submit-script')
 @endpush
+</x-layouts.app>

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'การแจ้งเตือนของฉัน - TES Group')
-
-@section('content')
+<x-layouts.app title="การแจ้งเตือนของฉัน - TES Group">
 <div class="p-6 max-w-4xl mx-auto">
     <div class="mb-8">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">การแจ้งเตือนของฉัน</h2>
@@ -72,7 +68,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.querySelectorAll('.channel-master').forEach(master => {
     const channel = master.dataset.channel;
     const sync = () => {
@@ -85,6 +81,6 @@ document.querySelectorAll('.channel-master').forEach(master => {
     master.addEventListener('change', sync);
     sync();
 });
-</script>
+</x-csp-script>
 @endpush
-@endsection
+</x-layouts.app>

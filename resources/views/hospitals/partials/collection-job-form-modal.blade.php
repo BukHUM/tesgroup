@@ -28,7 +28,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('collectionJobFormModal');
     const frame = document.getElementById('collectionJobFormFrame');
@@ -113,5 +113,5 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
-</script>
+</x-csp-script>
 @endpush

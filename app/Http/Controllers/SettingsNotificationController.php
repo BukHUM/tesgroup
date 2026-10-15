@@ -2,6 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ApplyNotificationRulesPresetRequest;
+use App\Http\Requests\ImportNotificationSettingsFromEnvRequest;
+use App\Http\Requests\TestEmailConnectionRequest;
+use App\Http\Requests\TestEmailRequest;
+use App\Http\Requests\TestLinePushRequest;
+use App\Http\Requests\UpdateDeliveryLogRetentionRequest;
+use App\Http\Requests\UpdateDispatcherToggleRequest;
+use App\Http\Requests\UpdateEmailChannelSettingsRequest;
+use App\Http\Requests\UpdateInAppNotificationRetentionRequest;
+use App\Http\Requests\UpdateLineChannelSettingsRequest;
+use App\Http\Requests\UpdateNotificationRulesRequest;
 use App\Models\Hospital;
 use App\Models\HospitalLineRecipient;
 use App\Models\LineMessageLog;
@@ -10,14 +21,13 @@ use App\Models\User;
 use App\Services\AppSettingService;
 use App\Services\ChannelSettingsService;
 use App\Services\EmailNotificationChannel;
-use App\Services\LineCollectionNotificationService;
 use App\Services\InAppNotificationRetentionService;
+use App\Services\LineCollectionNotificationService;
 use App\Services\NotificationRuleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Validation\Rule;
 
 class SettingsNotificationController extends Controller
 {
@@ -99,7 +109,10 @@ class SettingsNotificationController extends Controller
             $eventGroups = config('notification.event_groups', []);
             $rulesMatrix = $this->notificationRules->matrix();
             $rolesForRules = Role::query()->where('inactive', 0)->orderBy('name')->get(['id', 'name']);
-            $usersForRules = User::query()->where('inactive', 0)->orderBy('uname')->get(['id', 'uname', 'full_name', 'email']);
+            $usersForRules = User::query()->where('inactive', 0)->orderBy('uname')->get([
+                ...User::IDENTITY_COLUMNS,
+                'email',
+            ]);
             $permissionOptions = config('web_permissions.definitions', []);
             $recipientModes = config('notification.recipient_modes', []);
         }
@@ -169,14 +182,9 @@ class SettingsNotificationController extends Controller
         ]);
     }
 
-    public function updateInAppRetention(Request $request, InAppNotificationRetentionService $retention)
+    public function updateInAppRetention(UpdateInAppNotificationRetentionRequest $request, InAppNotificationRetentionService $retention)
     {
-        $validated = $request->validate([
-            'retention_days' => ['required', 'integer', Rule::in($retention->allowedDays())],
-        ], [
-            'retention_days.required' => 'กรุณาเลือกจำนวนวัน',
-            'retention_days.in' => 'จำนวนวันไม่ถูกต้อง',
-        ]);
+        $validated = $request->validated();
 
         $oldDays = $retention->currentDays();
         $newDays = (int) $validated['retention_days'];
@@ -203,12 +211,9 @@ class SettingsNotificationController extends Controller
             ->with('success', $message);
     }
 
-    public function applyRulesPreset(Request $request)
+    public function applyRulesPreset(ApplyNotificationRulesPresetRequest $request)
     {
-        $preset = $request->input('preset');
-        if (! in_array($preset, ['production', 'quiet'], true)) {
-            return back()->withErrors(['preset' => 'Preset ไม่ถูกต้อง']);
-        }
+        $preset = (string) $request->validated('preset');
 
         $this->notificationRules->applyPreset($preset);
 
@@ -217,11 +222,9 @@ class SettingsNotificationController extends Controller
             ->with('success', 'ใช้ชุดกฎ «'.($preset === 'production' ? 'Production' : 'เงียบ').'» แล้ว');
     }
 
-    public function updateDeliveryLogRetention(Request $request, AppSettingService $appSettings)
+    public function updateDeliveryLogRetention(UpdateDeliveryLogRetentionRequest $request, AppSettingService $appSettings)
     {
-        $validated = $request->validate([
-            'days' => ['required', 'integer', 'min:7', 'max:365'],
-        ]);
+        $validated = $request->validated();
 
         $appSettings->set('notification_delivery_log_retention_days', (string) $validated['days']);
 
@@ -240,32 +243,16 @@ class SettingsNotificationController extends Controller
             ->with('success', $message);
     }
 
-    public function updateRules(Request $request)
+    public function updateRules(UpdateNotificationRulesRequest $request)
     {
-        $input = $request->input('rules', []);
-        if (! is_array($input)) {
-            return back()->withErrors(['rules' => 'ข้อมูลกฎไม่ถูกต้อง']);
-        }
-
-        foreach ($input as $eventKey => $channels) {
-            if (! is_array($channels)) {
-                continue;
-            }
-            foreach ($channels as $channel => $row) {
-                if (is_array($row)) {
-                    $input[$eventKey][$channel]['enabled'] = isset($row['enabled']);
-                }
-            }
-        }
-
-        $this->notificationRules->syncFromRequest($input);
+        $this->notificationRules->syncFromRequest($request->rulesPayload());
 
         return redirect()
             ->route('settings.notifications.index', ['tab' => 'rules'])
             ->with('success', 'บันทึกกฎการแจ้งเตือนเรียบร้อยแล้ว');
     }
 
-    public function updateDispatcherToggle(Request $request, AppSettingService $appSettings)
+    public function updateDispatcherToggle(UpdateDispatcherToggleRequest $request, AppSettingService $appSettings)
     {
         $appSettings->set('notifications_dispatcher_enabled', $request->boolean('enabled') ? '1' : '0');
 
@@ -274,30 +261,9 @@ class SettingsNotificationController extends Controller
             ->with('success', 'อัปเดตการใช้งานตัวกลางแจ้งเตือนแล้ว');
     }
 
-    public function updateLine(Request $request)
+    public function updateLine(UpdateLineChannelSettingsRequest $request)
     {
-        $rules = [
-            'enabled' => ['nullable', 'boolean'],
-            'channel_secret' => ['nullable', 'string', 'max:500'],
-            'channel_access_token' => ['nullable', 'string', 'max:2000'],
-            'near_distance_km' => ['required', 'numeric', 'min:0.1', 'max:100'],
-            'webhook_enabled' => ['nullable', 'boolean'],
-            'web_test_driver_lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'web_test_driver_lng' => ['nullable', 'numeric', 'between:-180,180'],
-            'login_channel_id' => ['nullable', 'string', 'max:64'],
-            'login_channel_secret' => ['nullable', 'string', 'max:500'],
-            'liff_id' => ['nullable', 'string', 'max:64'],
-        ];
-
-        if (config('app.debug')) {
-            $rules['webhook_skip_signature_verify'] = ['nullable', 'boolean'];
-        }
-
-        $validated = $request->validate($rules, [], [
-            'near_distance_km' => 'ระยะใกล้ถึง (กม.)',
-            'channel_secret' => 'Channel secret',
-            'channel_access_token' => 'Channel access token',
-        ]);
+        $validated = $request->validated();
 
         $userId = auth()->id();
         $payload = [
@@ -345,14 +311,9 @@ class SettingsNotificationController extends Controller
             ->with('success', 'บันทึกการตั้งค่า LINE เรียบร้อยแล้ว');
     }
 
-    public function testLinePush(Request $request, LineCollectionNotificationService $line): JsonResponse
+    public function testLinePush(TestLinePushRequest $request, LineCollectionNotificationService $line): JsonResponse
     {
-        $validated = $request->validate([
-            'hospital_id' => ['required', 'integer', Rule::exists('tb_hospital', 'id')->where('inactive', 0)],
-            'line_user_id' => ['nullable', 'string', 'max:64', 'regex:/^U[a-zA-Z0-9]+$/'],
-        ], [
-            'line_user_id.regex' => 'LINE userId ต้องขึ้นต้นด้วย U',
-        ]);
+        $validated = $request->validated();
 
         $hospital = Hospital::findOrFail($validated['hospital_id']);
         $lineUserId = $validated['line_user_id'] ?? null;
@@ -390,26 +351,9 @@ class SettingsNotificationController extends Controller
         ], ($result['ok'] ?? false) ? 200 : 422);
     }
 
-    public function updateEmail(Request $request)
+    public function updateEmail(UpdateEmailChannelSettingsRequest $request)
     {
-        $validated = $request->validate([
-            'enabled' => ['nullable', 'boolean'],
-            'mailer' => ['required', 'in:smtp,log'],
-            'host' => ['nullable', 'string', 'max:255'],
-            'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
-            'encryption' => ['nullable', 'in:none,tls,ssl'],
-            'username' => ['nullable', 'string', 'max:255'],
-            'password' => ['nullable', 'string', 'max:500'],
-            'from_address' => ['nullable', 'email', 'max:255'],
-            'from_name' => ['nullable', 'string', 'max:255'],
-        ], [], [
-            'host' => 'SMTP host',
-            'from_address' => 'อีเมลผู้ส่ง',
-        ]);
-
-        if ($validated['mailer'] === 'smtp' && empty($validated['host'])) {
-            return back()->withErrors(['host' => 'กรุณาระบุ SMTP host เมื่อใช้ mailer smtp'])->withInput();
-        }
+        $validated = $request->validated();
 
         $payload = [
             'enabled' => $request->boolean('enabled'),
@@ -433,11 +377,9 @@ class SettingsNotificationController extends Controller
             ->with('success', 'บันทึกการตั้งค่าอีเมลเรียบร้อยแล้ว');
     }
 
-    public function testEmail(Request $request, EmailNotificationChannel $emailChannel): JsonResponse
+    public function testEmail(TestEmailRequest $request, EmailNotificationChannel $emailChannel): JsonResponse
     {
-        $validated = $request->validate([
-            'to' => ['required', 'email', 'max:255'],
-        ]);
+        $validated = $request->validated();
 
         $result = $emailChannel->sendTest($validated['to']);
 
@@ -447,16 +389,9 @@ class SettingsNotificationController extends Controller
         ], $result['ok'] ? 200 : 422);
     }
 
-    public function testEmailConnection(Request $request, EmailNotificationChannel $emailChannel): JsonResponse
+    public function testEmailConnection(TestEmailConnectionRequest $request, EmailNotificationChannel $emailChannel): JsonResponse
     {
-        $validated = $request->validate([
-            'mailer' => ['required', 'in:smtp,log'],
-            'host' => ['nullable', 'string', 'max:255'],
-            'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
-            'encryption' => ['nullable', 'in:none,tls,ssl'],
-            'username' => ['nullable', 'string', 'max:255'],
-            'password' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $password = $validated['password'] ?? '';
         if ($password === '') {
@@ -478,7 +413,7 @@ class SettingsNotificationController extends Controller
         ], $result['ok'] ? 200 : 422);
     }
 
-    public function importFromEnv(Request $request)
+    public function importFromEnv(ImportNotificationSettingsFromEnvRequest $request)
     {
         $overwrite = $request->boolean('overwrite');
         $lineCount = $this->channelSettings->importFromEnv('line', $overwrite);

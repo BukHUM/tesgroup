@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดโรงพยาบาล - TES Group')
-
-@section('content')
+<x-layouts.app title="รายละเอียดโรงพยาบาล - TES Group">
 <div class="p-4 md:p-6">
     {{-- Header --}}
     <div class="mb-5">
@@ -69,4 +65,4 @@
         </div>
     </div>
 </div>
-@endsection
+</x-layouts.app>

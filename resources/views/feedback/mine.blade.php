@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'คำขอของฉัน - TES Group')
-
-@section('content')
+<x-layouts.app title="คำขอของฉัน - TES Group">
 @php
     $currentStatus = request('status');
     $totalAll = $statusCounts->sum();
@@ -232,4 +228,4 @@
         @endif
     </div>
 </div>
-@endsection
+</x-layouts.app>

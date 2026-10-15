@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', $script['title'].' - เครื่องมือสคริปต์')
-
-@section('content')
+<x-layouts.app :title="$script['title'].' - เครื่องมือสคริปต์'">
 <div class="p-6">
     <div class="tes-page-header mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
@@ -85,4 +81,4 @@
         </div>
     </div>
 </div>
-@endsection
+</x-layouts.app>

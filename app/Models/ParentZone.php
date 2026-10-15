@@ -2,6 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ReadsPartialAttributes;
+use App\Services\HospitalTypeSyncService;
+use App\Services\ParentZone\RegionTreeEntityCountService;
+use App\Support\UserWorkRoutePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +14,29 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ParentZone extends Model
 {
+    use ReadsPartialAttributes;
+
     protected $table = 'tb_parent_zone';
+
+    /**
+     * Columns needed for route/region labels and isRoute()/isAllRegionsRoute().
+     * Use with eager loads: ParentZone::ROUTE_LABEL_COLUMNS
+     *
+     * @var list<string>
+     */
+    public const ROUTE_LABEL_COLUMNS = [
+        'id',
+        'parent_id',
+        'applies_all_regions',
+        'parent_zone_code',
+        'parent_zone_name',
+    ];
+
+    /** Eager-load constraint string, e.g. parentZone:id,parent_id,... */
+    public static function routeLabelEager(string $relation = 'parentZone'): string
+    {
+        return $relation.':'.implode(',', self::ROUTE_LABEL_COLUMNS);
+    }
 
     /**
      * รหัสภูมิภาคมาตรฐาน 7 ภูมิภาค (ลำดับแสดงผล / สรุปรายงาน)
@@ -74,10 +100,10 @@ class ParentZone extends Model
     public function routeListLabel(): string
     {
         if (! $this->isRoute()) {
-            return (string) $this->parent_zone_name;
+            return (string) $this->attributeIfLoaded('parent_zone_name', '');
         }
 
-        $code = trim((string) ($this->parent_zone_code ?? ''));
+        $code = trim((string) $this->attributeIfLoaded('parent_zone_code', ''));
         $provinces = $this->routeProvinceListLabel();
 
         if ($code === '' && $provinces === '') {
@@ -111,7 +137,7 @@ class ParentZone extends Model
     public function routeHospitalDisplayLabel(): string
     {
         if (! $this->isRoute()) {
-            return (string) $this->parent_zone_name;
+            return (string) $this->attributeIfLoaded('parent_zone_name', '');
         }
 
         if ($this->isAllRegionsRoute()) {
@@ -126,7 +152,7 @@ class ParentZone extends Model
         }
 
         if ($provinces === '') {
-            return $code !== '' ? $code : trim((string) $this->parent_zone_name);
+            return $code !== '' ? $code : trim((string) $this->attributeIfLoaded('parent_zone_name', ''));
         }
 
         if ($code === '') {
@@ -151,7 +177,7 @@ class ParentZone extends Model
                 ->implode(', ');
         }
 
-        $name = trim((string) $this->parent_zone_name);
+        $name = trim((string) $this->attributeIfLoaded('parent_zone_name', ''));
         if ($name === '') {
             return '';
         }
@@ -166,7 +192,7 @@ class ParentZone extends Model
 
     private function routeCodeDisplayLabel(): string
     {
-        $code = trim((string) ($this->parent_zone_code ?? ''));
+        $code = trim((string) $this->attributeIfLoaded('parent_zone_code', ''));
         if ($code === '') {
             return '';
         }
@@ -295,7 +321,7 @@ class ParentZone extends Model
             }
         }
 
-        $requiredIds = \App\Support\UserWorkRoutePolicy::requiredDepartmentIds();
+        $requiredIds = UserWorkRoutePolicy::requiredDepartmentIds();
         $result = array_values($groups);
 
         usort($result, function (array $a, array $b) use ($requiredIds): int {
@@ -382,7 +408,7 @@ class ParentZone extends Model
                 return $this->hospitalTypes->contains('id', $typeId);
             }
 
-            $typeName = app(\App\Services\HospitalTypeSyncService::class)->resolveTypeName($hospital);
+            $typeName = app(HospitalTypeSyncService::class)->resolveTypeName($hospital);
             if ($typeName === null || $typeName === '') {
                 return false;
             }
@@ -400,19 +426,19 @@ class ParentZone extends Model
 
     public function isAllRegionsRoute(): bool
     {
-        return (bool) $this->applies_all_regions;
+        return (bool) $this->attributeIfLoaded('applies_all_regions', false);
     }
 
     /** ระดับภาค (ไม่มี parent และไม่ใช่สายทุกภูมิภาค) */
     public function isRegion(): bool
     {
-        return $this->parent_id === null && ! $this->isAllRegionsRoute();
+        return $this->attributeIfLoaded('parent_id') === null && ! $this->isAllRegionsRoute();
     }
 
     /** ระดับสายงาน (อยู่ภายใต้ภาค หรือครอบคลุมทุกภูมิภาค) */
     public function isRoute(): bool
     {
-        return $this->parent_id !== null || $this->isAllRegionsRoute();
+        return $this->attributeIfLoaded('parent_id') !== null || $this->isAllRegionsRoute();
     }
 
     public function routeRegionLabel(): string
@@ -426,8 +452,12 @@ class ParentZone extends Model
             return '—';
         }
 
-        $name = trim((string) $region->parent_zone_name);
-        $code = trim((string) ($region->parent_zone_code ?? ''));
+        $name = trim((string) ($region instanceof self
+            ? $region->attributeIfLoaded('parent_zone_name', '')
+            : ($region->parent_zone_name ?? '')));
+        $code = trim((string) ($region instanceof self
+            ? $region->attributeIfLoaded('parent_zone_code', '')
+            : ($region->parent_zone_code ?? '')));
 
         return $code !== '' ? $name.' ('.$code.')' : $name;
     }
@@ -478,13 +508,18 @@ class ParentZone extends Model
      */
     public function getDisplayLabelAttribute(): string
     {
+        $ownName = (string) $this->attributeIfLoaded('parent_zone_name', '');
+
         if ($this->isAllRegionsRoute()) {
-            return (string) $this->parent_zone_name;
+            return $ownName;
         }
 
         if ($this->isRoute() && $this->relationLoaded('parentZone') && $this->parentZone) {
-            $region = trim((string) $this->parentZone->parent_zone_name);
-            $route = trim((string) $this->parent_zone_name);
+            $parent = $this->parentZone;
+            $region = trim((string) ($parent instanceof self
+                ? $parent->attributeIfLoaded('parent_zone_name', '')
+                : ($parent->parent_zone_name ?? '')));
+            $route = trim($ownName);
 
             if ($region !== '' && $route !== '' && str_starts_with($route, $region)) {
                 $suffix = substr($route, strlen($region));
@@ -500,7 +535,7 @@ class ParentZone extends Model
             return $region !== '' ? $region.' → '.$route : $route;
         }
 
-        return (string) $this->parent_zone_name;
+        return $ownName;
     }
 
     /**
@@ -517,7 +552,7 @@ class ParentZone extends Model
             return 0;
         }
 
-        return app(\App\Services\ParentZone\RegionTreeEntityCountService::class)
+        return app(RegionTreeEntityCountService::class)
             ->hospitalCountForRegion((int) $this->id);
     }
 
@@ -527,7 +562,7 @@ class ParentZone extends Model
             return 0;
         }
 
-        return app(\App\Services\ParentZone\RegionTreeEntityCountService::class)
+        return app(RegionTreeEntityCountService::class)
             ->factoryCountForRegion((int) $this->id);
     }
 

@@ -39,7 +39,7 @@
 @endpush
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const builder = document.getElementById('tx-recurrence-schedule-builder');
     const hiddenJson = document.getElementById('repeat_schedule_json');
@@ -282,5 +282,5 @@ document.addEventListener('DOMContentLoaded', function () {
 
     renderAll();
 });
-</script>
+</x-csp-script>
 @endpush

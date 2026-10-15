@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'บทบาท (Role) - TES Group')
-
-@section('content')
+<x-layouts.app title="บทบาท (Role) - TES Group">
 <div class="p-6">
     <!-- Page header — สอดคล้อง roles/members, users -->
     <div class="tes-page-header mb-8">
@@ -147,17 +143,17 @@
         <x-list-pagination :paginator="$roles" :query="request()->query()" />
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('partials.list-bulk-scripts', [
     'bulkUrl' => route('roles.bulk-action'),
     'prefix' => 'role',
     'checkboxClass' => 'role-bulk-checkbox',
     'selectAllId' => 'selectAllRoles',
 ])
-<script>
+<x-csp-script>
     @if(session('success'))
         Swal.fire({
             title: 'สำเร็จ!',
@@ -174,5 +170,6 @@
             confirmButtonText: 'ตกลง'
         });
     @endif
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

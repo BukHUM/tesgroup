@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มบทบาท - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มบทบาท - TES Group">
 <div class="p-6 max-w-5xl">
     <div class="tes-page-header mb-8">
         <a href="{{ route('roles.index') }}" class="text-sm text-blue-600 hover:text-blue-800"><i class="fas fa-arrow-left mr-1"></i>กลับรายการ</a>
@@ -25,4 +21,4 @@
         </div>
     </form>
 </div>
-@endsection
+</x-layouts.app>

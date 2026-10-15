@@ -11,7 +11,7 @@
         <label class="block text-xs font-medium text-gray-600 mb-1">ชื่อตัวบรรจง</label>
         <input type="text" name="sign_name" required maxlength="255"
                value="{{ old('sign_name', $facSignPrefill) }}"
-               class="w-full max-w-md rounded-lg border-gray-300 text-sm focus:border-primary-500 focus:ring-primary-500"
+               class="w-full max-w-md rounded-lg border-gray-300 text-sm focus:ring-primary-500"
                placeholder="กรอกชื่อตัวบรรจง">
     </div>
     <div>
@@ -31,7 +31,7 @@
 
 @once
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     function initPad(root) {
         var canvas = root.querySelector('[data-fac-sign-canvas]');
@@ -120,6 +120,7 @@
         return confirm(message);
     };
 })();
-</script>
+</x-csp-script>
 @endpush
 @endonce
+

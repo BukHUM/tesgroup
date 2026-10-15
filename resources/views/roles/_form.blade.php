@@ -10,12 +10,12 @@
     <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อบทบาท <span class="text-red-500">*</span></label>
         <input type="text" name="name" value="{{ old('name', $role?->name ?? '') }}" required maxlength="100"
-               class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+               class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-1 focus:ring-blue-500">
     </div>
     <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">คำอธิบาย</label>
         <input type="text" name="description" value="{{ old('description', $role?->description ?? '') }}" maxlength="255"
-               class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+               class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-1 focus:ring-blue-500">
     </div>
 </div>
 
@@ -31,7 +31,7 @@
     <input type="hidden" name="hierarchy_level" id="role-hierarchy-level" value="{{ $hl }}" required>
 
     <select id="role-hierarchy-preset"
-            class="w-full max-w-2xl rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-1 focus:ring-primary-500">
+            class="w-full max-w-2xl rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:ring-1 focus:ring-primary-500">
         @foreach($hierarchyPresets as $p)
             @php $pl = (int) ($p['level'] ?? 0); @endphp
             <option value="{{ $pl }}" title="{{ $p['hint'] ?? '' }}" @selected(! $hierarchyUseCustom && $hl === $pl)>
@@ -45,7 +45,7 @@
         <label for="role-hierarchy-custom" class="block text-xs font-medium text-gray-600 mb-1">ระดับเป็นตัวเลข (สำหรับกรณีพิเศษ)</label>
         <input type="number" id="role-hierarchy-custom" min="0" max="2147483647" step="1"
                value="{{ $hl }}"
-               class="w-full max-w-xs rounded-lg border border-gray-300 bg-white px-3 py-2 font-mono text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500">
+               class="w-full max-w-xs rounded-lg border border-gray-300 bg-white px-3 py-2 font-mono text-sm focus:ring-1 focus:ring-primary-500">
         <p class="mt-1 text-xs text-gray-500">ใช้เมื่อต้องการค่าที่ไม่ตรงกับตัวเลือกด้านบน ระบบยังบันทึกเป็นตัวเลขใน DB เหมือนเดิม</p>
     </div>
 
@@ -57,7 +57,7 @@
     @enderror
 </div>
 
-<script>
+<x-csp-script>
 (function () {
     var preset = document.getElementById('role-hierarchy-preset');
     var customWrap = document.getElementById('role-hierarchy-custom-wrap');
@@ -98,7 +98,7 @@
 
     sync();
 })();
-</script>
+</x-csp-script>
 
 <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
     <label class="flex items-center gap-2 cursor-pointer">
@@ -202,3 +202,4 @@
         @endforeach
     </div>
 </div>
+

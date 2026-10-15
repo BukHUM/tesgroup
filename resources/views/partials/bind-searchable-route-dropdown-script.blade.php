@@ -6,7 +6,7 @@
     $routesJson = json_encode($routes ?? []);
 @endphp
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const config = {
         prefix: @json($prefix),
@@ -316,7 +316,7 @@
         window.tesBindSearchableRouteDropdown(config);
     });
 })();
-</script>
+</x-csp-script>
 @endpush
 
 @push('styles')

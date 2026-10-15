@@ -62,9 +62,9 @@
 @push('scripts')
 @if($lineConfigured)
 @if($liffId)
-<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<x-csp-script src="https://static.line-scdn.net/liff/edge/2/sdk.js" />
 @endif
-<script>
+<x-csp-script>
 (function () {
     const btn = document.getElementById('portal-line-login-btn');
     const label = document.getElementById('portal-line-login-label');
@@ -120,6 +120,6 @@
         }).catch(function () {});
     }
 })();
-</script>
+</x-csp-script>
 @endif
 @endpush

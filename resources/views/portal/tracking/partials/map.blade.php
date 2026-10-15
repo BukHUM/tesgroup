@@ -11,8 +11,8 @@
 </div>
 
 @push('scripts')
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script>
+<x-csp-script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" />
+<x-csp-script>
 (function () {
     const apiUrl = @json($apiUrl);
     const pollSeconds = @json($pollSeconds);
@@ -235,5 +235,5 @@
     poll();
     pollTimer = setInterval(poll, pollSeconds * 1000);
 })();
-</script>
+</x-csp-script>
 @endpush

@@ -15,6 +15,6 @@
 </style>
 @endpush
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
 @endpush
 @endonce

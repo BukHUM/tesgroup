@@ -16,7 +16,7 @@
             @if($user->webAvatarUrl())
                 <label class="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-red-100 bg-red-50/60 px-3 py-2.5 text-left transition hover:bg-red-50">
                     <input type="checkbox" name="remove_avatar" value="1"
-                           class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50">
+                           class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:ring focus:ring-red-200 focus:ring-opacity-50">
                     <span class="text-sm text-gray-800">
                         <span class="font-medium text-red-800">ลบรูปพนักงาน</span><br>
                         <span class="text-xs text-gray-600">กลับเป็น avatar เริ่มต้นเมื่อบันทึก</span>
@@ -38,7 +38,7 @@
     <label class="flex items-start gap-3 rounded-md border border-gray-200 bg-white px-3 py-3 transition {{ $canChangeAccountStatus ? 'cursor-pointer hover:border-gray-300' : 'cursor-not-allowed opacity-75 bg-gray-50' }}">
         <input type="checkbox" name="inactive" value="1"
                {{ old('inactive', $user->inactive) ? 'checked' : '' }}
-               class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50"
+               class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:ring focus:ring-red-200 focus:ring-opacity-50"
                @if(! $canChangeAccountStatus) disabled @endif>
         @if(! $canChangeAccountStatus && old('inactive', $user->inactive))
             <input type="hidden" name="inactive" value="1">
@@ -76,7 +76,7 @@
         <input type="hidden" name="mobile_training_mode" value="0">
         <input type="checkbox" name="mobile_training_mode" value="1"
                {{ old('mobile_training_mode', $user->mobile_training_mode) ? 'checked' : '' }}
-               class="mt-0.5 rounded border-gray-300 text-amber-600 shadow-sm focus:border-amber-300 focus:ring focus:ring-amber-200 focus:ring-opacity-50"
+               class="mt-0.5 rounded border-gray-300 text-amber-600 shadow-sm focus:ring focus:ring-amber-200 focus:ring-opacity-50"
                @if(! $canChangeMobileTrainingMode) disabled @endif>
         @if(! $canChangeMobileTrainingMode)
             <input type="hidden" name="mobile_training_mode" value="{{ old('mobile_training_mode', $user->mobile_training_mode) ? '1' : '0' }}">
@@ -110,3 +110,4 @@
         </div>
     </dl>
 @endcomponent
+

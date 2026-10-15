@@ -1,5 +1,5 @@
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     var root = document.querySelector('[data-user-form-tabs]');
     if (!root) {
@@ -73,5 +73,5 @@
     })();
     @endif
 })();
-</script>
+</x-csp-script>
 @endpush

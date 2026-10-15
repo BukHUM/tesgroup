@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มประเภทมูลฝอย - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มประเภทมูลฝอย - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -39,7 +35,7 @@
                            id="waste_name" 
                            name="waste_name" 
                            value="{{ old('waste_name') }}"
-                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('waste_name') border-red-500 @enderror"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 @error('waste_name') border-red-500 @enderror"
                            placeholder="กรอกชื่อประเภทมูลฝอย"
                            required>
                     @error('waste_name')
@@ -56,7 +52,7 @@
                     <textarea id="note" 
                               name="note" 
                               rows="4"
-                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('note') border-red-500 @enderror"
+                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 @error('note') border-red-500 @enderror"
                               placeholder="กรอกหมายเหตุเพิ่มเติม (ถ้ามี)">{{ old('note') }}</textarea>
                     @error('note')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -80,11 +76,11 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
     // Show validation errors
     @if($errors->any())
         Swal.fire({
@@ -114,5 +110,6 @@
             }
         });
     });
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

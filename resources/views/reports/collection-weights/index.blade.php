@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รายงานน้ำหนัก / จำนวนถัง - TES Group')
-
-@section('content')
+<x-layouts.app title="รายงานน้ำหนัก / จำนวนถัง - TES Group">
 @php
     $f = $filters ?? [];
     $dateFrom = $f['date_from'] ?? now()->subDays(30)->toDateString();
@@ -201,7 +197,7 @@
                             <span class="text-sm text-gray-600 whitespace-nowrap">แสดง</span>
                             <select name="per_page"
                                     onchange="this.form.submit()"
-                                    class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white hover:bg-gray-50">
+                                    class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 bg-white hover:bg-gray-50">
                                 @foreach([20, 40, 100] as $size)
                                     <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }}</option>
                                 @endforeach
@@ -233,7 +229,7 @@
         </div>
     @endif
 </div>
-@endsection
+
 
 @include('partials.flatpickr-dmy-assets')
 
@@ -289,3 +285,4 @@
 }
 </style>
 @endpush
+</x-layouts.app>

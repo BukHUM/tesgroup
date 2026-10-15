@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ผลการค้นหา - TES Group')
-
-@section('content')
+<x-layouts.app title="ผลการค้นหา - TES Group">
 @php
     $typeLabels = [
         'user' => 'พนักงาน',
@@ -85,4 +81,4 @@
         @endif
     </div>
 </div>
-@endsection
+</x-layouts.app>

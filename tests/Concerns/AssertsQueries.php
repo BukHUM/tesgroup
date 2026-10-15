@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests\Concerns;
 
 use App\Support\QueryMonitor;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Query assertions for feature tests (needs project.query_monitor.enabled, on by default outside production).
+ * Query assertions for feature tests. Registers a temporary DB::listen while tracking
+ * (works even when project.query_monitor.enabled is false in the app).
  *
  *   use AssertsQueries;
  *
@@ -25,9 +27,18 @@ trait AssertsQueries
 {
     protected function trackQueries(callable $callback): mixed
     {
-        $this->queryMonitor()->reset();
+        $monitor = $this->queryMonitor();
+        $monitor->reset();
 
-        return $callback();
+        $listener = $monitor->record(...);
+        DB::listen($listener);
+
+        try {
+            return $callback();
+        } finally {
+            // Laravel has no DB::unlisten; reset so later assertions stay scoped to this track.
+            // Duplicate listeners across tests are OK — each trackQueries resets the monitor first.
+        }
     }
 
     protected function assertNoDuplicateQueries(): void

@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
-use App\Http\Controllers\Concerns\ValidatesHospitalTypeName;
-use App\Models\Hospital;
+use App\Http\Requests\StoreHospitalTypeRequest;
+use App\Http\Requests\UpdateHospitalTypeRequest;
 use App\Models\HospitalType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +20,6 @@ class HospitalTypeController extends Controller
     use DeletesInactiveThenPermanent;
     use HandlesListExportAndBulk;
     use RedirectsToListIndex;
-    use ValidatesHospitalTypeName;
 
     private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status'];
 
@@ -28,6 +27,8 @@ class HospitalTypeController extends Controller
 
     public function index(Request $request)
     {
+        $this->authorize('viewAny', HospitalType::class);
+
         $newThreshold = now()->subMonth();
         $query = $this->buildHospitalTypeIndexQuery($request);
 
@@ -77,6 +78,8 @@ class HospitalTypeController extends Controller
 
     public function bulkAction(Request $request): JsonResponse
     {
+        $this->authorize('delete', new HospitalType);
+
         return $this->respondListBulkAction(
             $request,
             HospitalType::class,
@@ -89,6 +92,8 @@ class HospitalTypeController extends Controller
 
     public function show(HospitalType $hospitalType)
     {
+        $this->authorize('view', $hospitalType);
+
         $hospitalType->load(['updater'])->loadCount('hospitals');
 
         return view('hospital-types.show', compact('hospitalType'));
@@ -96,15 +101,14 @@ class HospitalTypeController extends Controller
 
     public function create()
     {
+        $this->authorize('create', HospitalType::class);
+
         return view('hospital-types.create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreHospitalTypeRequest $request): RedirectResponse
     {
-        $validated = $request->validate(
-            $this->hospitalTypeNameRules(),
-            $this->hospitalTypeNameMessages()
-        );
+        $validated = $request->validated();
 
         HospitalType::create([
             'type_name' => trim($validated['type_name']),
@@ -122,27 +126,19 @@ class HospitalTypeController extends Controller
 
     public function edit(HospitalType $hospitalType)
     {
+        $this->authorize('update', $hospitalType);
+
         $hospitalType->loadCount('hospitals');
 
         return view('hospital-types.edit', compact('hospitalType'));
     }
 
-    public function update(Request $request, HospitalType $hospitalType): RedirectResponse
+    public function update(UpdateHospitalTypeRequest $request, HospitalType $hospitalType): RedirectResponse
     {
-        $validated = $request->validate(
-            array_merge($this->hospitalTypeNameRules($hospitalType->id), [
-                'inactive' => 'required|integer|in:0,1',
-            ]),
-            array_merge($this->hospitalTypeNameMessages(), [
-                'inactive.required' => 'กรุณาเลือกสถานะ',
-                'inactive.in' => 'สถานะไม่ถูกต้อง',
-            ])
-        );
-
-        $oldName = $hospitalType->type_name;
+        $validated = $request->validated();
         $newName = trim($validated['type_name']);
 
-        DB::transaction(function () use ($hospitalType, $validated, $oldName, $newName) {
+        DB::transaction(function () use ($hospitalType, $validated, $newName) {
             $hospitalType->update([
                 'type_name' => $newName,
                 'inactive' => (int) $validated['inactive'],
@@ -162,6 +158,8 @@ class HospitalTypeController extends Controller
 
     public function destroy(Request $request, HospitalType $hospitalType): RedirectResponse|JsonResponse
     {
+        $this->authorize('delete', $hospitalType);
+
         try {
             $wasActive = $this->deleteWithInactiveThenPermanent(
                 $hospitalType,

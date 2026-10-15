@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'กฎคิดเงิน - TES Group')
-
-@section('content')
+<x-layouts.app title="กฎคิดเงิน - TES Group">
 <div class="p-4 md:p-6">
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -88,4 +84,4 @@
         อัตราพื้นฐานต่อโรงพยาบาลตั้งได้ที่หน้ารายละเอียด รพ. (ส่วนกฎการคิดเงิน) — กฎระดับระบบใช้ override หรือเพิ่มเงื่อนไขหักเท่านั้น
     </p>
 </div>
-@endsection
+</x-layouts.app>

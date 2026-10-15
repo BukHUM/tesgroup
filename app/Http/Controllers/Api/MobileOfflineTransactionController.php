@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Concerns\HandlesMobileIdempotency;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
-use App\Http\Concerns\HandlesMobileIdempotency;
+use App\Http\Requests\StoreOfflineTransactionPhotosRequest;
 use App\Http\Requests\StoreOfflineTransactionRequest;
+use App\Http\Requests\StoreOfflineTransactionSignaturesRequest;
 use App\Http\Requests\StoreOfflineTransactionWeightsRequest;
 use App\Services\Mobile\OfflineTransactionIngestService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class MobileOfflineTransactionController extends Controller
 {
@@ -50,19 +51,13 @@ class MobileOfflineTransactionController extends Controller
         return response()->json($payload, (int) ($result['http_status'] ?? 200));
     }
 
-    public function photos(Request $request, string $clientTxnId): JsonResponse
+    public function photos(StoreOfflineTransactionPhotosRequest $request, string $clientTxnId): JsonResponse
     {
         if ($cached = $this->mobileIdempotencyCachedResponse($request)) {
             return response()->json($cached, 200);
         }
 
-        $request->validate([
-            'base64' => 'required_without:image|string',
-            'image' => 'required_without:base64|string',
-            'kind' => 'nullable|in:before,after,evidence',
-        ]);
-
-        $result = $this->ingest->savePhoto($clientTxnId, $request->all(), (int) ($request->user()?->id ?? 0));
+        $result = $this->ingest->savePhoto($clientTxnId, $request->validated(), (int) ($request->user()?->id ?? 0));
         $payload = $this->payloadFromResult($result);
         if (($result['ok'] ?? false) === true) {
             $this->mobileIdempotencyStore($request, $payload);
@@ -71,20 +66,13 @@ class MobileOfflineTransactionController extends Controller
         return response()->json($payload, (int) ($result['http_status'] ?? 200));
     }
 
-    public function signatures(Request $request, string $clientTxnId): JsonResponse
+    public function signatures(StoreOfflineTransactionSignaturesRequest $request, string $clientTxnId): JsonResponse
     {
         if ($cached = $this->mobileIdempotencyCachedResponse($request)) {
             return response()->json($cached, 200);
         }
 
-        $request->validate([
-            'sign_type' => 'required|in:tes,hos,fac',
-            'sign_name' => 'required|string|max:255',
-            'base64' => 'required_without:sign_image|string',
-            'sign_image' => 'required_without:base64|string',
-        ]);
-
-        $result = $this->ingest->saveSignature($clientTxnId, $request->all(), (int) ($request->user()?->id ?? 0));
+        $result = $this->ingest->saveSignature($clientTxnId, $request->validated(), (int) ($request->user()?->id ?? 0));
         $payload = $this->payloadFromResult($result);
         if (($result['ok'] ?? false) === true) {
             $this->mobileIdempotencyStore($request, $payload);

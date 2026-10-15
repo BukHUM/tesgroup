@@ -167,8 +167,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 (function () {
     const entity = @json($entity);
     const outputPanel = document.getElementById('outputPanel');
@@ -432,5 +432,5 @@
         updateRegionDryRunBanner(true, regionDryRunPreviewResolved);
     }
 })();
-</script>
+</x-csp-script>
 @endpush

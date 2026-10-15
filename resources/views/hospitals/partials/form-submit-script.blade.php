@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('hospital-main-form');
     const saveBtn = document.getElementById('hospital-form-save-btn');
@@ -217,4 +217,4 @@ document.addEventListener('DOMContentLoaded', function () {
         submitHospitalForm();
     });
 });
-</script>
+</x-csp-script>

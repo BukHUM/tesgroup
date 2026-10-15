@@ -23,7 +23,7 @@
         && !empty($executive['revenue_trend'])
         && collect($executive['revenue_trend'])->sum('net') > 0;
 @endphp
-<script>
+<x-csp-script>
     const chartData = {!! $chartDataJson !!};
     const weightTrendData = {!! $weightTrendJson !!};
     const revenueTrendData = {!! $revenueTrendJson !!};
@@ -237,4 +237,4 @@
             setInterval(updateLiveUsers, 30000);
         }
     });
-</script>
+</x-csp-script>

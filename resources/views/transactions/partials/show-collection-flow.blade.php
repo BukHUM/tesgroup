@@ -171,7 +171,7 @@
                                                        value="{{ ($detail instanceof \App\Models\TransactionDtl) ? ($detail->displayQrcode() ?? '') : '' }}"
                                                        maxlength="50"
                                                        placeholder="รหัสถัง (ถ้ามี)"
-                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500">
                                             </td>
                                             <td class="px-3 py-2">
                                                 <input type="number"
@@ -181,7 +181,7 @@
                                                        required
                                                        value="{{ isset($detail->tank_weight) && (float) $detail->tank_weight > 0 ? number_format((float) $detail->tank_weight, 2, '.', '') : '' }}"
                                                        placeholder="0.00"
-                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500">
                                             </td>
                                             <td class="px-3 py-2">
                                                 <input type="number"
@@ -191,7 +191,7 @@
                                                        required
                                                        value="{{ isset($detail->waste_weight) && (float) $detail->waste_weight > 0 ? number_format((float) $detail->waste_weight, 2, '.', '') : '' }}"
                                                        placeholder="0.00"
-                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500">
                                             </td>
                                             <td class="px-3 py-2 text-center">
                                                 <button type="button"
@@ -241,15 +241,15 @@
                 <td class="px-3 py-2 text-xs text-gray-500 row-index">1</td>
                 <td class="px-3 py-2">
                     <input type="text" data-field="qrcode" maxlength="50" placeholder="รหัสถัง (ถ้ามี)"
-                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500">
                 </td>
                 <td class="px-3 py-2">
                     <input type="number" data-field="tank_weight" step="0.01" min="0" required placeholder="0.00"
-                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500">
                 </td>
                 <td class="px-3 py-2">
                     <input type="number" data-field="waste_weight" step="0.01" min="0" required placeholder="0.00"
-                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500">
                 </td>
                 <td class="px-3 py-2 text-center">
                     <button type="button" class="text-gray-400 hover:text-red-600 text-sm"
@@ -260,7 +260,7 @@
             </tr>
         </template>
         @push('scripts')
-            <script>
+            <x-csp-script>
                 (function () {
                     const modal = document.getElementById('hospital-checkout-modal');
                     const tbody = document.getElementById('hospital-checkout-details-rows');
@@ -327,7 +327,7 @@
                         if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
                     });
                 })();
-            </script>
+            </x-csp-script>
         @endpush
     @endif
 
@@ -378,7 +378,7 @@
                                                        value="{{ ($detail instanceof \App\Models\TransactionDtl) ? ($detail->displayQrcode() ?? '') : '' }}"
                                                        maxlength="50"
                                                        placeholder="รหัสถัง (ถ้ามี)"
-                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500">
                                             </td>
                                             <td class="px-3 py-2">
                                                 <input type="number"
@@ -388,7 +388,7 @@
                                                        required
                                                        value="{{ isset($detail->tank_waste_weight) && (float) $detail->tank_waste_weight > 0 ? number_format((float) $detail->tank_waste_weight, 2, '.', '') : '' }}"
                                                        placeholder="0.00"
-                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500">
                                             </td>
                                             <td class="px-3 py-2 text-center">
                                                 <button type="button"
@@ -432,11 +432,11 @@
                 <td class="px-3 py-2 text-xs text-gray-500 row-index">1</td>
                 <td class="px-3 py-2">
                     <input type="text" data-field="qrcode" maxlength="50" placeholder="รหัสถัง (ถ้ามี)"
-                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500">
                 </td>
                 <td class="px-3 py-2">
                     <input type="number" data-field="gross_weight" step="0.01" min="0.01" required placeholder="0.00"
-                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500">
                 </td>
                 <td class="px-3 py-2 text-center">
                     <button type="button" class="text-gray-400 hover:text-red-600 text-sm"
@@ -447,7 +447,7 @@
             </tr>
         </template>
         @push('scripts')
-            <script>
+            <x-csp-script>
                 (function () {
                     const modal = document.getElementById('factory-complete-modal');
                     const tbody = document.getElementById('factory-complete-details-rows');
@@ -514,7 +514,8 @@
                         if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
                     });
                 })();
-            </script>
+            </x-csp-script>
         @endpush
     @endif
 @endif
+

@@ -1,8 +1,3 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดเครื่องชั่งน้ำหนัก - TES Group')
-
-@section('content')
 @php
     use App\Support\ThaiDateFormatter;
 
@@ -29,6 +24,7 @@
     $updatedAtThai = ThaiDateFormatter::dateTime($scale->updated_at);
     $fg = 'gap-3';
 @endphp
+<x-layouts.app title="รายละเอียดเครื่องชั่งน้ำหนัก - TES Group">
 
 <div class="p-6">
     <x-page-header title="รายละเอียดเครื่องชั่งน้ำหนัก" :subtitle="$scale->brand_text . ' · ' . $scale->model">
@@ -187,11 +183,11 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @if($scale->qr_code)
 @push('scripts')
-<script>
+<x-csp-script>
     document.addEventListener('DOMContentLoaded', function () {
         var display = document.getElementById('scaleQrDisplay');
         if (!display) return;
@@ -210,6 +206,7 @@
         };
         display.appendChild(img);
     });
-</script>
+</x-csp-script>
 @endpush
 @endif
+</x-layouts.app>

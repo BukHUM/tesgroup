@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Support\QueryMonitor;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
+use PHPUnit\Framework\AssertionFailedError;
 use Tests\Concerns\AssertsQueries;
 use Tests\TestCase;
 
@@ -28,12 +30,15 @@ final class QueryMonitorAssertsQueriesTest extends TestCase
         });
 
         $this->assertQueryCountAtMost(2);
+        $this->assertGreaterThanOrEqual(2, $this->app->make(QueryMonitor::class)->total());
 
+        $caught = false;
         try {
             $this->assertNoDuplicateQueries();
-            $this->fail('Expected duplicate queries to be detected.');
-        } catch (\PHPUnit\Framework\AssertionFailedError) {
-            $this->assertTrue(true);
+        } catch (AssertionFailedError) {
+            $caught = true;
         }
+
+        $this->assertTrue($caught, 'Expected duplicate queries to be detected.');
     }
 }

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดรถปฏิบัติงาน - TES Group')
-
-@section('content')
+<x-layouts.app title="รายละเอียดรถปฏิบัติงาน - TES Group">
 @php
     $truck = $truck ?? [];
     $dateFormatted = \Carbon\Carbon::parse($date)->format('d/m/Y');
@@ -446,7 +442,7 @@
                                min="0.01"
                                required
                                placeholder="0.00"
-                               class="w-full h-11 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 tabular-nums">
+                               class="w-full h-11 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 tabular-nums">
                         <p class="mt-1.5 text-xs text-gray-500">รถพร้อมของ — ก่อนลงถัง</p>
                     </div>
 
@@ -461,7 +457,7 @@
                                min="0.01"
                                required
                                placeholder="0.00"
-                               class="w-full h-11 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 tabular-nums">
+                               class="w-full h-11 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 tabular-nums">
                         <p class="mt-1.5 text-xs text-gray-500">หลังลงถังแล้ว</p>
                     </div>
 
@@ -569,7 +565,7 @@
     @endpush
 
     @push('scripts')
-    <script>
+    <x-csp-script>
         (function () {
             var modal = document.getElementById('truck-weigh-modal');
             var form = document.getElementById('truck-weigh-form');
@@ -755,7 +751,7 @@
                 openModal();
             }
         })();
-    </script>
+    </x-csp-script>
     @endpush
     @endif
 
@@ -764,4 +760,4 @@
             'visitId' => $truck['visit_id'],
         ])
     @endif
-@endsection
+</x-layouts.app>

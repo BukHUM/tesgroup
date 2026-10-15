@@ -14,7 +14,7 @@
     $clearLabel = $clearLabel ?? 'ล้างการเลือก (ทั้งหมด)';
     $icon = $icon ?? 'fa-search';
     $labelClass = $labelClass ?? 'block text-sm font-medium text-gray-700 mb-1';
-    $inputClass = $inputClass ?? 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500';
+    $inputClass = $inputClass ?? 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500';
     $initial = $selectedId !== null && $selectedId !== '' && (int) $selectedId > 0
         ? $items->first(fn ($row) => (string) ($row['id'] ?? '') === (string) $selectedId)
         : null;
@@ -43,3 +43,4 @@
         </div>
     </div>
 </div>
+

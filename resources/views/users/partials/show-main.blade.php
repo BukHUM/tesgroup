@@ -40,9 +40,6 @@
     </dl>
 @endcomponent
 
-@php
-    use App\Support\MobileLoginMode;
-@endphp
 @component('users.partials.form-section', [
     'id' => 'show-mobile-login',
     'title' => 'มือถือ / ล็อกอินแอป',
@@ -56,7 +53,7 @@
         </div>
         <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">ช่องทางล็อกอิน</dt>
-            <dd class="mt-1 text-sm text-gray-900">{{ MobileLoginMode::labels()[$user->resolvedMobileLoginMode()] ?? $user->resolvedMobileLoginMode() }}</dd>
+            <dd class="mt-1 text-sm text-gray-900">{{ \App\Support\MobileLoginMode::labels()[$user->resolvedMobileLoginMode()] ?? $user->resolvedMobileLoginMode() }}</dd>
         </div>
         @if($user->mobile_device_note)
             <div class="sm:col-span-2">

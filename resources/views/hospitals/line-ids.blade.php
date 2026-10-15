@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'สรุปไลน์ไอดีลูกค้า - TES Group')
-
-@section('content')
+<x-layouts.app title="สรุปไลน์ไอดีลูกค้า - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -170,4 +166,4 @@
     </div>
 </div>
 @include('hospitals.partials.line-profile-lightbox-init')
-@endsection
+</x-layouts.app>

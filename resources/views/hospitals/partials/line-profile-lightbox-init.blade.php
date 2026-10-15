@@ -1,6 +1,6 @@
 @once
     @push('scripts')
-        <script>
+        <x-csp-script>
             if (typeof window.initLineProfileLightbox !== 'function') {
                 window.initLineProfileLightbox = function (root) {
                     (root || document).querySelectorAll('.line-profile-lightbox').forEach(function (btn) {
@@ -44,6 +44,6 @@
             document.addEventListener('DOMContentLoaded', function () {
                 window.initLineProfileLightbox(document);
             });
-        </script>
+        </x-csp-script>
     @endpush
 @endonce

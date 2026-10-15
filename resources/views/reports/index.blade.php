@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รายงาน - TES Group')
-
-@section('content')
+<x-layouts.app title="รายงาน - TES Group">
 @php
     $dash = $dashboard ?? [];
     $kpis = $dash['kpis'] ?? [];
@@ -83,11 +79,11 @@
         </div>
     </section>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('partials.chart-js')
-<script>
+<x-csp-script>
 (function () {
     const dashboard = @json($dash);
     const status = dashboard.status_chart || { labels: [], values: [], colors: [] };
@@ -209,5 +205,6 @@
         });
     });
 })();
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

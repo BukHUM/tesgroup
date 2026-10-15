@@ -10,7 +10,7 @@
             <select id="dashboard_route_id"
                     name="route_id"
                     onchange="this.form.submit()"
-                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="" @selected(empty($default_dashboard['selected_route_id']))>
                     ทุกสายงาน{{ auth()->user()?->isAdmin() ? '' : 'ที่ดูแล' }}
                 </option>
@@ -122,3 +122,4 @@
         </div>
     </div>
 </div>
+

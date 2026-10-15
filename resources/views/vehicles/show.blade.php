@@ -1,8 +1,3 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดรถเก็บขน - TES Group')
-
-@section('content')
 @php
     use App\Support\ThaiDateFormatter;
     use App\Support\VehicleMobileScanDisplay;
@@ -25,6 +20,7 @@
     $updatedAtThai = ThaiDateFormatter::dateTime($car->updated_at);
     $fg = 'gap-3';
 @endphp
+<x-layouts.app title="รายละเอียดรถเก็บขน - TES Group">
 
 <div class="p-6">
     <x-page-header title="รายละเอียดรถเก็บขน" :subtitle="$car->car_no">
@@ -207,11 +203,11 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @if($car->qrcode)
 @push('scripts')
-<script>
+<x-csp-script>
     document.addEventListener('DOMContentLoaded', function () {
         var display = document.getElementById('vehicleQrDisplay');
         if (!display) return;
@@ -230,6 +226,7 @@
         };
         display.appendChild(img);
     });
-</script>
+</x-csp-script>
 @endpush
 @endif
+</x-layouts.app>

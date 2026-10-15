@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'บันทึกรายการ - TES Group')
-
-@section('content')
+<x-layouts.app title="บันทึกรายการ - TES Group">
 <div class="p-6">
     <!-- Success Message -->
     @if(session('success'))
@@ -391,9 +387,8 @@
             </div>
         </div>
         @php
-            use App\Support\BacklogResolutionPolicy;
             $isOverdueView = request('status') === 'overdue';
-            $canUserResolveBacklog = auth()->user() && BacklogResolutionPolicy::canResolve(auth()->user());
+            $canUserResolveBacklog = auth()->user() && \App\Support\BacklogResolutionPolicy::canResolve(auth()->user());
             $showBacklogResolve = $isOverdueView && $canUserResolveBacklog;
         @endphp
         @if($showBacklogResolve)
@@ -421,7 +416,7 @@
     'transaction' => null,
 ])
 
-@endsection
+
 
 @push('styles')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
@@ -544,14 +539,14 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('transactions.partials.bulk-status-scripts')
 @if(request('status') === 'overdue')
     @include('transactions.partials.backlog-resolve-scripts')
 @endif
 
-<script>
+<x-csp-script>
 // Global variables for better performance
 let transactionsSearchDebounceTimer;
 let searchData = null;
@@ -1034,6 +1029,6 @@ function initializeFilters() {
             confirmText: 'คุณต้องการลบรายการนี้หรือไม่?',
         });
     }
-</script>
+</x-csp-script>
 @endpush
-
+</x-layouts.app>

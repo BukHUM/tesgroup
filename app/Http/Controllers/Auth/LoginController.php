@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Actions\RecordLoginFailure;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\LoginRequest;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -29,24 +30,14 @@ class LoginController extends Controller
     /**
      * Handle a login request to the application.
      */
-    public function login(Request $request)
+    public function login(LoginRequest $request)
     {
-        $request->validate([
-            'email' => 'required|string',
-            'password' => 'required|string|min:6',
-        ], [
-            'email.required' => 'กรุณากรอกรหัสพนักงานหรืออีเมล',
-            'password.required' => 'กรุณากรอกรหัสผ่าน',
-            'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร',
-        ]);
-
-        $credentials = $request->only('email', 'password');
-        $remember = $request->boolean('remember');
-        $identifier = trim((string) $credentials['email']);
+        $remember = $request->remember();
+        $identifier = $request->loginIdentifier();
 
         $user = User::findActiveByLoginIdentifier($identifier);
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! Hash::check((string) $request->input('password'), $user->password)) {
             app(RecordLoginFailure::class)->handle(
                 $identifier,
                 $user ? 'รหัสผ่านไม่ถูกต้อง' : 'ไม่พบผู้ใช้หรือบัญชีถูกปิดใช้งาน'

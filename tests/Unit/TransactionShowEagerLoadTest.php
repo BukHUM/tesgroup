@@ -114,7 +114,7 @@ class TransactionShowEagerLoadTest extends TestCase
         $loaded = Transaction::with([
             'transactionWorkers' => fn ($query) => $query
                 ->where('inactive', 0)
-                ->with('user:id,full_name,uname,user_code'),
+                ->with(User::identityEager()),
             'signatures',
         ])->findOrFail($transaction->id);
 

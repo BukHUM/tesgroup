@@ -307,8 +307,8 @@
         <div id="detail-line" class="muted"></div>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script>
+    <x-csp-script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" />
+    <x-csp-script>
         (function () {
             const token = @json($token);
             const pollSeconds = @json($pollSeconds);
@@ -567,6 +567,6 @@
                 pollTimer = setInterval(poll, pollSeconds * 1000);
             }
         })();
-    </script>
+    </x-csp-script>
 </body>
 </html>

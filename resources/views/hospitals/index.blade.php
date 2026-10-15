@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'โรงพยาบาล - TES Group')
-
-@section('content')
+<x-layouts.app title="โรงพยาบาล - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -71,7 +67,7 @@
                                @input="onInput()"
                                @keydown="onKeydown($event)"
                                placeholder="ค้นหาโรงพยาบาล, รหัส, เบอร์โทร, อีเมล, ประเภท..."
-                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
                                autocomplete="off">
 
                         <div id="search-suggestions"
@@ -131,7 +127,7 @@
                     <!-- Status Filter -->
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
-                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกสถานะ</option>
                             <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
                             <option value="suspended" {{ request('status') == 'suspended' ? 'selected' : '' }}>ระงับ</option>
@@ -142,7 +138,7 @@
                     <!-- Zone Filter -->
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">ภูมิภาค</label>
-                        <select name="zone" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="zone" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกภูมิภาค</option>
                             @foreach($parentZones as $zone)
                                 <option value="{{ $zone->id }}" {{ request('zone') == $zone->id ? 'selected' : '' }}>
@@ -155,7 +151,7 @@
                     <!-- Type Filter -->
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">ประเภท</label>
-                        <select name="type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกประเภท</option>
                             @foreach($hospitalTypes as $type)
                                 <option value="{{ $type }}" {{ request('type') == $type ? 'selected' : '' }}>
@@ -239,7 +235,7 @@
                         <span class="text-sm text-gray-600 whitespace-nowrap">แสดง</span>
                         <select name="per_page"
                                 onchange="this.form.submit()"
-                                class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white">
+                                class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 bg-white">
                             @foreach([10, 20, 40, 100] as $size)
                                 <option value="{{ $size }}" {{ (int) request('per_page', 20) === (int) $size ? 'selected' : '' }}>
                                     {{ $size }}
@@ -346,7 +342,7 @@
         <x-list-pagination :paginator="$hospitals" :query="request()->query()" />
     </div>
 </div>
-@endsection
+
 
 @include('hospitals.partials.factory-import-modal')
 
@@ -365,3 +361,4 @@
     }
 </style>
 @endpush
+</x-layouts.app>

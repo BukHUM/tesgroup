@@ -424,12 +424,11 @@ class MobileBacklogStatsDriverCompleteTest extends TestCase
             ->hospitalScheduledDueQuery($user)
             ->toSql();
 
-        $this->assertStringContainsString(
-            'NOT ((a.departure_started_at IS NOT NULL'
-                .' OR a.checked_in_at IS NOT NULL'
-                .' OR a.hospital_checked_out_at IS NOT NULL))',
-            $sql,
-        );
+        $this->assertStringContainsString('NOT ((', $sql);
+        $this->assertStringContainsString('a.departure_started_at IS NOT NULL', $sql);
+        $this->assertStringContainsString('a.checked_in_at IS NOT NULL', $sql);
+        $this->assertStringContainsString('a.hospital_checked_out_at IS NOT NULL', $sql);
+        $this->assertStringContainsString("TRIM(a.departure_started_at) <> ''", $sql);
     }
 
     private function attachFactoryVisit(

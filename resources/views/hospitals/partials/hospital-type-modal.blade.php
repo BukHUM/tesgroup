@@ -31,7 +31,7 @@
                             ชื่อประเภท <span class="text-red-500">*</span>
                         </label>
                         <input type="text" id="modal_type_name" maxlength="50" autocomplete="off"
-                               class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                               class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500"
                                placeholder="เช่น คลินิก, ศูนย์การแพทย์">
                         <p id="modal_type_name_error" class="mt-2 hidden text-sm text-red-600"></p>
                     </div>
@@ -53,3 +53,4 @@
         </div>
     </div>
 </div>
+

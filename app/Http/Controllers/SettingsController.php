@@ -2,26 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Cache;
-use Carbon\Carbon;
-use App\Services\AppSettingService;
+use App\Http\Requests\UpdateSecuritySettingsRequest;
+use App\Models\AuditLog;
 use App\Services\ApplicationLogAlertReader;
 use App\Services\ApplicationLogRetentionService;
+use App\Services\AppSettingService;
 use App\Services\AuditLogRetentionService;
-use App\Services\LogAutoFeedbackTicketService;
 use App\Services\BackupService;
+use App\Services\DatabaseCacheRetentionService;
+use App\Services\LogAutoFeedbackTicketService;
 use App\Services\NotificationDispatcherService;
 use App\Services\TransactionArchiveService;
-use Illuminate\Validation\Rule;
-use App\Models\AuditLog;
+use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class SettingsController extends Controller
 {
@@ -37,7 +42,7 @@ class SettingsController extends Controller
      * Display maintenance tools page.
      */
     public function maintenance(
-        \App\Services\DatabaseCacheRetentionService $databaseCacheRetention,
+        DatabaseCacheRetentionService $databaseCacheRetention,
     ) {
         $databaseCacheRetention->pruneIfDue();
 
@@ -69,7 +74,7 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function pruneDatabaseCache(\App\Services\DatabaseCacheRetentionService $databaseCacheRetention): \Illuminate\Http\JsonResponse
+    public function pruneDatabaseCache(DatabaseCacheRetentionService $databaseCacheRetention): JsonResponse
     {
         try {
             $deleted = $databaseCacheRetention->pruneExpired();
@@ -92,8 +97,8 @@ class SettingsController extends Controller
 
     public function updateDatabaseCacheRetention(
         Request $request,
-        \App\Services\DatabaseCacheRetentionService $databaseCacheRetention,
-    ): \Illuminate\Http\JsonResponse {
+        DatabaseCacheRetentionService $databaseCacheRetention,
+    ): JsonResponse {
         $request->validate([
             'auto_prune_enabled' => ['required', 'boolean'],
             'auto_prune_interval_hours' => [
@@ -332,7 +337,7 @@ class SettingsController extends Controller
                 'push_notifications' => $request->boolean('push_notifications'),
                 'transaction_alerts' => $request->boolean('transaction_alerts'),
                 'system_updates' => $request->boolean('system_updates'),
-            ]
+            ],
         ]);
 
         return redirect()->route('settings.notifications.index')
@@ -374,7 +379,7 @@ class SettingsController extends Controller
                 'timezone' => $request->timezone,
                 'date_format' => $request->date_format,
                 'time_format' => $request->time_format,
-            ]
+            ],
         ]);
 
         return redirect()->route('settings.index')->with('success', 'อัปเดตการตั้งค่าการแสดงผลเรียบร้อยแล้ว');
@@ -383,30 +388,16 @@ class SettingsController extends Controller
     /**
      * Update security settings.
      */
-    public function updateSecurity(Request $request)
+    public function updateSecurity(UpdateSecuritySettingsRequest $request)
     {
-        $validator = Validator::make($request->all(), [
-            'two_factor_auth' => 'boolean',
-            'login_notifications' => 'boolean',
-            'session_timeout' => 'required|integer|min:15|max:480',
-        ], [
-            'session_timeout.required' => 'กรุณาระบุเวลาหมดอายุของเซสชัน',
-            'session_timeout.integer' => 'เวลาหมดอายุต้องเป็นตัวเลข',
-            'session_timeout.min' => 'เวลาหมดอายุต้องไม่น้อยกว่า 15 นาที',
-            'session_timeout.max' => 'เวลาหมดอายุต้องไม่เกิน 480 นาที (8 ชั่วโมง)',
-        ]);
+        $validated = $request->validated();
 
-        if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput();
-        }
-
-        // บันทึกการตั้งค่าความปลอดภัย
         session([
             'settings.security' => [
                 'two_factor_auth' => $request->boolean('two_factor_auth'),
                 'login_notifications' => $request->boolean('login_notifications'),
-                'session_timeout' => $request->session_timeout,
-            ]
+                'session_timeout' => (int) $validated['session_timeout'],
+            ],
         ]);
 
         return redirect()->route('settings.index')->with('success', 'อัปเดตการตั้งค่าความปลอดภัยเรียบร้อยแล้ว');
@@ -419,7 +410,7 @@ class SettingsController extends Controller
     {
         $user = Auth::user();
         // User data is already loaded
-        
+
         $data = [
             'user_info' => [
                 'name' => $user->name,
@@ -434,11 +425,11 @@ class SettingsController extends Controller
             'exported_at' => now(),
         ];
 
-        $filename = 'user_data_' . $user->id . '_' . now()->format('Y-m-d_H-i-s') . '.json';
-        
+        $filename = 'user_data_'.$user->id.'_'.now()->format('Y-m-d_H-i-s').'.json';
+
         return response()->json($data, 200, [
             'Content-Type' => 'application/json',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
     }
 
@@ -460,13 +451,9 @@ class SettingsController extends Controller
 
         // ล้างข้อมูลการตั้งค่าใน session
         session()->forget('settings');
-        
+
         return redirect()->route('settings.index')->with('success', 'ล้างข้อมูลการตั้งค่าเรียบร้อยแล้ว');
     }
-
-
-
-
 
     /**
      * Display backup management page.
@@ -616,7 +603,7 @@ class SettingsController extends Controller
 
             $appLogRetention->pruneIfDue();
 
-            $auditLogs = new \Illuminate\Pagination\LengthAwarePaginator(
+            $auditLogs = new LengthAwarePaginator(
                 [],
                 0,
                 20,
@@ -668,7 +655,7 @@ class SettingsController extends Controller
             $auditLogTotal = $this->auditLogSystemTotalCount($request, $auditLogs);
             $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
             $logSource = ApplicationLogAlertReader::SOURCE_WEB;
-            $recentLogAlerts = new \Illuminate\Pagination\LengthAwarePaginator(
+            $recentLogAlerts = new LengthAwarePaginator(
                 [],
                 0,
                 10,
@@ -713,7 +700,7 @@ class SettingsController extends Controller
         ));
     }
 
-    public function updateLogAutoFeedback(Request $request, AppSettingService $appSettings): \Illuminate\Http\JsonResponse
+    public function updateLogAutoFeedback(Request $request, AppSettingService $appSettings): JsonResponse
     {
         $validated = $request->validate([
             'enabled' => ['nullable', 'boolean'],
@@ -745,7 +732,7 @@ class SettingsController extends Controller
     /**
      * รายละเอียด log แอปหนึ่งรายการ (สำหรับ modal)
      */
-    public function applicationLogEntry(Request $request, ApplicationLogAlertReader $logAlerts): \Illuminate\Http\JsonResponse
+    public function applicationLogEntry(Request $request, ApplicationLogAlertReader $logAlerts): JsonResponse
     {
         $validated = $request->validate([
             'log_file' => ['required', 'string', 'max:255'],
@@ -777,7 +764,7 @@ class SettingsController extends Controller
     /**
      * ท้ายไฟล์ log แอป (สำหรับ modal)
      */
-    public function applicationLogTail(Request $request): \Illuminate\Http\JsonResponse
+    public function applicationLogTail(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'log_file' => ['required', 'string', 'max:255'],
@@ -1027,7 +1014,7 @@ class SettingsController extends Controller
     }
 
     /**
-     * @return \Illuminate\Database\Query\Builder
+     * @return Builder
      */
     private function auditLogHasFilters(Request $request): bool
     {
@@ -1127,7 +1114,7 @@ class SettingsController extends Controller
             return null;
         }
 
-        $candidate = $baseReal . DIRECTORY_SEPARATOR . $name;
+        $candidate = $baseReal.DIRECTORY_SEPARATOR.$name;
         if (! is_file($candidate)) {
             return null;
         }
@@ -1137,7 +1124,7 @@ class SettingsController extends Controller
             return null;
         }
 
-        $prefix = $baseReal . DIRECTORY_SEPARATOR;
+        $prefix = $baseReal.DIRECTORY_SEPARATOR;
         if (! Str::startsWith($resolved, $prefix)) {
             return null;
         }
@@ -1194,7 +1181,7 @@ class SettingsController extends Controller
             number_format(strlen($chunk))
         );
 
-        return [$header . $chunk, true];
+        return [$header.$chunk, true];
     }
 
     /**
@@ -1205,30 +1192,30 @@ class SettingsController extends Controller
         try {
             // Clear application cache
             Artisan::call('cache:clear');
-            
+
             // Clear config cache
             Artisan::call('config:clear');
-            
+
             // Clear route cache
             Artisan::call('route:clear');
-            
+
             // Clear view cache
             Artisan::call('view:clear');
-            
+
             // Clear compiled services
             Artisan::call('clear-compiled');
-            
+
             // Optimize for production (optional)
             // Artisan::call('optimize');
 
             return response()->json([
                 'success' => true,
-                'message' => 'ล้าง cache เรียบร้อยแล้ว'
+                'message' => 'ล้าง cache เรียบร้อยแล้ว',
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการล้าง cache: ' . $e->getMessage()
+                'message' => 'เกิดข้อผิดพลาดในการล้าง cache: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -1248,7 +1235,7 @@ class SettingsController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -1268,7 +1255,7 @@ class SettingsController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -1281,7 +1268,7 @@ class SettingsController extends Controller
         try {
             $paths = [
                 storage_path('logs/laravel.log'),
-                storage_path('logs/performance-' . now()->format('Y-m-d') . '.log'),
+                storage_path('logs/performance-'.now()->format('Y-m-d').'.log'),
             ];
 
             foreach ($paths as $path) {
@@ -1297,7 +1284,7 @@ class SettingsController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
             ], 500);
         }
     }

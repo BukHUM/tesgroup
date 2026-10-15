@@ -5,7 +5,7 @@
     'selectAllId' => 'selectAllList',
 ])
 
-<script>
+<x-csp-script>
 (function () {
     const bulkUrl = @json($bulkUrl);
     const prefix = @json($prefix);
@@ -115,4 +115,4 @@
     document.getElementById(prefix + 'BulkActivateBtn')?.addEventListener('click', () => runBulk('activate'));
     document.getElementById(prefix + 'BulkDeleteBtn')?.addEventListener('click', () => runBulk('delete'));
 })();
-</script>
+</x-csp-script>

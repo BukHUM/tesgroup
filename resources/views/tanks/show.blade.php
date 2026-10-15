@@ -1,8 +1,3 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดถังขยะ - TES Group')
-
-@section('content')
 @php
     use App\Support\ThaiDateFormatter;
 
@@ -32,6 +27,7 @@
     $updatedAtThai = ThaiDateFormatter::dateTime($tank->updated_at);
     $fg = 'gap-3';
 @endphp
+<x-layouts.app title="รายละเอียดถังขยะ - TES Group">
 
 <div class="p-6">
     <x-page-header title="รายละเอียดถังขยะ" :subtitle="$tank->tank_name">
@@ -182,11 +178,11 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @if($tank->qrcode)
 @push('scripts')
-<script>
+<x-csp-script>
     document.addEventListener('DOMContentLoaded', function () {
         var display = document.getElementById('tankQrDisplay');
         if (!display) return;
@@ -205,6 +201,7 @@
         };
         display.appendChild(img);
     });
-</script>
+</x-csp-script>
 @endpush
 @endif
+</x-layouts.app>

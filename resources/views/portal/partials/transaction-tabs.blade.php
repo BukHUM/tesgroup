@@ -31,7 +31,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     function initPortalTabBar() {
         var bar = document.querySelector('[data-portal-tab-bar]');
@@ -131,5 +131,5 @@
         initPortalTabBar();
     }
 })();
-</script>
+</x-csp-script>
 @endpush

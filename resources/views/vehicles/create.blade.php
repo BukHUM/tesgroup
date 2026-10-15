@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มรถเก็บขน - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มรถเก็บขน - TES Group">
 <div class="p-6">
     @include('partials.form-page-header', [
         'title' => 'เพิ่มรถเก็บขน',
@@ -29,8 +25,9 @@
         </form>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('vehicles.partials.form-qr-script')
 @endpush
+</x-layouts.app>

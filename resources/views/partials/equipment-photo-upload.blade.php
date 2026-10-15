@@ -75,7 +75,7 @@
 
 @once
     @push('scripts')
-        <script>
+        <x-csp-script>
             window.initEquipmentPhotoUpload = window.initEquipmentPhotoUpload || function (cfg) {
                 var zone = document.getElementById(cfg.zoneId);
                 var input = document.getElementById(cfg.inputId);
@@ -182,12 +182,12 @@
                 input.addEventListener('change', updatePreviewAndName);
                 updatePreviewAndName();
             };
-        </script>
+        </x-csp-script>
     @endpush
 @endonce
 
 @push('scripts')
-    <script>
+    <x-csp-script>
         document.addEventListener('DOMContentLoaded', function () {
             if (typeof window.initEquipmentPhotoUpload === 'function') {
                 window.initEquipmentPhotoUpload({
@@ -200,5 +200,5 @@
                 });
             }
         });
-    </script>
+    </x-csp-script>
 @endpush

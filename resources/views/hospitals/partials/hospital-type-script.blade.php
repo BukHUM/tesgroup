@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const typeSelect = document.getElementById('hospital_type');
     const btnAddType = document.getElementById('btn_add_hospital_type');
@@ -141,4 +141,4 @@ document.addEventListener('DOMContentLoaded', function () {
         return div.innerHTML;
     }
 });
-</script>
+</x-csp-script>

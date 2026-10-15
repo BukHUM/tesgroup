@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'สำรองข้อมูล - TES Group')
-
-@section('content')
+<x-layouts.app title="สำรองข้อมูล - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-4">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">สำรองข้อมูล</h2>
@@ -205,8 +201,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 const BACKUP_TYPES = {
     database: { title: 'สำรองฐานข้อมูล', text: 'สร้างไฟล์สำรองเฉพาะฐานข้อมูล (SQL ใน zip)?' },
     files: { title: 'สำรองไฟล์ระบบ', text: 'สร้างไฟล์สำรองไฟล์ระบบ (โค้ดหลัก)?' },
@@ -558,6 +554,6 @@ document.addEventListener('keydown', (e) => {
         closeBackupViewModal();
     }
 });
-</script>
+</x-csp-script>
 @endpush
-@endsection
+</x-layouts.app>

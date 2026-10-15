@@ -74,7 +74,7 @@
 
 @once
     @push('scripts')
-        <script>
+        <x-csp-script>
             (function () {
                 var zone = document.getElementById('user-avatar-drop-zone');
                 var input = document.getElementById('user-avatar-input');
@@ -261,7 +261,7 @@
 
                 window.addEventListener('beforeunload', clearPreviewUrl);
             })();
-        </script>
+        </x-csp-script>
     @endpush
 @endonce
 

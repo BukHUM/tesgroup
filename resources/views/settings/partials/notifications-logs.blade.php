@@ -103,7 +103,7 @@
         @endif
 
         @push('scripts')
-        <script>
+        <x-csp-script>
         (function () {
             const saveBtn = document.getElementById('deliveryLogRetentionSaveBtn');
             const daysEl = document.getElementById('deliveryLogRetentionDays');
@@ -149,7 +149,7 @@
                 }
             });
         })();
-        </script>
+        </x-csp-script>
         @endpush
     @else
         <div class="px-6 py-3 border-b border-gray-200 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">

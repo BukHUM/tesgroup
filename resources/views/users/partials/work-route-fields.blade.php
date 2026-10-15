@@ -43,7 +43,7 @@
             <label class="work-route-item flex items-start gap-2 rounded px-1.5 py-1 text-sm {{ $canChangeWorkRoutes ? 'cursor-pointer text-gray-800 hover:bg-gray-50' : 'cursor-not-allowed opacity-75 bg-gray-50 text-gray-700' }}"
                    data-search="{{ $searchHay }}">
                 <input type="checkbox" name="route_zone_ids[]" value="{{ $route->id }}"
-                       class="work-route-checkbox mt-0.5 rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-300 focus:ring focus:ring-primary-200 focus:ring-opacity-50"
+                       class="work-route-checkbox mt-0.5 rounded border-gray-300 text-primary-600 shadow-sm focus:ring focus:ring-primary-200 focus:ring-opacity-50"
                        {{ in_array($pid, $selectedIds, true) ? 'checked' : '' }}
                        @if(! $canChangeWorkRoutes) disabled @endif>
                 @if(! $canChangeWorkRoutes && in_array($pid, $selectedIds, true))
@@ -72,7 +72,7 @@
 @endif
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     var requiredDeptIds = @json(array_values($requiredDeptIds));
 
@@ -118,5 +118,6 @@
 
     window.userFormDepartmentIdsRequireWorkRoutes = departmentIdsRequireRoutes;
 })();
-</script>
+</x-csp-script>
 @endpush
+

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', ($rule->exists ? 'แก้ไข' : 'เพิ่ม').'กฎคิดเงิน - TES Group')
-
-@section('content')
+<x-layouts.app :title="($rule->exists ? 'แก้ไข' : 'เพิ่ม').'กฎคิดเงิน - TES Group'">
 @php
     $isEdit = $rule->exists;
     $conditionRows = old('conditions', $conditions->map(fn ($c) => [
@@ -129,7 +125,7 @@
     @include('settings.billing-rules.partials.condition-row', ['index' => '__INDEX__', 'row' => [], 'conditionTypeOptions' => $conditionTypeOptions])
 </template>
 
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const scopeEl = document.getElementById('billing-scope');
     const panels = {
@@ -159,5 +155,5 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
-</script>
-@endsection
+</x-csp-script>
+</x-layouts.app>

@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const modal = document.getElementById('hospital-factory-import-modal');
     const openBtn = document.getElementById('hospital-factory-import-open-btn');
@@ -187,4 +187,4 @@
         }
     });
 })();
-</script>
+</x-csp-script>

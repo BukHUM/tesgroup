@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มประเภทโรงพยาบาล - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มประเภทโรงพยาบาล - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-8">
         <div class="flex items-center justify-between">
@@ -29,7 +25,7 @@
                         ชื่อประเภท <span class="text-red-500">*</span>
                     </label>
                     <input type="text" id="type_name" name="type_name" value="{{ old('type_name') }}" required maxlength="50"
-                           class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 {{ $errors->has('type_name') ? 'border-red-500 ring-red-200' : '' }}"
+                           class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary-500 {{ $errors->has('type_name') ? 'border-red-500 ring-red-200' : '' }}"
                            placeholder="เช่น คลินิก, ศูนย์การแพทย์">
                 </div>
                 <div class="flex justify-end gap-3 border-t border-gray-200 pt-6">
@@ -42,9 +38,10 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @include('partials.validation-swal', [
     'validationSwalTitle' => 'ไม่สามารถเพิ่มประเภทโรงพยาบาลได้',
     'validationSwalHint' => 'ตรวจสอบชื่อประเภท — หากมีอยู่แล้วให้เลือกจากรายการเดิมหรือไปที่เมนู「ประเภทโรงพยาบาล」เพื่อจัดการ',
 ])
+</x-layouts.app>

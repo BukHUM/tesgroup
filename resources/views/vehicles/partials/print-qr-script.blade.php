@@ -5,7 +5,7 @@
     'routes' => $parentZoneRoutes,
 ])
 
-<script>
+<x-csp-script>
 (function () {
     const modal = document.getElementById('vehicle-print-qr-modal');
     const form = document.getElementById('vehicle-print-qr-form');
@@ -69,4 +69,4 @@
 
     document.addEventListener('DOMContentLoaded', syncSubmitState);
 })();
-</script>
+</x-csp-script>

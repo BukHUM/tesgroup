@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดประเภทมูลฝอย - TES Group')
-
-@section('content')
+<x-layouts.app title="รายละเอียดประเภทมูลฝอย - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -132,11 +128,11 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
     // Show success message if exists
     @if(session('success'))
         Swal.fire({
@@ -155,5 +151,6 @@
             confirmButtonText: 'ตกลง'
         });
     @endif
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

@@ -1,5 +1,5 @@
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const allFactories = @json($allFactories ?? []);
     const searchInput = document.getElementById('hospital_factory_search');
@@ -178,5 +178,5 @@ document.addEventListener('DOMContentLoaded', function () {
 
     updateRouteHint();
 });
-</script>
+</x-csp-script>
 @endpush

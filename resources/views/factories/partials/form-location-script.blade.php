@@ -27,8 +27,8 @@
 @endpush
 
 @push('scripts')
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script>
+<x-csp-script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" />
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const mapCoordsInput = document.getElementById('map_coords');
     const latInput = document.getElementById('latitude');
@@ -636,5 +636,5 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
-</script>
+</x-csp-script>
 @endpush

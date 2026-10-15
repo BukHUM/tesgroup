@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Support\SchemaCache;
-
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -59,6 +58,63 @@ class DatabaseSchemaAuditService
 
         if (SchemaCache::hasTable('tb_tank_qrcde')) {
             $checks[] = $this->tankCodeQrcodeMismatch();
+        }
+
+        if (SchemaCache::hasTable('tb_user_preferences') && SchemaCache::hasTable('tb_user')) {
+            $checks[] = $this->orphanFk('tb_user_preferences', 'user_id', 'tb_user', 'prefs_user');
+        }
+
+        foreach ($this->phase1ForeignKeyPresence() as $check) {
+            $checks[] = $check;
+        }
+
+        return $checks;
+    }
+
+    /**
+     * Confirm Phase 1 FK constraints exist (MariaDB/MySQL). Missing = warning, not orphan-block.
+     *
+     * @return list<array{key: string, label: string, count: int, severity: string, detail: ?string}>
+     */
+    private function phase1ForeignKeyPresence(): array
+    {
+        $driver = DB::connection()->getDriverName();
+        if (! in_array($driver, ['mysql', 'mariadb'], true)) {
+            return [[
+                'key' => 'phase1_fk_presence',
+                'label' => 'Skip: Phase 1 FK presence (non-MySQL)',
+                'count' => 0,
+                'severity' => 'skip',
+                'detail' => null,
+            ]];
+        }
+
+        $expected = [
+            'fk_tx_dtl_transaction',
+            'fk_tx_sign_transaction',
+            'fk_tx_hospital',
+            'fk_tx_factory',
+            'fk_tx_car',
+            'fk_tx_waste_type',
+        ];
+
+        $database = DB::connection()->getDatabaseName();
+        $checks = [];
+
+        foreach ($expected as $name) {
+            $row = DB::selectOne(
+                'SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
+                 WHERE TABLE_SCHEMA = ? AND CONSTRAINT_NAME = ? AND CONSTRAINT_TYPE = ?',
+                [$database, $name, 'FOREIGN KEY']
+            );
+            $present = $row !== null;
+            $checks[] = [
+                'key' => 'fk_present_'.$name,
+                'label' => "FK present: {$name}",
+                'count' => $present ? 1 : 0,
+                'severity' => $present ? 'ok' : 'warning',
+                'detail' => $present ? null : 'รัน migration 2026_05_26_200001 / 200002',
+            ];
         }
 
         return $checks;

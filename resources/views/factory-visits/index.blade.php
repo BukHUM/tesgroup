@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รถปฏิบัติงาน - TES Group')
-
-@section('content')
+<x-layouts.app title="รถปฏิบัติงาน - TES Group">
 @php
     $trucks = $trucks ?? [];
     $overdueTrucks = $overdueTrucks ?? [];
@@ -339,10 +335,10 @@
         @endif
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script>
+<x-csp-script>
     const fvStatsActiveTone = {
         primary: 'border-primary-500 bg-primary-50/70 shadow-[0_4px_14px_-2px_rgb(66_165_245/0.35)]',
         info: 'border-blue-500 bg-blue-50/70 shadow-[0_4px_14px_-2px_rgb(59_130_246/0.3)]',
@@ -420,5 +416,6 @@
             });
         });
     });
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

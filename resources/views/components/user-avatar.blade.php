@@ -48,7 +48,7 @@
 
 @once
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     function initTesImageLightbox(root) {
         (root || document).querySelectorAll('.tes-image-lightbox').forEach(function (btn) {
@@ -76,6 +76,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     initTesImageLightbox(document);
 });
-</script>
+</x-csp-script>
 @endpush
 @endonce

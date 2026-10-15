@@ -1,7 +1,7 @@
 @php
     $parentZoneRoutes = $parentZoneRoutes ?? collect();
     $hospitals = $hospitals ?? collect();
-    $fc = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500 focus:border-primary-500';
+    $fc = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500';
     $fl = 'block text-sm font-medium text-gray-700 mb-1';
 @endphp
 
@@ -74,10 +74,10 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('partials.bind-searchable-route-dropdown-script', ['prefix' => 'script_tank_route'])
 @include('partials.bind-searchable-hospital-dropdown-script', ['prefix' => 'script_tank_hospital'])
-<script>
+<x-csp-script>
 (function () {
     const outputPanel = document.getElementById('outputPanel');
     const outputText = document.getElementById('outputText');
@@ -162,5 +162,6 @@
     document.getElementById('btnDryRun')?.addEventListener('click', () => runScript(false));
     document.getElementById('btnExecute')?.addEventListener('click', () => runScript(true));
 })();
-</script>
+</x-csp-script>
 @endpush
+

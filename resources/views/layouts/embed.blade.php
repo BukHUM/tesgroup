@@ -15,10 +15,10 @@
 </head>
 <body class="font-prompt tes-app bg-gray-50">
     @yield('content')
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
     @include('partials.flash-swal')
     @stack('scripts')
-    <script>
+    <x-csp-script>
     document.addEventListener('click', function (event) {
         const closeEl = event.target.closest('[data-tes-embed-close]');
         if (!closeEl) {
@@ -29,6 +29,6 @@
             window.parent.postMessage({ type: 'tes-tx-form-close' }, '*');
         }
     });
-    </script>
+    </x-csp-script>
 </body>
 </html>

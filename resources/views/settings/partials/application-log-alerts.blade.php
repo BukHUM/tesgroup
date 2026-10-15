@@ -360,7 +360,7 @@
 @endpush
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const modal = document.getElementById('appLogEntryModal');
     if (!modal) return;
@@ -993,5 +993,5 @@
         }
     });
 })();
-</script>
+</x-csp-script>
 @endpush

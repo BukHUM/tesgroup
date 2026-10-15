@@ -31,7 +31,7 @@
                 <label for="logAutoFeedbackDedupeHours" class="block text-sm font-medium text-gray-700 mb-1">Dedupe (ชม.)</label>
                 <input type="number" id="logAutoFeedbackDedupeHours" min="1" max="168"
                        value="{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}"
-                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-primary-500 focus:ring-primary-500">
+                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:ring-primary-500">
                 <p class="text-xs text-gray-500 mt-1.5 leading-snug">ไม่เปิดเคสใหม่ถ้า error เดิมเพิ่งแจ้งไป</p>
             </div>
 
@@ -39,7 +39,7 @@
                 <label for="logAutoFeedbackMinOccurrences" class="block text-sm font-medium text-gray-700 mb-1">ขั้นต่ำ (ครั้ง)</label>
                 <input type="number" id="logAutoFeedbackMinOccurrences" min="1" max="20"
                        value="{{ (int) ($logAutoFeedbackMinOccurrences ?? 1) }}"
-                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-primary-500 focus:ring-primary-500">
+                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:ring-primary-500">
                 <p class="text-xs text-gray-500 mt-1.5 leading-snug">เกิดกี่ครั้งก่อนเปิดเคสครั้งแรก</p>
             </div>
 
@@ -58,7 +58,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const saveBtn = document.getElementById('logAutoFeedbackSaveBtn');
     const enabledEl = document.getElementById('logAutoFeedbackEnabled');
@@ -99,5 +99,6 @@
         }
     });
 })();
-</script>
+</x-csp-script>
 @endpush
+

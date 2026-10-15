@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขภูมิภาค - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขภูมิภาค - TES Group">
 <div class="p-6">
     @if(session('success'))
         <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg">
@@ -76,4 +72,4 @@
         </div>
     </div>
 </div>
-@endsection
+</x-layouts.app>

@@ -85,7 +85,7 @@
                         @endif
                         <input type="password" id="channel_secret" name="channel_secret" autocomplete="new-password"
                                placeholder="{{ $hasSecret ? 'กรอกค่าใหม่เฉพาะเมื่อต้องการเปลี่ยน (เว้นว่าง = ใช้ค่าเดิม)' : 'จาก LINE Developers Console' }}"
-                               class="w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 {{ $hasSecret ? 'border-emerald-300 bg-white' : 'border-gray-300' }}">
+                               class="w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-primary-500 {{ $hasSecret ? 'border-emerald-300 bg-white' : 'border-gray-300' }}">
                         <p class="text-xs text-gray-500 mt-1">
                             <i class="fas fa-map-pin text-gray-400 mr-0.5"></i>
                             Console → Channel → <strong>Basic settings</strong> → Channel secret
@@ -109,7 +109,7 @@
                         @endif
                         <input type="password" id="channel_access_token" name="channel_access_token" autocomplete="new-password"
                                placeholder="{{ $hasToken ? 'กรอกค่าใหม่เฉพาะเมื่อต้องการเปลี่ยน (เว้นว่าง = ใช้ค่าเดิม)' : 'Long-lived token' }}"
-                               class="w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 {{ $hasToken ? 'border-emerald-300 bg-white' : 'border-gray-300' }}">
+                               class="w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-primary-500 {{ $hasToken ? 'border-emerald-300 bg-white' : 'border-gray-300' }}">
                         <p class="text-xs text-gray-500 mt-1">
                             <i class="fas fa-map-pin text-gray-400 mr-0.5"></i>
                             Console → Channel → <strong>Messaging API</strong> → Issue token (Long-lived)
@@ -272,7 +272,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 function copyLineWebhookUrl() {
     const el = document.getElementById('lineWebhookUrlField');
     if (!el) return;
@@ -339,5 +339,6 @@ function copyLineWebhookUrl() {
         }
     });
 })();
-</script>
+</x-csp-script>
 @endpush
+

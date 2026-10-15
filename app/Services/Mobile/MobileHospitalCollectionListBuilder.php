@@ -23,6 +23,7 @@ class MobileHospitalCollectionListBuilder
 
         $scheduled = [];
         $todayRows = [];
+        $carriedInProgress = [];
 
         foreach ($rows as $row) {
             $item = (array) $row;
@@ -44,7 +45,8 @@ class MobileHospitalCollectionListBuilder
 
             $listGroup = $docDate === $today ? 'today' : 'scheduled';
             // งานย้อนหลังที่เริ่มลงมือแล้วนับเป็น「กำลังดำเนินการ」ไม่ใช่งานค้าง
-            $isBacklog = $docDate < $today && ! TransactionInProgressScope::hasStarted($item);
+            $started = TransactionInProgressScope::hasStarted($item);
+            $isBacklog = $docDate < $today && ! $started;
 
             unset($item['collection_schedule'], $item['collection_day_json']);
             $item['schedule_time_label'] = $hasScheduleToday ? $scheduleLabel : '';
@@ -59,10 +61,13 @@ class MobileHospitalCollectionListBuilder
                 $item['host_long'] ?? null
             );
 
-            if ($listGroup === 'scheduled') {
-                $scheduled[] = $item;
-            } else {
+            if ($docDate === $today) {
                 $todayRows[] = $item;
+            } elseif ($started) {
+                // ยกมาก่อนงานค้างที่ยังไม่เริ่ม — กัน pagination ตัด「กำลังดำเนินการ」ออก
+                $carriedInProgress[] = $item;
+            } else {
+                $scheduled[] = $item;
             }
         }
 
@@ -83,10 +88,11 @@ class MobileHospitalCollectionListBuilder
 
         usort($scheduled, $sortFn);
         usort($todayRows, $sortFn);
+        usort($carriedInProgress, $sortFn);
 
         $out = [];
-        // รายการวันนี้มาก่อน — ให้ตรงสถิติหน้าแรกและไม่ถูกตัดโดย pagination
-        foreach (array_merge($todayRows, $scheduled) as $item) {
+        // วันนี้ → งานค้างที่เริ่มแล้ว → งานค้างที่ยังไม่เริ่ม (ตรงสถิติ + ไม่โดนตัดหน้าแรก)
+        foreach (array_merge($todayRows, $carriedInProgress, $scheduled) as $item) {
             unset($item['_sort_distance']);
             $out[] = (object) $item;
         }

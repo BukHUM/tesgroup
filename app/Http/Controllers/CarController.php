@@ -11,6 +11,7 @@ use App\Models\Factory;
 use App\Models\ParentZone;
 use App\Services\CarQrPdfExporter;
 use App\Services\CarWorkRouteTransferService;
+use App\Services\Vehicle\VehicleCurrentUsageService;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\TransactionTables;
 use App\Support\VehicleMobileScanDisplay;
@@ -124,6 +125,8 @@ class CarController extends Controller
      */
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Car::class);
+
         // Use cached query builder for better performance
         $query = Car::query()->excludingSentinel();
 
@@ -278,7 +281,7 @@ class CarController extends Controller
 
         VehicleMobileScanDisplay::warmFallbackCacheForCars($cars);
 
-        $vehicleUsageByCarId = app(\App\Services\Vehicle\VehicleCurrentUsageService::class)
+        $vehicleUsageByCarId = app(VehicleCurrentUsageService::class)
             ->forCarIds($carIds);
 
         return view('vehicles.index', compact('cars', 'stats', 'factories', 'parentZoneRoutes', 'vehicleUsageByCarId'));
@@ -384,6 +387,8 @@ class CarController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', Car::class);
+
         $routeZones = $this->assignableRouteZones();
 
         return view('vehicles.create', compact('routeZones'));
@@ -394,6 +399,8 @@ class CarController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', Car::class);
+
         $request->validate([
             'car_no' => 'required|string|max:20|unique:tb_car,car_no',
             'brand' => 'nullable|string|max:100',
@@ -449,6 +456,8 @@ class CarController extends Controller
      */
     public function show(Car $car)
     {
+        $this->authorize('view', $car);
+
         $car->load(['lastCheckoutTransaction.factory', 'parentZones.parentZone']);
 
         return view('vehicles.show', compact('car'));
@@ -459,6 +468,8 @@ class CarController extends Controller
      */
     public function edit(Car $car)
     {
+        $this->authorize('update', $car);
+
         $car->load('parentZones');
         $routeZones = $this->assignableRouteZones();
 
@@ -470,6 +481,8 @@ class CarController extends Controller
      */
     public function update(Request $request, Car $car)
     {
+        $this->authorize('update', $car);
+
         // Check if user is authenticated
         if (! auth()->check()) {
             return redirect()->to($this->relativeRoute('login'))->with('error', 'กรุณาเข้าสู่ระบบใหม่');
@@ -552,6 +565,7 @@ class CarController extends Controller
     {
         try {
             $car = Car::findOrFail($id);
+            $this->authorize('delete', $car);
 
             if ($car->isSentinel()) {
                 return response()->json([

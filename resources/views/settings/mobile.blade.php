@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ตั้งค่าแอปมือถือ - TES Group')
-
-@section('content')
+<x-layouts.app title="ตั้งค่าแอปมือถือ - TES Group">
 @php
     $checked = static function (string $key) use ($values): bool {
         $v = $values[$key] ?? '0';
@@ -24,6 +20,10 @@
     $menuEnabledCount = collect($menuKeys)->filter(fn ($k) => $checked($k))->count();
     $menuTotalCount = count($menuKeys);
 
+    $mobileTabLabels = collect($tabs)->mapWithKeys(
+        fn ($meta, $key) => [$key => (string) ($meta['label'] ?? $key)]
+    )->all();
+    $tab = \App\Support\TabSelection::resolve($mobileTabLabels, $tab ?? request('tab'));
     $tabMeta = $tabs[$tab] ?? [];
     $tabLabel = $tabMeta['label'] ?? $tab;
     $tabPartial = 'settings.partials.mobile.tab-'.$tab;
@@ -74,23 +74,9 @@
         </div>
     </div>
 
-    {{-- แท็บ --}}
-    <nav class="mb-5 overflow-x-auto rounded-lg border border-gray-200 bg-white p-2 shadow-sm" aria-label="แท็บตั้งค่าแอปมือถือ">
-        <ul class="flex min-w-max flex-wrap gap-1" role="tablist">
-            @foreach($tabs as $key => $meta)
-                @php $tabActive = $tab === $key; @endphp
-                <li role="presentation">
-                    <a href="{{ route('settings.mobile.index', ['tab' => $key]) }}"
-                       role="tab"
-                       aria-selected="{{ $tabActive ? 'true' : 'false' }}"
-                       class="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors {{ $tabActive ? 'bg-primary-600 text-white shadow-sm' : 'border border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100' }}">
-                        <i class="fas {{ $meta['icon'] ?? 'fa-circle' }} {{ $tabActive ? 'text-white' : ($meta['icon_color'] ?? 'text-gray-500') }}"></i>
-                        {{ $meta['label'] ?? $key }}
-                    </a>
-                </li>
-            @endforeach
-        </ul>
-    </nav>
+    <div class="mb-5 rounded-lg border border-gray-200 bg-white px-2 pt-2 shadow-sm">
+        <x-ui.tabs :tabs="$mobileTabLabels" :current="$tab" label="แท็บตั้งค่าแอปมือถือ" class="scrollbar-none" />
+    </div>
 
     {{-- เนื้อหาแต่ละแท็บ --}}
     @if($tab === 'overview')
@@ -136,4 +122,4 @@
 </div>
 
 @include('users.partials.image-lightbox-init')
-@endsection
+</x-layouts.app>

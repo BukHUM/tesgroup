@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขตัวแทนจำหน่าย - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขตัวแทนจำหน่าย - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -161,13 +157,13 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('suppliers.components.supplier-scripts')
 
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function() {
     // Show session messages
     @if(session('success'))
@@ -196,5 +192,6 @@ document.addEventListener('DOMContentLoaded', function() {
         setTimeout(hideLoading, 10000);
     });
 });
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

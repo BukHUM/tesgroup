@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'สรุปโทรศัพท์มือถือ - TES Group')
-
-@section('content')
+<x-layouts.app title="สรุปโทรศัพท์มือถือ - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -191,4 +187,4 @@
         @endif
     </div>
 </div>
-@endsection
+</x-layouts.app>

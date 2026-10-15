@@ -1,5 +1,5 @@
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     function digitsOnly(value) {
         return String(value || '').replace(/\D/g, '');
@@ -101,5 +101,5 @@ document.addEventListener('DOMContentLoaded', function () {
 
     window.tesFormatThaiPhone = formatThaiPhone;
 });
-</script>
+</x-csp-script>
 @endpush

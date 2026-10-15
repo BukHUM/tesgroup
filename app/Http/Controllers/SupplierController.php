@@ -24,11 +24,14 @@ class SupplierController extends Controller
     private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status'];
 
     private const LIST_SESSION_KEY = 'suppliers.index.last_query';
+
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Supplier::class);
+
         $query = $this->buildIndexQuery($request);
 
         $statsRow = Supplier::query()
@@ -169,6 +172,8 @@ class SupplierController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', Supplier::class);
+
         return view('suppliers.create');
     }
 
@@ -177,6 +182,8 @@ class SupplierController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', Supplier::class);
+
         $request->validate([
             'sup_code' => 'nullable|string|max:15',
             'sup_name' => 'required|string|max:50',
@@ -202,6 +209,8 @@ class SupplierController extends Controller
      */
     public function show(Supplier $supplier)
     {
+        $this->authorize('view', $supplier);
+
         return view('suppliers.show', compact('supplier'));
     }
 
@@ -210,6 +219,8 @@ class SupplierController extends Controller
      */
     public function edit(Supplier $supplier)
     {
+        $this->authorize('update', $supplier);
+
         return view('suppliers.edit', compact('supplier'));
     }
 
@@ -218,6 +229,8 @@ class SupplierController extends Controller
      */
     public function update(Request $request, Supplier $supplier)
     {
+        $this->authorize('update', $supplier);
+
         $request->validate([
             'sup_code' => 'nullable|string|max:15',
             'sup_name' => 'required|string|max:50',
@@ -244,6 +257,8 @@ class SupplierController extends Controller
      */
     public function destroy(Request $request, Supplier $supplier): RedirectResponse|JsonResponse
     {
+        $this->authorize('delete', $supplier);
+
         try {
             $wasActive = $this->deleteWithInactiveThenPermanent(
                 $supplier,
@@ -282,7 +297,7 @@ class SupplierController extends Controller
         ]);
 
         $status = $supplier->inactive ? 'หยุดใช้งาน' : 'ใช้งาน';
-        
+
         return $this->redirectToRoute('suppliers.index', [], 'success', "เปลี่ยนสถานะตัวแทนจำหน่ายเป็น {$status} เรียบร้อยแล้ว");
     }
 
@@ -292,11 +307,11 @@ class SupplierController extends Controller
     public function search(Request $request)
     {
         $query = $request->get('q');
-        
+
         $suppliers = Supplier::where('inactive', 0)
-            ->where(function($q) use ($query) {
+            ->where(function ($q) use ($query) {
                 $q->where('sup_name', 'like', "%{$query}%")
-                  ->orWhere('sup_code', 'like', "%{$query}%");
+                    ->orWhere('sup_code', 'like', "%{$query}%");
             })
             ->select('id', 'sup_code', 'sup_name')
             ->limit(10)

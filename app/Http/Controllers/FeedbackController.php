@@ -2,43 +2,36 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CreateFeedbackTicket;
+use App\Actions\ReplyFeedbackTicket;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
-use App\Jobs\SendFeedbackReplyNotificationsJob;
-use App\Jobs\SendFeedbackStoreNotificationsJob;
+use App\Http\Requests\BulkDeleteFeedbackTicketsRequest;
+use App\Http\Requests\MergeFeedbackTicketsRequest;
+use App\Http\Requests\StoreFeedbackReplyRequest;
+use App\Http\Requests\StoreFeedbackRequest;
 use App\Models\FeedbackTicket;
-use App\Models\FeedbackTicketActivity;
 use App\Models\FeedbackTicketAttachment;
 use App\Models\User;
-use App\Services\FeedbackAttachmentProcessor;
 use App\Services\FeedbackNotificationService;
 use App\Services\FeedbackTicketActivityService;
 use App\Services\FeedbackTicketMergeService;
 use App\Services\FeedbackTicketStaffService;
-use App\Services\FeedbackTicketSubmissionGuard;
-use App\Support\FeedbackAttachmentFilename;
-use App\Support\FeedbackHtml;
-use App\Support\FeedbackPendingNotifications;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class FeedbackController extends Controller
 {
-    use AuthorizesRequests;
     use RedirectsToListIndex;
 
     public function __construct(
         protected FeedbackTicketActivityService $activityService,
-        protected FeedbackAttachmentProcessor $attachmentProcessor,
         protected FeedbackNotificationService $notificationService,
         protected FeedbackTicketStaffService $staffService,
         protected FeedbackTicketMergeService $mergeService,
-        protected FeedbackTicketSubmissionGuard $submissionGuard,
     ) {}
 
     public function create()
@@ -46,103 +39,54 @@ class FeedbackController extends Controller
         return view('feedback.create');
     }
 
-    public function store(Request $request): RedirectResponse|JsonResponse
+    public function store(StoreFeedbackRequest $request, CreateFeedbackTicket $createFeedbackTicket): RedirectResponse|JsonResponse
     {
         $wantsJson = $request->expectsJson() || $request->ajax();
-
-        $request->merge([
-            'body' => FeedbackHtml::stripEmbeddedImages((string) $request->input('body', '')),
-        ]);
-
-        $validated = $request->validate(array_merge([
-            'type' => 'required|in:bug,feature',
-            'subject' => 'required|string|max:255',
-            'body' => 'required|string|max:10000',
-            'priority' => 'nullable|in:low,normal,high',
-        ], $this->attachmentValidationRules(null)), [
-            'type.required' => 'กรุณาเลือกประเภท',
-            'subject.required' => 'กรุณากรอกหัวข้อ',
-            'body.required' => 'กรุณากรอกรายละเอียด',
-            'body.max' => 'รายละเอียดยาวเกินไป — กรุณาแนบรูปเป็นสื่นไฟล์แทนการวางใน editor',
-            'attachments.max' => 'แนบได้ไม่เกิน 5 ไฟล์ต่อคำขอ',
-            'attachments.*.mimes' => 'ไฟล์ต้องเป็นรูป (JPEG, PNG, GIF, WebP) หรือ PDF',
-            'attachments.*.max' => 'แต่ละไฟล์ต้องไม่เกิน 5 MB',
-        ]);
-
-        $body = FeedbackHtml::sanitize($validated['body']);
-        if (FeedbackHtml::plainTextLength($body) < 1) {
-            throw ValidationException::withMessages([
-                'body' => ['กรุณากรอกรายละเอียด'],
-            ]);
-        }
-
+        $validated = $request->validated();
+        $body = $request->sanitizedBody();
         $actor = $request->user();
-        $lock = $this->submissionGuard->acquireStoreLock(
-            (int) $actor->id,
-            $validated['type'],
-            $validated['subject'],
-            $body
+
+        $result = $createFeedbackTicket->handle(
+            $actor,
+            [
+                'type' => $validated['type'],
+                'subject' => $validated['subject'],
+                'priority' => $validated['priority'] ?? 'normal',
+            ],
+            $body,
+            $request->file('attachments', [])
         );
 
-        $lock->block($this->submissionGuard->lockSeconds());
+        $ticket = $result['ticket'];
 
-        try {
-            $existing = $this->submissionGuard->findRecentDuplicate(
-                (int) $actor->id,
-                $validated['type'],
-                $validated['subject'],
-                $body
-            );
-
-            if ($existing) {
-                if ($wantsJson) {
-                    return response()->json([
-                        'success' => true,
-                        'redirect' => route('feedback.show', $existing, false),
-                        'message' => 'พบคำขอเดียวกันที่เพิ่งส่งไปแล้ว (#'.$existing->id.') — ไม่ได้สร้างเคสซ้ำ',
-                    ]);
-                }
-
-                return redirect()
-                    ->route('feedback.show', $existing)
-                    ->with(
-                        'info',
-                        'พบคำขอเดียวกันที่เพิ่งส่งไปแล้ว (#'.$existing->id.') — ไม่ได้สร้างเคสซ้ำ'
-                    );
-            }
-
-            $ticket = null;
-
-            DB::transaction(function () use ($request, $validated, $body, $actor, &$ticket) {
-                $ticket = FeedbackTicket::create([
-                    'user_id' => $actor->id,
-                    'type' => $validated['type'],
-                    'subject' => $validated['subject'],
-                    'body' => $body,
-                    'status' => FeedbackTicket::STATUS_PENDING,
-                    'priority' => $validated['priority'] ?? 'normal',
-                ]);
-
-                $createdActivity = $this->activityService->logCreated($ticket);
-                $this->persistUploadedFiles($ticket, $request->file('attachments', []), $actor, $createdActivity);
-            });
-
-            $this->scheduleStoreNotifications($ticket, $actor);
-
+        if ($result['duplicate']) {
             if ($wantsJson) {
                 return response()->json([
                     'success' => true,
                     'redirect' => route('feedback.show', $ticket, false),
-                    'message' => 'ส่งคำขอเรียบร้อยแล้ว คุณสามารถติดตามสถานะได้จากเมนู “คำขอของฉัน”',
+                    'message' => 'พบคำขอเดียวกันที่เพิ่งส่งไปแล้ว (#'.$ticket->id.') — ไม่ได้สร้างเคสซ้ำ',
                 ]);
             }
 
             return redirect()
                 ->route('feedback.show', $ticket)
-                ->with('success', 'ส่งคำขอเรียบร้อยแล้ว คุณสามารถติดตามสถานะได้จากเมนู “คำขอของฉัน”');
-        } finally {
-            $lock->release();
+                ->with(
+                    'info',
+                    'พบคำขอเดียวกันที่เพิ่งส่งไปแล้ว (#'.$ticket->id.') — ไม่ได้สร้างเคสซ้ำ'
+                );
         }
+
+        if ($wantsJson) {
+            return response()->json([
+                'success' => true,
+                'redirect' => route('feedback.show', $ticket, false),
+                'message' => 'ส่งคำขอเรียบร้อยแล้ว คุณสามารถติดตามสถานะได้จากเมนู “คำขอของฉัน”',
+            ]);
+        }
+
+        return redirect()
+            ->route('feedback.show', $ticket)
+            ->with('success', 'ส่งคำขอเรียบร้อยแล้ว คุณสามารถติดตามสถานะได้จากเมนู “คำขอของฉัน”');
     }
 
     public function mine(Request $request)
@@ -214,7 +158,7 @@ class FeedbackController extends Controller
         $canDeleteTickets = $request->user()->canDeleteFeedbackTickets();
         $assignableUsers = $isAdmin ? $this->staffService->assignableUsers() : collect();
         $mergedTickets = $isAdmin
-            ? $ticket->mergedTickets()->with('user')->get()
+            ? $ticket->mergedTickets()->with(User::identityEager())->get()
             : collect();
         $mergeCandidates = $isAdmin
             ? $this->mergeService->mergeCandidates($ticket->id)
@@ -231,32 +175,20 @@ class FeedbackController extends Controller
         ));
     }
 
-    public function reply(Request $request, FeedbackTicket $ticket): RedirectResponse|JsonResponse
-    {
-        $this->authorize('reply', $ticket);
-
+    public function reply(
+        StoreFeedbackReplyRequest $request,
+        FeedbackTicket $ticket,
+        ReplyFeedbackTicket $replyFeedbackTicket
+    ): RedirectResponse|JsonResponse {
         $wantsJson = $request->expectsJson() || $request->ajax();
-        $isAdmin = $request->user()->canManageFeedbackTickets();
-
-        $rules = [
-            'message' => 'nullable|string|max:5000',
-        ];
-
-        if ($isAdmin) {
-            $rules['status'] = 'nullable|in:'.implode(',', FeedbackTicket::statusKeys());
-            $rules['assigned_to'] = 'nullable|integer';
-        }
 
         try {
-            $validated = $request->validate(array_merge(
-                $rules,
-                $this->attachmentValidationRules($ticket)
-            ), [
-                'message.max' => 'ข้อความยาวเกินไป',
-                'attachments.max' => 'แนบได้ไม่เกิน 5 ไฟล์ต่อคำขอ (รวมไฟล์เดิม)',
-                'attachments.*.mimes' => 'ไฟล์ต้องเป็นรูป (JPEG, PNG, GIF, WebP) หรือ PDF',
-                'attachments.*.max' => 'แต่ละไฟล์ต้องไม่เกิน 5 MB',
-            ]);
+            $result = $replyFeedbackTicket->handle(
+                $request->user(),
+                $ticket,
+                $request->validated(),
+                $request->file('attachments', [])
+            );
         } catch (ValidationException $e) {
             if ($wantsJson) {
                 return response()->json([
@@ -269,114 +201,6 @@ class FeedbackController extends Controller
             throw $e;
         }
 
-        $message = trim($validated['message'] ?? '');
-        $hasFiles = count(array_filter($request->file('attachments', []))) > 0;
-
-        $submittedStatus = $isAdmin ? ($request->input('status') ?: null) : null;
-        $statusWillChange = $submittedStatus && $submittedStatus !== $ticket->status;
-        $newStatus = $statusWillChange ? $submittedStatus : null;
-
-        $newAssignee = null;
-        $assignmentChanged = false;
-        if ($isAdmin && $request->filled('assigned_to')) {
-            $newAssignee = (int) $request->input('assigned_to');
-            if (! $this->staffService->isAssignableUser($newAssignee)) {
-                throw ValidationException::withMessages([
-                    'assigned_to' => ['ผู้รับมอบหมายต้องมีสิทธิ์จัดการคำขอ'],
-                ]);
-            }
-            $assignmentChanged = (int) ($ticket->assigned_to ?? 0) !== $newAssignee;
-        }
-
-        if ($message === '' && ! $statusWillChange && ! $hasFiles && ! $assignmentChanged) {
-            if ($wantsJson) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ มอบหมาย หรือแนบไฟล์',
-                    'errors' => ['message' => ['กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ มอบหมาย หรือแนบไฟล์']],
-                ], 422);
-            }
-
-            return back()
-                ->withInput()
-                ->withErrors(['message' => 'กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ มอบหมาย หรือแนบไฟล์']);
-        }
-
-        $activityIdsBefore = $ticket->activities()->pluck('id');
-        $user = $request->user();
-        $statusFrom = $ticket->status;
-        $statusChanged = false;
-        $assignFrom = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
-        $attachmentFiles = $request->file('attachments', []);
-
-        DB::transaction(function () use ($ticket, $message, $newStatus, $hasFiles, $user, &$statusChanged, $assignmentChanged, $newAssignee, $assignFrom, $attachmentFiles, $statusFrom) {
-            $commentActivity = null;
-            $ticketUpdates = ['updated_by' => $user->id];
-
-            if ($newStatus && $newStatus !== $ticket->status) {
-                $ticketUpdates['status'] = $newStatus;
-                $statusChanged = true;
-            }
-
-            if ($message !== '' && $user->canManageFeedbackTickets()) {
-                $ticketUpdates['admin_note'] = $message;
-            }
-
-            if ($assignmentChanged) {
-                $ticketUpdates['assigned_to'] = $newAssignee;
-            }
-
-            $needsTicketUpdate = $statusChanged
-                || ($message !== '' && $user->canManageFeedbackTickets())
-                || $assignmentChanged;
-
-            if ($needsTicketUpdate) {
-                $ticket->update($ticketUpdates);
-            }
-
-            if ($statusChanged) {
-                $this->activityService->logStatusChange($ticket, $user, $statusFrom, $newStatus);
-            }
-
-            if ($message !== '') {
-                $commentActivity = $this->activityService->logComment($ticket, $user, $message);
-            }
-
-            if ($hasFiles) {
-                if (! $commentActivity) {
-                    $commentActivity = $this->activityService->logComment($ticket, $user, '');
-                }
-                $this->persistUploadedFiles(
-                    $ticket,
-                    $attachmentFiles,
-                    $user,
-                    $commentActivity
-                );
-            }
-
-            if ($assignmentChanged) {
-                $this->activityService->logAssigned($ticket, $user, $assignFrom, $newAssignee);
-            }
-        });
-
-        $ticket->refresh();
-
-        $hadReply = $message !== '' || $hasFiles;
-        $this->scheduleReplyNotifications(
-            $ticket,
-            $user,
-            $assignmentChanged,
-            $assignFrom,
-            $newAssignee,
-            $statusChanged,
-            $newStatus,
-            $statusFrom,
-            $hadReply,
-            $isAdmin,
-            $message,
-            $hasFiles,
-        );
-
         if ($wantsJson) {
             if (config('feedback.reply.fast_json_reload', true)) {
                 return response()->json([
@@ -386,13 +210,13 @@ class FeedbackController extends Controller
                 ]);
             }
 
-            return $this->jsonReplyResponse($request, $ticket, $activityIdsBefore);
+            return $this->jsonReplyResponse($request, $result['ticket'], $result['activity_ids_before']);
         }
 
         return $this->redirectAfterFormSave(
             $request,
             ['feedback.admin.index', 'feedback.show', 'feedback.mine', 'feedback.create'],
-            $this->relativeRoute('feedback.show', $ticket).'#reply',
+            $this->relativeRoute('feedback.show', $result['ticket']).'#reply',
             'บันทึกการอัปเดตเรียบร้อยแล้ว'
         );
     }
@@ -410,54 +234,12 @@ class FeedbackController extends Controller
         ]);
     }
 
-    /**
-     * ลงคิวแจ้งเตือนหลังสร้างเคส — รันจริงใน middleware terminate (หลังส่ง response)
-     */
-    protected function scheduleStoreNotifications(FeedbackTicket $ticket, User $actor): void
-    {
-        FeedbackPendingNotifications::queueStore($ticket->id, $actor->id);
-    }
-
-    protected function scheduleReplyNotifications(
-        FeedbackTicket $ticket,
-        User $user,
-        bool $assignmentChanged,
-        ?int $assignFrom,
-        ?int $newAssignee,
-        bool $statusChanged,
-        ?string $newStatus,
-        string $statusFrom,
-        bool $hadReply,
-        bool $isAdmin,
-        string $message,
-        bool $hasFiles,
-    ): void {
-        if (! $assignmentChanged && ! ($statusChanged && $newStatus) && ! $hadReply) {
-            return;
-        }
-
-        FeedbackPendingNotifications::queueReply(new SendFeedbackReplyNotificationsJob(
-            $ticket->id,
-            $user->id,
-            $assignmentChanged,
-            $assignFrom,
-            $newAssignee,
-            $statusChanged,
-            $newStatus,
-            $statusFrom,
-            $hadReply,
-            $isAdmin,
-            $message,
-            $hasFiles,
-        ));
-    }
-
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
     {
         $ticket->load([
             'attachments',
-            'assignedToUser',
-            'activities' => fn ($query) => $query->with(['user', 'attachments'])->orderBy('created_at'),
+            User::identityEager('assignedToUser'),
+            'activities' => fn ($query) => $query->with([User::identityEager(), 'attachments'])->orderBy('created_at'),
         ]);
 
         $idsBefore = collect($activityIdsBefore)->map(fn ($id) => (int) $id);
@@ -564,19 +346,9 @@ class FeedbackController extends Controller
         );
     }
 
-    public function destroyBulk(Request $request): RedirectResponse
+    public function destroyBulk(BulkDeleteFeedbackTicketsRequest $request): RedirectResponse
     {
-        if (! $request->user()->canDeleteFeedbackTickets()) {
-            abort(403);
-        }
-
-        $validated = $request->validate([
-            'ticket_ids' => 'required|array|min:1',
-            'ticket_ids.*' => 'integer|distinct|exists:tb_feedback_tickets,id',
-        ], [
-            'ticket_ids.required' => 'กรุณาเลือกคำขอที่จะลบ',
-            'ticket_ids.min' => 'กรุณาเลือกคำขอที่จะลบอย่างน้อย 1 รายการ',
-        ]);
+        $validated = $request->validated();
 
         $tickets = FeedbackTicket::query()
             ->whereIn('id', $validated['ticket_ids'])
@@ -650,7 +422,7 @@ class FeedbackController extends Controller
     {
         $this->authorize('viewAny', FeedbackTicket::class);
 
-        $query = FeedbackTicket::query()->with(['user', 'logDedupe'])->orderByDesc('created_at');
+        $query = FeedbackTicket::query()->with([User::identityEager(), 'logDedupe'])->orderByDesc('created_at');
 
         if (! $request->boolean('show_merged')) {
             $query->whereNull('merged_into_id');
@@ -673,19 +445,9 @@ class FeedbackController extends Controller
         return view('feedback.admin-index', compact('tickets', 'statusCounts', 'canDeleteTickets'));
     }
 
-    public function merge(Request $request): RedirectResponse
+    public function merge(MergeFeedbackTicketsRequest $request): RedirectResponse
     {
-        $this->authorize('merge', FeedbackTicket::class);
-
-        $validated = $request->validate([
-            'primary_id' => 'required|integer|exists:tb_feedback_tickets,id',
-            'ticket_ids' => 'required|array|min:1',
-            'ticket_ids.*' => 'integer|distinct|exists:tb_feedback_tickets,id',
-        ], [
-            'primary_id.required' => 'กรุณาเลือกเคสหลัก',
-            'ticket_ids.required' => 'กรุณาเลือกเคสที่จะรวม',
-            'ticket_ids.min' => 'กรุณาเลือกเคสที่จะรวมอย่างน้อย 1 รายการ',
-        ]);
+        $validated = $request->validated();
 
         $primary = FeedbackTicket::query()->findOrFail((int) $validated['primary_id']);
 
@@ -783,72 +545,12 @@ class FeedbackController extends Controller
         return redirect()->to($this->relativeRoute('feedback.show', $ticket).'#reply');
     }
 
-    public function adminUpdate(Request $request, FeedbackTicket $ticket)
-    {
-        return $this->reply($request, $ticket);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function attachmentValidationRules(?FeedbackTicket $ticket): array
-    {
-        $existing = $ticket ? $ticket->attachments()->count() : 0;
-        $remaining = max(0, 5 - $existing);
-
-        return [
-            'attachments' => ['nullable', 'array', 'max:'.$remaining],
-            'attachments.*' => ['file', 'mimes:jpeg,jpg,png,gif,webp,pdf', 'max:15360'],
-        ];
-    }
-
-    /**
-     * @param  array<int, UploadedFile|null>  $files
-     */
-    protected function persistUploadedFiles(
+    public function adminUpdate(
+        StoreFeedbackReplyRequest $request,
         FeedbackTicket $ticket,
-        array $files,
-        $user,
-        ?FeedbackTicketActivity $activity = null
-    ): void {
-        $sequence = $ticket->attachments()->count();
-
-        foreach ($files as $file) {
-            if (! $file instanceof UploadedFile || ! $file->isValid()) {
-                continue;
-            }
-
-            try {
-                $processed = $this->attachmentProcessor->process($file);
-            } catch (\RuntimeException $e) {
-                throw ValidationException::withMessages([
-                    'attachments' => [$e->getMessage()],
-                ]);
-            }
-
-            $sequence++;
-            $storedName = FeedbackAttachmentFilename::make(
-                (int) $ticket->id,
-                $sequence,
-                $processed['extension']
-            );
-            $path = 'feedback/'.$ticket->id.'/'.$storedName;
-            Storage::disk('public')->put($path, $processed['contents']);
-
-            $attachment = FeedbackTicketAttachment::create([
-                'feedback_ticket_id' => $ticket->id,
-                'feedback_ticket_activity_id' => $activity?->id,
-                'disk' => 'public',
-                'path' => $path,
-                'original_name' => $storedName,
-                'mime_type' => $processed['mime_type'],
-                'size_bytes' => strlen($processed['contents']),
-            ]);
-
-            if (! $activity) {
-                $this->activityService->logAttachmentAdded($ticket, $user, $attachment);
-            }
-        }
+        ReplyFeedbackTicket $replyFeedbackTicket
+    ): RedirectResponse|JsonResponse {
+        return $this->reply($request, $ticket, $replyFeedbackTicket);
     }
 
     protected function prepareTicketForDisplay(FeedbackTicket $ticket): void

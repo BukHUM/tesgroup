@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ตั้งค่าการแจ้งเตือน - TES Group')
-
-@section('content')
+<x-layouts.app title="ตั้งค่าการแจ้งเตือน - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-4">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">การแจ้งเตือน</h2>
@@ -16,31 +12,19 @@
     @endif
 
     @php
-        $tabs = [
-            'overview' => ['label' => 'ภาพรวม', 'icon' => 'fa-chart-pie', 'icon_color' => 'text-indigo-600'],
-            'line' => ['label' => 'LINE OA', 'icon' => 'fa-line', 'icon_style' => 'fab', 'icon_color' => 'text-green-600'],
-            'email' => ['label' => 'อีเมล', 'icon' => 'fa-envelope', 'icon_color' => 'text-blue-600'],
-            'rules' => ['label' => 'กฎเหตุการณ์', 'icon' => 'fa-sliders', 'icon_color' => 'text-purple-600'],
-            'logs' => ['label' => 'ประวัติการส่ง', 'icon' => 'fa-clock-rotate-left', 'icon_color' => 'text-slate-600'],
+        $notificationTabs = [
+            'overview' => 'ภาพรวม',
+            'line' => 'LINE OA',
+            'email' => 'อีเมล',
+            'rules' => 'กฎเหตุการณ์',
+            'logs' => 'ประวัติการส่ง',
         ];
+        $tab = \App\Support\TabSelection::resolve($notificationTabs, $tab ?? request('tab'));
     @endphp
 
-    <nav class="mb-6 bg-white rounded-lg shadow-sm border border-gray-200 p-2 overflow-x-auto" aria-label="แท็บตั้งค่าการแจ้งเตือน">
-        <ul class="flex flex-wrap gap-1 min-w-max" role="tablist">
-            @foreach($tabs as $key => $meta)
-                @php $tabActive = $tab === $key; @endphp
-                <li role="presentation">
-                    <a href="{{ route('settings.notifications.index', ['tab' => $key]) }}"
-                       role="tab"
-                       aria-selected="{{ $tabActive ? 'true' : 'false' }}"
-                       class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ $tabActive ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-700 bg-gray-50 border border-gray-200 hover:bg-gray-100' }}">
-                        <i class="{{ ($meta['icon_style'] ?? 'fas') }} {{ $meta['icon'] }} {{ $tabActive ? 'text-white' : ($meta['icon_color'] ?? 'text-gray-500') }}"></i>
-                        {{ $meta['label'] }}
-                    </a>
-                </li>
-            @endforeach
-        </ul>
-    </nav>
+    <div class="mb-6 rounded-lg border border-gray-200 bg-white px-2 pt-2 shadow-sm">
+        <x-ui.tabs :tabs="$notificationTabs" :current="$tab" label="แท็บตั้งค่าการแจ้งเตือน" class="scrollbar-none" />
+    </div>
 
     @if($tab === 'overview')
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -137,24 +121,17 @@
             </div>
         </div>
 
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-bell text-amber-600"></i>
-                </div>
-                <div>
-                    <h3 class="text-lg font-semibold text-gray-900">การแจ้งเตือนในกระดิ่ง (เว็บ)</h3>
-                    <p class="text-sm text-gray-600 mt-1">
-                        เก็บรายการใน <code class="text-xs bg-gray-100 px-1 rounded">tb_notifications</code>
-                        — ลบอัตโนมัติทุกวัน 03:15 และเมื่อบันทึกการตั้งค่า (ค่าเริ่มต้น {{ (int) config('notification.in_app.retention_days_default', 30) }} วัน)
-                    </p>
-                </div>
-            </div>
+        <div class="mb-6 space-y-4">
+        <x-ui.panel
+            key="settings.notifications.in-app-retention"
+            title="การแจ้งเตือนในกระดิ่ง (เว็บ)"
+            description="เก็บใน tb_notifications — ลบอัตโนมัติทุกวัน 03:15 และเมื่อบันทึกการตั้งค่า (ค่าเริ่มต้น {{ (int) config('notification.in_app.retention_days_default', 30) }} วัน)"
+        >
             <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4">
                 <div class="w-full sm:w-56">
                     <label for="inAppRetentionDays" class="block text-sm font-medium text-gray-700 mb-1">เก็บประวัติ</label>
                     <select id="inAppRetentionDays"
-                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/40">
                         @foreach($inAppRetentionOptions as $days)
                             <option value="{{ $days }}" {{ (int) $inAppRetentionDays === (int) $days ? 'selected' : '' }}>
                                 {{ $days }} วัน
@@ -172,10 +149,13 @@
                     (ปัจจุบัน {{ $inAppRetentionDays }} วัน)
                 </p>
             </div>
-        </div>
+        </x-ui.panel>
 
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">ตัวกลางแจ้งเตือน (Dispatcher)</h3>
+        <x-ui.panel
+            key="settings.notifications.dispatcher"
+            title="ตัวกลางแจ้งเตือน (Dispatcher)"
+            description="เส้นทางอีเมล / LINE ตามเหตุการณ์ระบบ"
+        >
             <p class="text-sm text-gray-600 mb-4">
                 เมื่อเปิดใช้ ระบบจะส่งตามกฎในแท็บ
                 <a href="{{ route('settings.notifications.index', ['tab' => 'rules']) }}" class="text-primary-600 hover:underline">กฎเหตุการณ์</a>
@@ -193,14 +173,13 @@
                     </span>
                 </label>
             </form>
-        </div>
+        </x-ui.panel>
 
-        <div class="bg-white rounded-lg shadow-sm border border-amber-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">นำเข้าจาก .env</h3>
-            <p class="text-sm text-gray-600 mb-4">
-                นำค่า <code class="text-xs bg-gray-100 px-1 rounded">LINE_*</code> (OA + Login/LIFF),
-                <code class="text-xs bg-gray-100 px-1 rounded">MAIL_*</code> จาก .env เข้าฐานข้อมูล (เข้ารหัสค่าลับ) — ใช้ครั้งแรกหลัง deploy แล้วแก้ต่อในแท็บด้านบน
-            </p>
+        <x-ui.panel
+            key="settings.notifications.import-env"
+            title="นำเข้าจาก .env"
+            description="นำค่า LINE_* / MAIL_* เข้าฐานข้อมูล (เข้ารหัสค่าลับ) — ใช้ครั้งแรกหลัง deploy"
+        >
             <form method="POST" action="{{ route('settings.notifications.import-env') }}" class="flex flex-wrap items-center gap-3"
                   onsubmit="return confirm('นำเข้าค่าจาก .env เข้าฐานข้อมูล?');">
                 @csrf
@@ -212,6 +191,7 @@
                     <i class="fas fa-file-import mr-1"></i>นำเข้าจาก .env
                 </button>
             </form>
+        </x-ui.panel>
         </div>
 
     @elseif($tab === 'line')
@@ -230,7 +210,7 @@
 
 @if($tab === 'overview')
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const saveBtn = document.getElementById('inAppRetentionSaveBtn');
     const daysEl = document.getElementById('inAppRetentionDays');
@@ -271,7 +251,8 @@
         }
     });
 })();
-</script>
+</x-csp-script>
 @endpush
 @endif
-@endsection
+</x-layouts.app>
+

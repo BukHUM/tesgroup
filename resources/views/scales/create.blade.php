@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มเครื่องชั่งน้ำหนัก - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มเครื่องชั่งน้ำหนัก - TES Group">
 <div class="p-6">
     @include('partials.form-page-header', [
         'title' => 'เพิ่มเครื่องชั่งน้ำหนัก',
@@ -30,9 +26,10 @@
         </form>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('scales.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('scales.partials.form-qr-script')
 @endpush
+</x-layouts.app>

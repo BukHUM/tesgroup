@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const createModal = document.getElementById('createRouteModal');
     const editModal = document.getElementById('editRouteModal');
@@ -135,7 +135,7 @@
     openModal(editModal, editFirstInput);
     @endif
 })();
-</script>
+</x-csp-script>
 
 @include('parent-zones.partials.route-all-regions-script', [
     'allRegionsCheckboxId' => 'create_apply_all_regions',

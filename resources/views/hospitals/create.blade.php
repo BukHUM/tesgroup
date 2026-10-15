@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มโรงพยาบาล - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มโรงพยาบาล - TES Group">
 @php(extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP))
 <div class="p-4 md:p-6">
     @include('hospitals.partials.save-success-alert')
@@ -130,7 +126,7 @@
         @include('hospitals.partials.zone-route-modal', ['regions' => $regions])
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('hospitals.partials.zone-route-script', [
@@ -149,3 +145,4 @@
 @include('hospitals.partials.line-notify-script', ['lineCreateMode' => true])
 @include('hospitals.partials.form-submit-script')
 @endpush
+</x-layouts.app>

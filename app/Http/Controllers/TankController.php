@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\SchemaCache;
-
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Http\Requests\StoreTankRequest;
+use App\Http\Requests\UpdateTankRequest;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\TankOption;
@@ -15,8 +15,11 @@ use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\TankCodeGenerator;
 use App\Services\TankOptionSyncService;
 use App\Services\TankQrPdfExporter;
+use App\Support\EquipmentQrPrintScope;
 use App\Support\ParentZoneRouteLookup;
+use App\Support\SchemaCache;
 use App\Support\SearchHighlight;
+use App\Support\TankFormRules;
 use App\Support\TankQr;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -43,6 +46,8 @@ class TankController extends Controller
      */
     public function index(Request $request)
     {
+        $this->authorize('viewAny', TankQrcode::class);
+
         $query = TankQrcode::query();
 
         if ($request->filled('search')) {
@@ -132,7 +137,7 @@ class TankController extends Controller
 
     public function printQrPdf(Request $request)
     {
-        $scope = \App\Support\EquipmentQrPrintScope::parse($request);
+        $scope = EquipmentQrPrintScope::parse($request);
         $routeId = $scope['route_id'];
         $hospitalId = $scope['hospital_id'];
         $unassignedOnly = $scope['unassigned_only'];
@@ -151,7 +156,7 @@ class TankController extends Controller
                 ->with('error', 'จำนวนถังเกิน 500 รายการ — กรุณาเลือกสายงานหรือโรงพยาบาลเพื่อจำกัดขอบเขต');
         }
 
-        $labels = \App\Support\EquipmentQrPrintScope::labels($scope);
+        $labels = EquipmentQrPrintScope::labels($scope);
         $meta = [
             'route_label' => $labels['route_label'],
             'hospital_label' => $labels['hospital_label'],
@@ -207,13 +212,18 @@ class TankController extends Controller
     {
         return [
             'parentZones' => function ($q) {
-                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
-                    ->orderBy('tb_parent_zone.parent_zone_name');
+                $q->select(
+                    'tb_parent_zone.id',
+                    'tb_parent_zone.parent_zone_name',
+                    'tb_parent_zone.parent_zone_code',
+                    'tb_parent_zone.parent_id',
+                    'tb_parent_zone.applies_all_regions',
+                )->orderBy('tb_parent_zone.parent_zone_name');
             },
-            'parentZones.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('parentZones.parentZone'),
             'hospital:id,hospital_name,parent_zone_id',
-            'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
-            'hospital.parentZone.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('hospital.parentZone'),
+            ParentZone::routeLabelEager('hospital.parentZone.parentZone'),
             'materialOption:id,name',
             'colorOption:id,name',
         ];
@@ -317,6 +327,8 @@ class TankController extends Controller
 
     public function create()
     {
+        $this->authorize('create', TankQrcode::class);
+
         $lookups = $this->tankFormLookups(null);
 
         return view('tanks.create', $lookups);
@@ -340,25 +352,9 @@ class TankController extends Controller
         return $this->ajaxStoreTankOption($request, TankOption::TYPE_COLOR, 'สีถัง');
     }
 
-    public function store(Request $request)
+    public function store(StoreTankRequest $request)
     {
-        $validated = $request->validate(array_merge([
-            'tank_code' => [
-                'required',
-                'string',
-                'min:5',
-                'max:50',
-                Rule::unique('tb_tank_qrcde', 'tank_code'),
-            ],
-            'tank_name' => 'nullable|string|max:255',
-            'capacity' => 'required|numeric|min:0',
-            'tank_weight' => 'required|numeric|min:0|max:999999',
-            'material' => 'nullable|string|max:100',
-            'color' => $this->colorValidationRules(),
-            'note' => 'nullable|string|max:255',
-            'location_note' => 'nullable|string|max:500',
-            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-        ], $this->routeZoneValidationRules(), $this->equipmentPhotoValidationRules()), $this->tankFieldMessages());
+        $validated = $request->validated();
 
         $photoPath = $this->storeNewEquipmentPhoto($request, 'tank-photos');
 
@@ -396,6 +392,8 @@ class TankController extends Controller
 
     public function show(TankQrcode $tank)
     {
+        $this->authorize('view', $tank);
+
         $tank->load([
             'parentZones.parentZone',
             'hospital:id,hospital_name,hospital_code,inactive,parent_zone_id',
@@ -411,24 +409,17 @@ class TankController extends Controller
 
     public function edit(TankQrcode $tank)
     {
+        $this->authorize('update', $tank);
+
         $tank->loadMissing(['hospital.parentZone', 'parentZones']);
         $lookups = $this->tankFormLookups($tank);
 
         return view('tanks.edit', array_merge($lookups, compact('tank')));
     }
 
-    public function update(Request $request, TankQrcode $tank)
+    public function update(UpdateTankRequest $request, TankQrcode $tank)
     {
-        $validated = $request->validate(array_merge([
-            'tank_name' => 'nullable|string|max:255',
-            'capacity' => 'required|numeric|min:0',
-            'tank_weight' => 'required|numeric|min:0|max:999999',
-            'material' => 'nullable|string|max:100',
-            'color' => $this->colorValidationRules($tank->color),
-            'note' => 'nullable|string|max:255',
-            'location_note' => 'nullable|string|max:500',
-            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-        ], $this->routeZoneValidationRules(), $this->equipmentPhotoValidationRules()), $this->tankFieldMessages());
+        $validated = $request->validated();
 
         $photoPath = $this->resolveEquipmentPhotoPath($request, $tank->photo_path, 'tank-photos');
 
@@ -461,6 +452,8 @@ class TankController extends Controller
 
     public function destroy(Request $request, TankQrcode $tank)
     {
+        $this->authorize('delete', $tank);
+
         $this->deleteEquipmentPhotoFile($tank->photo_path);
         $tank->delete();
 
@@ -526,50 +519,14 @@ class TankController extends Controller
     }
 
     /**
-     * @return array<int, string>
-     */
-    private function colorValidationRules(?string $currentColor = null): array
-    {
-        $rules = ['required', 'string', 'max:50'];
-        $names = $this->allowedTankOptionNames(TankOption::TYPE_COLOR, $currentColor);
-        if ($names->isNotEmpty()) {
-            $rules[] = Rule::in($names->all());
-        }
-
-        return $rules;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function tankFieldMessages(): array
-    {
-        return [
-            'tank_code.required' => 'กรุณากรอกรหัสถัง',
-            'tank_code.min' => 'รหัสถังต้องมีอย่างน้อย 5 ตัวอักษร',
-            'tank_code.max' => 'รหัสถังยาวเกินไป (สูงสุด 50 ตัวอักษร)',
-            'tank_code.unique' => 'รหัสถังนี้มีในระบบแล้ว',
-            'tank_weight.required' => 'กรุณากรอกน้ำหนักถังเปล่า',
-            'color.required' => 'กรุณาเลือกสีถัง',
-            'color.in' => 'กรุณาเลือกสีถังจากรายการ',
-        ];
-    }
-
-    /**
-     * @return Collection<int, string>
-     */
-    private function allowedTankOptionNames(string $type, ?string $includeCurrent = null): Collection
-    {
-        $names = $this->tankOptionsForForm($type, $includeCurrent);
-
-        return $names->values();
-    }
-
-    /**
      * @return Collection<int, string>
      */
     private function tankOptionsForForm(string $type, ?string $currentValue = null): Collection
     {
+        if ($type === TankOption::TYPE_COLOR) {
+            return TankFormRules::allowedColorNames($currentValue);
+        }
+
         if (SchemaCache::hasTable('tb_tank_option')) {
             $names = TankOption::query()
                 ->active()
@@ -581,9 +538,7 @@ class TankController extends Controller
         }
 
         if ($names->isEmpty()) {
-            $names = $type === TankOption::TYPE_MATERIAL
-                ? collect(['พลาสติก', 'โลหะ', 'สแตนเลส'])
-                : collect(['แดง', 'เหลือง', 'เขียว', 'น้ำเงิน', 'ส้ม', 'ดำ', 'ขาว']);
+            $names = collect(['พลาสติก', 'โลหะ', 'สแตนเลส']);
         }
 
         $currentValue = trim((string) $currentValue);
@@ -595,7 +550,7 @@ class TankController extends Controller
     }
 
     /**
-     * @return array{parentZoneRoutes: \Illuminate\Support\Collection, hospitals: \Illuminate\Support\Collection, tankMaterials: Collection, tankColors: Collection}
+     * @return array{parentZoneRoutes: Collection, hospitals: Collection, tankMaterials: Collection, tankColors: Collection}
      */
     private function tankFormLookups(?TankQrcode $tank = null): array
     {

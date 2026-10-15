@@ -13,7 +13,7 @@
 @endphp
 @once
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     if (typeof window.tesBindReportFilterCascade === 'function') {
         return;
@@ -125,12 +125,12 @@
         routeHidden.addEventListener('change', refreshDebounced);
     };
 })();
-</script>
+</x-csp-script>
 @endpush
 @endonce
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof window.tesBindReportFilterCascade === 'function') {
         window.tesBindReportFilterCascade({
@@ -147,5 +147,5 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
-</script>
+</x-csp-script>
 @endpush

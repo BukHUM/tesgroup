@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const resolveUrl = @json(route('transactions.resolve-backlog'));
     const checkboxClass = 'transaction-backlog-checkbox';
@@ -301,4 +301,4 @@
         document.addEventListener('DOMContentLoaded', bootBacklogResolveUi, { once: true });
     }
 })();
-</script>
+</x-csp-script>

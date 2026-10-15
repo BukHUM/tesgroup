@@ -11,12 +11,12 @@
         <div>
             <label for="date" class="block text-sm font-medium text-gray-700 mb-1">วันที่</label>
             <input type="date" id="date" name="date" value="{{ now()->toDateString() }}"
-                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500 focus:border-primary-500">
+                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500">
         </div>
         <div>
             <label for="scope" class="block text-sm font-medium text-gray-700 mb-1">ขอบเขต</label>
             <select id="scope" name="scope"
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500 focus:border-primary-500">
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500">
                 <option value="demo">demo — FV-DEMO- / seeder เท่านั้น</option>
                 <option value="date">date — ทุก tx/visit/checkin ของวันนั้น</option>
             </select>
@@ -49,8 +49,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 (function () {
     const outputPanel = document.getElementById('outputPanel');
     const outputText = document.getElementById('outputText');
@@ -126,5 +126,6 @@
     document.getElementById('btnDryRun')?.addEventListener('click', () => runScript(false));
     document.getElementById('btnExecute')?.addEventListener('click', () => runScript(true));
 })();
-</script>
+</x-csp-script>
 @endpush
+

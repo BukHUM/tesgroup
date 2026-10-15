@@ -4,7 +4,7 @@
         ? route('hospitals.line-recipients.destroy', [$hospital->id, '__ID__'])
         : null;
 @endphp
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const lineCreateMode = @json($lineCreateMode);
     const destroyUrlTemplate = @json($destroyUrlTemplate);
@@ -686,4 +686,4 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
-</script>
+</x-csp-script>

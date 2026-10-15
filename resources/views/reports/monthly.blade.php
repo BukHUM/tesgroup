@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'สถิติรายเดือน - TES Group')
-
-@section('content')
+<x-layouts.app title="สถิติรายเดือน - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -25,7 +21,7 @@
                 <div>
                     <label for="year" class="block text-sm font-medium text-gray-700 mb-1">ปี</label>
                     <select id="year" name="year"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         @for($y = date('Y') - 2; $y <= date('Y') + 1; $y++)
                             <option value="{{ $y }}" {{ $year == $y ? 'selected' : '' }}>{{ $y }}</option>
                         @endfor
@@ -34,7 +30,7 @@
                 <div>
                     <label for="month" class="block text-sm font-medium text-gray-700 mb-1">เดือน</label>
                     <select id="month" name="month"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         @for($m = 1; $m <= 12; $m++)
                             <option value="{{ $m }}" {{ $month == $m ? 'selected' : '' }}>
                                 {{ \Carbon\Carbon::create(null, $m, 1)->locale('th')->translatedFormat('F') }}
@@ -45,7 +41,7 @@
                 <div>
                     <label for="hospital_id" class="block text-sm font-medium text-gray-700 mb-1">โรงพยาบาล</label>
                     <select id="hospital_id" name="hospital_id"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="">ทุกโรงพยาบาล</option>
                         @foreach($hospitals as $hospital)
                             <option value="{{ $hospital['id'] ?? $hospital->id }}" {{ (string) $hospitalId === (string) ($hospital['id'] ?? $hospital->id) ? 'selected' : '' }}>
@@ -57,7 +53,7 @@
                 <div>
                     <label for="factory_id" class="block text-sm font-medium text-gray-700 mb-1">โรงงาน</label>
                     <select id="factory_id" name="factory_id"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="">ทุกโรงงาน</option>
                         @foreach($factories as $factory)
                             <option value="{{ $factory['id'] ?? $factory->id }}" {{ (string) $factoryId === (string) ($factory['id'] ?? $factory->id) ? 'selected' : '' }}>
@@ -148,4 +144,4 @@
         <x-list-pagination :paginator="$transactions" />
     </div>
 </div>
-@endsection
+</x-layouts.app>

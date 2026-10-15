@@ -4,11 +4,15 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Models\Concerns\NormalizesUserIdentifiers;
+use App\Models\Concerns\ReadsPartialAttributes;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
 use App\Support\UserIdentifierNormalizer;
+use App\Support\UserWorkRoutePolicy;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
@@ -16,8 +20,8 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, NormalizesUserIdentifiers, Notifiable, HasApiTokens;
+    /** @use HasFactory<UserFactory> */
+    use HasApiTokens, HasFactory, NormalizesUserIdentifiers, Notifiable, ReadsPartialAttributes;
 
     /**
      * The table associated with the model.
@@ -25,6 +29,26 @@ class User extends Authenticatable
      * @var string
      */
     protected $table = 'tb_user';
+
+    /**
+     * Columns needed for display name, avatar, and identity labels.
+     * Use with eager loads: User::IDENTITY_COLUMNS
+     *
+     * @var list<string>
+     */
+    public const IDENTITY_COLUMNS = [
+        'id',
+        'full_name',
+        'uname',
+        'user_code',
+        'user_img',
+    ];
+
+    /** Eager-load constraint string, e.g. user:id,full_name,... */
+    public static function identityEager(string $relation = 'user'): string
+    {
+        return $relation.':'.implode(',', self::IDENTITY_COLUMNS);
+    }
 
     /**
      * Get the name of the unique identifier for the user.
@@ -107,7 +131,6 @@ class User extends Authenticatable
             'mobile_show_all_start_work_factories' => 'boolean',
         ];
     }
-
 
     /**
      * Get the department that the user belongs to.
@@ -210,7 +233,7 @@ class User extends Authenticatable
             $depIds = [(string) trim((string) $this->user_level)];
         }
 
-        return \App\Support\UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
+        return UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
     }
 
     /**
@@ -218,7 +241,7 @@ class User extends Authenticatable
      */
     public function roles()
     {
-        return $this->belongsToMany(\App\Models\Role::class, 'tb_user_roles', 'user_id', 'role_id');
+        return $this->belongsToMany(Role::class, 'tb_user_roles', 'user_id', 'role_id');
     }
 
     /**
@@ -228,7 +251,7 @@ class User extends Authenticatable
     {
         $roleTable = $this->roles()->getRelated()->getTable();
 
-        return $this->belongsToMany(\App\Models\Role::class, 'tb_user_roles', 'user_id', 'role_id')
+        return $this->belongsToMany(Role::class, 'tb_user_roles', 'user_id', 'role_id')
             ->where($roleTable.'.inactive', 0);
     }
 
@@ -679,13 +702,12 @@ class User extends Authenticatable
         return false;
     }
 
-
     /**
      * Get the user's status text
      */
     public function getStatusTextAttribute()
     {
-        return $this->inactive == 0 ? 'ใช้งาน' : 'ระงับ';
+        return ((int) $this->attributeIfLoaded('inactive', 0)) === 0 ? 'ใช้งาน' : 'ระงับ';
     }
 
     /**
@@ -693,7 +715,7 @@ class User extends Authenticatable
      */
     public function getStatusColorAttribute()
     {
-        return $this->inactive == 0 ? 'green' : 'red';
+        return ((int) $this->attributeIfLoaded('inactive', 0)) === 0 ? 'green' : 'red';
     }
 
     /**
@@ -701,7 +723,17 @@ class User extends Authenticatable
      */
     public function getDisplayNameAttribute()
     {
-        return $this->full_name ?: ($this->user_code ?: $this->uname);
+        $fullName = trim((string) $this->attributeIfLoaded('full_name', ''));
+        if ($fullName !== '') {
+            return $fullName;
+        }
+
+        $userCode = trim((string) $this->attributeIfLoaded('user_code', ''));
+        if ($userCode !== '') {
+            return $userCode;
+        }
+
+        return (string) $this->attributeIfLoaded('uname', '');
     }
 
     /**
@@ -745,12 +777,12 @@ class User extends Authenticatable
      */
     public function avatarStorageMeta(): ?array
     {
-        $img = $this->user_img;
+        $img = $this->attributeIfLoaded('user_img');
         if (! is_string($img) || trim($img) === '') {
             return null;
         }
         $img = trim($img);
-        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        /** @var FilesystemAdapter $disk */
         $disk = Storage::disk('public');
 
         if (str_starts_with($img, 'user_avatars/'.$this->id.'/') && $disk->exists($img)) {
@@ -790,5 +822,4 @@ class User extends Authenticatable
     {
         return $query->where('inactive', 1);
     }
-
 }

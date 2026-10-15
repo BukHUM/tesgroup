@@ -1,6 +1,6 @@
 {{-- Fallback when Vite/app.js unavailable; normally TesTimeHhmm from app.js handles mask + blur --}}
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof window.tesNormalizeTimeInput !== 'function') {
         function pad2(n) {
@@ -79,5 +79,5 @@ document.addEventListener('DOMContentLoaded', function () {
     bindTimeInput('time_in');
     bindTimeInput('time_out');
 });
-</script>
+</x-csp-script>
 @endpush

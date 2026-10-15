@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ข้อมูลเครื่องชั่งน้ำหนัก - TES Group')
-
-@section('content')
+<x-layouts.app title="ข้อมูลเครื่องชั่งน้ำหนัก - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -81,7 +77,7 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <form id="scale-index-filter-form" method="GET" action="{{ route('scales.index') }}">
             @php
-                $filterInputClass = 'w-full h-10 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500';
+                $filterInputClass = 'w-full h-10 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-500';
             @endphp
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9.5rem_auto] gap-4 items-end">
                 <div class="min-w-0 sm:col-span-2 xl:col-span-1">
@@ -330,7 +326,7 @@
 </div>
 
 @include('scales.partials.print-qr-modal')
-@endsection
+
 
 @push('styles')
 <style>
@@ -391,7 +387,7 @@
 
 @push('scripts')
 @include('scales.partials.print-qr-script')
-<script>
+<x-csp-script>
     let currentQRCode = '';
     let currentScaleModel = '';
 
@@ -481,5 +477,6 @@
             form.submit();
         }
     }
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

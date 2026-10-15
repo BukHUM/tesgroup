@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const modal = document.getElementById('user-work-routes-import-modal');
     const openBtn = document.getElementById('user-work-routes-import-open-btn');
@@ -190,4 +190,4 @@
         }
     });
 })();
-</script>
+</x-csp-script>

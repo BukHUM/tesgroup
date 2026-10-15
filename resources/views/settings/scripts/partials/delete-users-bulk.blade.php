@@ -41,7 +41,7 @@
         <div>
             <label for="limit" class="block text-sm font-medium text-gray-700 mb-1">จำกัดจำนวน (ไม่บังคับ)</label>
             <input type="number" id="limit" name="limit" min="1" max="5000" placeholder="เช่น 100"
-                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500 focus:border-primary-500">
+                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500">
         </div>
         <div class="flex items-end">
             <label class="inline-flex items-center gap-2 cursor-pointer pb-2">
@@ -72,8 +72,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 (function () {
     const form = document.getElementById('scriptForm');
     const deptAll = document.getElementById('departmentAll');
@@ -183,5 +183,6 @@
     document.getElementById('btnDryRun')?.addEventListener('click', () => runScript(false));
     document.getElementById('btnExecute')?.addEventListener('click', () => runScript(true));
 })();
-</script>
+</x-csp-script>
 @endpush
+

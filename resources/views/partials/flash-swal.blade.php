@@ -1,6 +1,6 @@
 @if(session('success') || session('error') || session('warning') || session('info'))
     @push('scripts')
-    <script>
+    <x-csp-script>
     document.addEventListener('DOMContentLoaded', function () {
         @if(session('success'))
         const successMsg = @json(session('success'));
@@ -48,6 +48,6 @@
         }
         @endif
     });
-    </script>
+    </x-csp-script>
     @endpush
 @endif

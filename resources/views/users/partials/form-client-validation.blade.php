@@ -1,5 +1,5 @@
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     var form = document.getElementById('user-edit-form') || document.getElementById('user-create-form');
     if (!form) {
@@ -110,5 +110,5 @@
         }
     });
 })();
-</script>
+</x-csp-script>
 @endpush

@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
@@ -146,4 +146,4 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 });
-</script>
+</x-csp-script>

@@ -10,7 +10,7 @@
     $label = $label ?? null;
     $required = (bool) ($required ?? false);
     $placeholder = $placeholder ?? 'วว/ดด/ปปปป';
-    $inputClass = $inputClass ?? 'w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500';
+    $inputClass = $inputClass ?? 'w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500';
     $labelClass = $labelClass ?? 'block text-sm font-medium text-gray-700 mb-1';
     $displayValue = '';
     if ($value !== null && $value !== '') {
@@ -42,3 +42,4 @@
         <i class="fas fa-calendar-alt text-gray-400"></i>
     </div>
 </div>
+

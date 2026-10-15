@@ -2,57 +2,54 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\SchemaCache;
-
-use App\Imports\HospitalFactoryMappingExcelImport;
 use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Http\Controllers\Concerns\ValidatesHospitalTypeName;
-use App\Support\AuditLogRecorder;
-use App\Support\HospitalBillingRateType;
-use App\Support\HospitalCollectionSchedule;
-use App\Support\HospitalCoordinates;
-use App\Models\CollectionSatisfaction;
+use App\Imports\HospitalFactoryMappingExcelImport;
 use App\Models\Factory;
 use App\Models\Hospital;
 use App\Models\HospitalLineRecipient;
 use App\Models\HospitalType;
 use App\Models\LinePendingLink;
+use App\Models\ParentZone;
+use App\Models\Printer;
+use App\Models\Scale;
+use App\Models\TankQrcode;
 use App\Models\Transaction;
-use App\Models\TransactionWorker;
-use App\Models\User;
-use App\Models\WasteType;
+use App\Services\GooglePlacesSearchService;
+use App\Services\HospitalCollectionStatsService;
+use App\Services\HospitalEmailSyncService;
+use App\Services\HospitalFactoryMappingImportService;
+use App\Services\HospitalFactoryMappingService;
+use App\Services\HospitalRegionAssignerService;
+use App\Services\HospitalTypeSyncService;
+use App\Services\LineCollectionNotificationService;
+use App\Services\LineMessagingService;
+use App\Services\Mobile\MobileSignModeService;
+use App\Services\TransactionFactorySelectionService;
 use App\Services\TransactionIndexRowHydrator;
 use App\Services\TransactionRecurrenceSeriesService;
 use App\Services\TransactionUnifiedQueryService;
-use App\Support\TransactionRefNo;
-use App\Services\GooglePlacesSearchService;
-use App\Services\HospitalRegionAssignerService;
-use App\Services\HospitalEmailSyncService;
-use App\Services\HospitalTypeSyncService;
+use App\Support\AuditLogRecorder;
+use App\Support\HospitalBillingRateType;
+use App\Support\HospitalCollectionSchedule;
+use App\Support\HospitalCoordinates;
 use App\Support\HospitalEmailPayload;
-use App\Services\LineCollectionNotificationService;
-use App\Services\Mobile\MobileSignModeService;
-use App\Services\LineMessagingService;
-use App\Services\HospitalCollectionStatsService;
-use App\Services\HospitalFactoryMappingImportService;
-use App\Services\HospitalFactoryMappingService;
-use App\Services\TransactionFactorySelectionService;
+use App\Support\SchemaCache;
 use Illuminate\Database\Eloquent\Builder;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Models\ParentZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class HospitalController extends Controller
 {
@@ -67,11 +64,14 @@ class HospitalController extends Controller
     ];
 
     private const LIST_SESSION_KEY = 'hospitals.index.last_query';
+
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Hospital::class);
+
         $query = $this->buildHospitalIndexQuery($request);
         $stats = Hospital::indexSummaryStats();
 
@@ -273,15 +273,15 @@ class HospitalController extends Controller
             throw new \RuntimeException('มีสัญญาอ้างอิงอยู่');
         }
 
-        if (\App\Models\Printer::where('hospital_id', $hospital->id)->exists()) {
+        if (Printer::where('hospital_id', $hospital->id)->exists()) {
             throw new \RuntimeException('มีปริ๊นเตอร์ผูกกับโรงพยาบาลนี้');
         }
 
-        if (\App\Models\Scale::where('hospital_id', $hospital->id)->exists()) {
+        if (Scale::where('hospital_id', $hospital->id)->exists()) {
             throw new \RuntimeException('มีเครื่องชั่งผูกกับโรงพยาบาลนี้');
         }
 
-        if (\App\Models\TankQrcode::where('hospital_id', $hospital->id)->exists()) {
+        if (TankQrcode::where('hospital_id', $hospital->id)->exists()) {
             throw new \RuntimeException('มีถังขยะผูกกับโรงพยาบาลนี้');
         }
     }
@@ -626,6 +626,8 @@ class HospitalController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', Hospital::class);
+
         $regions = $this->orderedActiveRegions();
         $routesByRegionId = $this->routesByRegionIdPayload();
         $hospitalTypes = $this->activeHospitalTypesForForm();
@@ -734,6 +736,8 @@ class HospitalController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', Hospital::class);
+
         $request->validate([
             'hospital_name' => 'required|string|max:255',
             'tel' => 'required|string|max:100',
@@ -840,6 +844,8 @@ class HospitalController extends Controller
      */
     public function show(Hospital $hospital, Request $request, HospitalCollectionStatsService $collectionStats)
     {
+        $this->authorize('view', $hospital);
+
         $hospital->load([
             'hospitalType:id,type_name',
             'parentZone.parentZone',
@@ -993,6 +999,8 @@ class HospitalController extends Controller
      */
     public function edit(Hospital $hospital)
     {
+        $this->authorize('update', $hospital);
+
         $regions = $this->orderedActiveRegions();
         $routesByRegionId = $this->routesByRegionIdPayload();
 
@@ -1053,6 +1061,8 @@ class HospitalController extends Controller
      */
     public function update(Request $request, Hospital $hospital)
     {
+        $this->authorize('update', $hospital);
+
         $request->validate([
             'hospital_name' => 'required|string|max:255',
             'tel' => 'required|string|max:100',
@@ -1186,6 +1196,8 @@ class HospitalController extends Controller
      */
     public function destroy(Request $request, Hospital $hospital): RedirectResponse|JsonResponse
     {
+        $this->authorize('delete', $hospital);
+
         try {
             DB::beginTransaction();
 
@@ -1243,7 +1255,7 @@ class HospitalController extends Controller
     }
 
     /**
-     * @return array<int, string|\Illuminate\Validation\Rules\Exists>
+     * @return array<int, string|Exists>
      */
     protected function hospitalTypeValidationRules(): array
     {
@@ -1257,7 +1269,7 @@ class HospitalController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, string>
+     * @return Collection<int, string>
      */
     protected function hospitalTypesForFilter(): Collection
     {
@@ -1271,7 +1283,7 @@ class HospitalController extends Controller
     /**
      * Active types for create/edit dropdown; includes current value if missing from master.
      *
-     * @return \Illuminate\Support\Collection<int, HospitalType|object{type_name: string}>
+     * @return Collection<int, HospitalType|object{type_name: string}>
      */
     protected function activeHospitalTypesForForm(?string $currentType = null): Collection
     {
@@ -1417,11 +1429,11 @@ class HospitalController extends Controller
     {
         return ParentZone::routes()
             ->active()
-            ->with(['parentZone:id,parent_zone_name', 'thailandProvinces'])
+            ->with([ParentZone::routeLabelEager(), 'thailandProvinces'])
             ->orderBy('parent_id')
             ->orderBy('parent_zone_code')
             ->orderBy('parent_zone_name')
-            ->get(['id', 'parent_id', 'parent_zone_name', 'parent_zone_code', 'applies_all_regions'])
+            ->get(ParentZone::ROUTE_LABEL_COLUMNS)
             ->map(fn (ParentZone $route) => [
                 'id' => $route->id,
                 'region_id' => $route->isAllRegionsRoute() ? null : ($route->parent_id !== null ? (int) $route->parent_id : null),
@@ -1441,7 +1453,7 @@ class HospitalController extends Controller
     {
         return Factory::active()
             ->select('id', 'full_name', 'parent_zone_id')
-            ->with(['parentZone:id,parent_id', 'regions:id'])
+            ->with([ParentZone::routeLabelEager(), 'regions:id'])
             ->orderBy('full_name')
             ->get()
             ->map(fn (Factory $factory) => [

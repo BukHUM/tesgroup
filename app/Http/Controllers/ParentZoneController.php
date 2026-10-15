@@ -2,29 +2,34 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\SchemaCache;
-
 use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Http\Requests\StoreParentZoneRegionRequest;
+use App\Http\Requests\StoreParentZoneRouteRequest;
+use App\Http\Requests\SyncParentZoneFactoriesRequest;
+use App\Http\Requests\SyncParentZoneHospitalsRequest;
+use App\Http\Requests\SyncParentZoneStaffRequest;
+use App\Http\Requests\UpdateParentZoneRequest;
 use App\Models\Hospital;
 use App\Models\HospitalType;
+use App\Models\ParentZone;
 use App\Models\ThailandProvince;
 use App\Services\ParentZone\RegionTreeEntityCountService;
 use App\Services\RouteEntityAssignmentService;
 use App\Services\ThailandProvinceCatalog;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Models\ParentZone;
+use App\Support\SchemaCache;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\MessageBag;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ParentZoneController extends Controller
 {
@@ -39,6 +44,7 @@ class ParentZoneController extends Controller
     private const ROUTES_LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'region'];
 
     private const ROUTES_LIST_SESSION_KEY = 'parent-zones.routes.index.last_query';
+
     /**
      * เดิมชี้มาที่รวมภาค+สาย — เปลี่ยนให้ไปหน้าภูมิภาคเป็นค่าเริ่มต้น
      */
@@ -52,6 +58,8 @@ class ParentZoneController extends Controller
      */
     public function regionsIndex(Request $request)
     {
+        $this->authorize('viewAny', ParentZone::class);
+
         $query = $this->buildRegionsIndexQuery($request);
         $this->applyStandardRegionOrdering($query);
 
@@ -124,26 +132,17 @@ class ParentZoneController extends Controller
 
     public function regionsCreate()
     {
+        $this->authorize('create', ParentZone::class);
+
         return view('parent-zones.regions-create');
     }
 
-    public function regionsStore(Request $request)
+    public function regionsStore(StoreParentZoneRegionRequest $request)
     {
-        $request->validate([
-            'parent_zone_code' => [
-                'nullable',
-                'string',
-                'max:50',
-                Rule::unique('tb_parent_zone', 'parent_zone_code'),
-            ],
-            'parent_zone_name' => 'required|string|max:255',
-            'inactive' => 'boolean',
-        ]);
-
         ParentZone::create([
             'parent_id' => null,
-            'parent_zone_code' => $request->parent_zone_code,
-            'parent_zone_name' => $request->parent_zone_name,
+            'parent_zone_code' => $request->validated('parent_zone_code'),
+            'parent_zone_name' => $request->validated('parent_zone_name'),
             'inactive' => $request->boolean('inactive') ? 1 : 0,
             'update_by' => auth()->id() ?? 0,
         ]);
@@ -157,6 +156,8 @@ class ParentZoneController extends Controller
      */
     public function routesIndex(Request $request)
     {
+        $this->authorize('viewAny', ParentZone::class);
+
         $query = $this->buildRoutesIndexQuery($request);
 
         $query->orderBy('parent_id')
@@ -304,62 +305,13 @@ class ParentZoneController extends Controller
 
     public function routesCreate()
     {
+        $this->authorize('create', ParentZone::class);
+
         return redirect()->route('parent-zones.routes.index', ['open' => 'create']);
     }
 
-    public function routesStore(Request $request)
+    public function routesStore(StoreParentZoneRouteRequest $request)
     {
-        try {
-            $request->validate([
-            'parent_ids' => 'nullable|array|min:1',
-            'parent_ids.*' => [
-                'integer',
-                Rule::exists('tb_parent_zone', 'id')->where(function ($q) {
-                    $q->whereNull('parent_id');
-                }),
-            ],
-            'parent_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('tb_parent_zone', 'id')->where(function ($q) {
-                    $q->whereNull('parent_id');
-                }),
-            ],
-            'apply_all_regions' => 'nullable|boolean',
-            'parent_zone_code' => [
-                'required',
-                'string',
-                'max:50',
-            ],
-            'parent_zone_name' => 'required|string|max:255',
-            'inactive' => 'boolean',
-            'mobile_allow_outside_factory_checkin' => 'nullable|boolean',
-            'mobile_skip_tank_on_truck' => 'nullable|boolean',
-            'hospital_type_ids' => [
-                Rule::requiredIf(fn () => $request->boolean('apply_all_regions')),
-                'nullable',
-                'array',
-                'min:1',
-            ],
-            'hospital_type_ids.*' => [
-                'integer',
-                Rule::exists('tb_hospital_type', 'id')->where(fn ($q) => $q->where('inactive', 0)),
-            ],
-            'thailand_province_ids' => ['nullable', 'array'],
-            'thailand_province_ids.*' => [
-                'integer',
-                Rule::exists('tb_thailand_province', 'id')->where(fn ($q) => $q->where('inactive', false)),
-            ],
-        ], [
-            'parent_ids.min' => 'กรุณาเลือกภูมิภาคอย่างน้อย 1 รายการ',
-            'hospital_type_ids.required' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
-            'hospital_type_ids.min' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
-        ]);
-        } catch (ValidationException $e) {
-            $e->redirectTo(route('parent-zones.routes.index', ['open' => 'create']));
-            throw $e;
-        }
-
         $routeCode = trim((string) $request->parent_zone_code);
         $routeName = trim((string) $request->parent_zone_name);
         $inactive = $request->boolean('inactive') ? 1 : 0;
@@ -475,6 +427,8 @@ class ParentZoneController extends Controller
 
     public function show(Request $request, ParentZone $parentZone)
     {
+        $this->authorize('view', $parentZone);
+
         $zoneEntityOrder = fn ($q) => $q->with('parentZone:id,parent_id,parent_zone_code,parent_zone_name');
 
         $parentZone->load([
@@ -576,13 +530,8 @@ class ParentZoneController extends Controller
         ));
     }
 
-    public function syncRouteStaff(Request $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
+    public function syncRouteStaff(SyncParentZoneStaffRequest $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
     {
-        $request->validate([
-            'user_ids' => 'nullable|array',
-            'user_ids.*' => 'integer',
-        ]);
-
         try {
             $assigner->syncStaff($parentZone, $request->input('user_ids', []));
         } catch (ValidationException $e) {
@@ -597,13 +546,8 @@ class ParentZoneController extends Controller
             ->with('success', 'อัปเดตเจ้าหน้าที่ในสายงานเรียบร้อยแล้ว');
     }
 
-    public function syncRouteHospitals(Request $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
+    public function syncRouteHospitals(SyncParentZoneHospitalsRequest $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
     {
-        $request->validate([
-            'hospital_ids' => 'nullable|array',
-            'hospital_ids.*' => 'integer',
-        ]);
-
         try {
             $assigner->syncHospitals($parentZone, $request->input('hospital_ids', []));
         } catch (ValidationException $e) {
@@ -618,13 +562,8 @@ class ParentZoneController extends Controller
             ->with('success', 'อัปเดตรายการโรงพยาบาลในสายงานเรียบร้อยแล้ว');
     }
 
-    public function syncRouteFactories(Request $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
+    public function syncRouteFactories(SyncParentZoneFactoriesRequest $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
     {
-        $request->validate([
-            'factory_ids' => 'nullable|array',
-            'factory_ids.*' => 'integer',
-        ]);
-
         try {
             $assigner->syncFactories($parentZone, $request->input('factory_ids', []));
         } catch (ValidationException $e) {
@@ -641,6 +580,8 @@ class ParentZoneController extends Controller
 
     public function edit(ParentZone $parentZone)
     {
+        $this->authorize('update', $parentZone);
+
         if ($parentZone->isRoute()) {
             return redirect()->route('parent-zones.routes.index', [
                 'open' => 'edit',
@@ -658,55 +599,8 @@ class ParentZoneController extends Controller
         return view('parent-zones.edit', compact('parentZone', 'regions'));
     }
 
-    public function update(Request $request, ParentZone $parentZone)
+    public function update(UpdateParentZoneRequest $request, ParentZone $parentZone)
     {
-        try {
-            $request->validate([
-            'zone_kind' => 'required|in:region,route',
-            'applies_all_regions' => 'nullable|boolean',
-            'parent_zone_code' => [
-                Rule::requiredIf(fn () => $request->input('zone_kind') === 'route'),
-                'nullable',
-                'string',
-                'max:50',
-            ],
-            'parent_zone_name' => 'required|string|max:255',
-            'parent_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('tb_parent_zone', 'id')->where(function ($q) use ($parentZone) {
-                    $q->whereNull('parent_id')->where('id', '!=', $parentZone->id);
-                }),
-            ],
-            'inactive' => 'boolean',
-            'mobile_allow_outside_factory_checkin' => 'nullable|boolean',
-            'mobile_skip_tank_on_truck' => 'nullable|boolean',
-            'hospital_type_ids' => [
-                Rule::requiredIf(fn () => $request->input('zone_kind') === 'route' && $request->boolean('applies_all_regions')),
-                'nullable',
-                'array',
-                'min:1',
-            ],
-            'hospital_type_ids.*' => [
-                'integer',
-                Rule::exists('tb_hospital_type', 'id')->where(fn ($q) => $q->where('inactive', 0)),
-            ],
-            'thailand_province_ids' => ['nullable', 'array'],
-            'thailand_province_ids.*' => [
-                'integer',
-                Rule::exists('tb_thailand_province', 'id')->where(fn ($q) => $q->where('inactive', false)),
-            ],
-        ], [
-            'hospital_type_ids.required' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
-            'hospital_type_ids.min' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
-        ]);
-        } catch (ValidationException $e) {
-            if ($parentZone->isRoute() || $request->input('zone_kind') === 'route') {
-                $e->redirectTo($this->routeFormValidationRedirectUrl($parentZone, $request));
-            }
-            throw $e;
-        }
-
         $isRoute = $request->zone_kind === 'route';
         $allRegionsRoute = $isRoute && $request->boolean('applies_all_regions');
         $provinceIds = [];
@@ -800,6 +694,8 @@ class ParentZoneController extends Controller
 
     public function destroy(Request $request, ParentZone $parentZone): RedirectResponse|JsonResponse
     {
+        $this->authorize('delete', $parentZone);
+
         $wasRoute = $parentZone->isRoute();
         [$routeName, $sessionKey, $queryKeys] = $this->parentZoneListConfig($wasRoute);
 
@@ -1147,9 +1043,9 @@ class ParentZoneController extends Controller
     }
 
     /**
-     * @param  array<string, string|list<string>>|\Illuminate\Support\MessageBag  $errors
+     * @param  array<string, string|list<string>>|MessageBag  $errors
      */
-    protected function redirectRouteFormWithInput(ParentZone $route, array|\Illuminate\Support\MessageBag $errors): RedirectResponse
+    protected function redirectRouteFormWithInput(ParentZone $route, array|MessageBag $errors): RedirectResponse
     {
         return redirect()
             ->to($this->routeFormValidationRedirectUrl($route, request()))

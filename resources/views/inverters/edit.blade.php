@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขเครื่องแปลงไฟ - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขเครื่องแปลงไฟ - TES Group">
 <div class="p-6">
     @include('partials.form-page-header', [
         'title' => 'แก้ไขเครื่องแปลงไฟ',
@@ -32,9 +28,10 @@
         </form>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('inverters.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('inverters.partials.form-qr-script')
 @endpush
+</x-layouts.app>

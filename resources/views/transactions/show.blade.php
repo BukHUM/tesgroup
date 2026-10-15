@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ดูรายละเอียด - TES Group')
-
-@section('content')
+<x-layouts.app title="ดูรายละเอียด - TES Group">
 <div class="p-6">
     @include('transactions.partials.show-header')
 
@@ -301,7 +297,7 @@
                     <div class="mb-4">
                         <label for="approve_note" class="block text-sm font-medium text-gray-700 mb-2">หมายเหตุการอนุมัติ (ไม่บังคับ)</label>
                         <textarea id="approve_note" name="approve_note" rows="3"
-                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
                                   placeholder="หมายเหตุเพิ่มเติม..."></textarea>
                     </div>
                     <div class="flex justify-end space-x-3">
@@ -336,7 +332,7 @@
                         <div>
                             <label for="detail_waste_type_id" class="block text-sm font-medium text-gray-700 mb-2">ประเภทขยะ</label>
                             <select id="detail_waste_type_id" name="waste_type_id" required
-                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
                                 <option value="">เลือกประเภทขยะ</option>
                                 @foreach($wasteTypes as $wasteType)
                                     <option value="{{ $wasteType->id }}">{{ $wasteType->waste_name }}</option>
@@ -346,25 +342,25 @@
                         <div>
                             <label for="detail_qr_id" class="block text-sm font-medium text-gray-700 mb-2">รหัส QR</label>
                             <input type="number" id="detail_qr_id" name="qr_id" required min="1"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label for="detail_tank_weight" class="block text-sm font-medium text-gray-700 mb-2">น้ำหนักถัง (กก.)</label>
                             <input type="number" id="detail_tank_weight" name="tank_weight" required min="0" step="0.01"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
                         </div>
                         <div>
                             <label for="detail_waste_weight" class="block text-sm font-medium text-gray-700 mb-2">น้ำหนักขยะ (กก.)</label>
                             <input type="number" id="detail_waste_weight" name="waste_weight" required min="0" step="0.01"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
                         </div>
                     </div>
                     <div class="mb-4">
                         <label for="detail_qrcode" class="block text-sm font-medium text-gray-700 mb-2">รหัส QR Code</label>
                         <input type="text" id="detail_qrcode" name="qrcode" maxlength="50"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
                     </div>
                     <div class="flex justify-end space-x-3">
                         <button type="button" onclick="hideAddDetailModal()" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
@@ -397,30 +393,30 @@
                         <div>
                             <label for="sign_name" class="block text-sm font-medium text-gray-700 mb-2">ชื่อผู้ลงลายเซ็นต์</label>
                             <input type="text" id="sign_name" name="sign_name" required maxlength="50"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
                         </div>
                         <div>
                             <label for="sign_image" class="block text-sm font-medium text-gray-700 mb-2">ชื่อไฟล์ลายเซ็นต์</label>
                             <input type="text" id="sign_image" name="sign_image" required maxlength="25"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label for="latitude" class="block text-sm font-medium text-gray-700 mb-2">ละติจูด</label>
                             <input type="text" id="latitude" name="latitude" maxlength="25"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
                         </div>
                         <div>
                             <label for="longitude" class="block text-sm font-medium text-gray-700 mb-2">ลองจิจูด</label>
                             <input type="text" id="longitude" name="longitude" maxlength="25"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
                     <div class="mb-4">
                         <label for="chk_address" class="block text-sm font-medium text-gray-700 mb-2">ที่อยู่ที่ตรวจสอบ</label>
                         <textarea id="chk_address" name="chk_address" rows="3"
-                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"></textarea>
                     </div>
                     <div class="flex justify-end space-x-3">
                         <button type="button" onclick="hideSignatureModal()" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
@@ -437,13 +433,11 @@
 </div>
 
 @php
-    use App\Support\BacklogResolutionPolicy;
-    use App\Support\TransactionBacklogScope;
     $allowInProgressCancel = auth()->user()
-        && BacklogResolutionPolicy::canForceCancelInProgress(auth()->user());
+        && \App\Support\BacklogResolutionPolicy::canForceCancelInProgress(auth()->user());
     $showBacklogResolveOnShow = auth()->user()
-        && BacklogResolutionPolicy::canResolve(auth()->user())
-        && TransactionBacklogScope::canResolve($transaction, null, $allowInProgressCancel);
+        && \App\Support\BacklogResolutionPolicy::canResolve(auth()->user())
+        && \App\Support\TransactionBacklogScope::canResolve($transaction, null, $allowInProgressCancel);
 @endphp
 @if($showBacklogResolveOnShow)
     @include('transactions.partials.backlog-resolve-modal')
@@ -453,7 +447,7 @@
 @if($showBacklogResolveOnShow)
     @include('transactions.partials.backlog-resolve-scripts')
 @endif
-<script>
+<x-csp-script>
 function showRequestEditModal() {
     document.getElementById('requestEditModal').classList.remove('hidden');
 }
@@ -568,6 +562,6 @@ document.addEventListener('click', function(event) {
         hideSignatureModal();
     }
 });
-</script>
+</x-csp-script>
 @endpush
-@endsection
+</x-layouts.app>

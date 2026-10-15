@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const allRegionsCheckbox = document.getElementById(@json($allRegionsCheckboxId ?? 'applies_all_regions'));
     const regionPicker = document.getElementById(@json($regionPickerId ?? 'parent_id'));
@@ -39,4 +39,4 @@
     syncAllRegionsUi();
     allRegionsCheckbox.addEventListener('change', syncAllRegionsUi);
 })();
-</script>
+</x-csp-script>

@@ -23,7 +23,7 @@
     </div>
 </div>
 
-<script>
+<x-csp-script>
 (function () {
     var employeeCurrentQRCode = '';
     var employeeCurrentQRSubtitle = '';
@@ -192,4 +192,4 @@
         }
     });
 })();
-</script>
+</x-csp-script>

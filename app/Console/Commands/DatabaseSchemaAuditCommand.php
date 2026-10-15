@@ -54,7 +54,15 @@ class DatabaseSchemaAuditCommand extends Command
             $this->line('ดูแผน: docs/PLAN_DATABASE_SCHEMA_MIGRATION.md Phase 1');
         } else {
             $this->newLine();
-            $this->info('ไม่พบ orphan blocking — พร้อมเพิ่ม Foreign Key (Phase 1)');
+            $missingFk = collect($checks)->contains(
+                fn (array $check): bool => str_starts_with($check['key'], 'fk_present_')
+                    && $check['severity'] === 'warning'
+            );
+            if ($missingFk) {
+                $this->info('ไม่พบ orphan blocking — พร้อมรัน migration Foreign Key (Phase 1)');
+            } else {
+                $this->info('ไม่พบ orphan blocking — Phase 1 FK ครบแล้วบน connection นี้');
+            }
         }
 
         $writePath = $this->option('write');

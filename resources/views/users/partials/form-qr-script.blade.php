@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     function normalizeEmployeeCode(raw) {
         return (raw || '').replace(/\s+/g, '').trim().toUpperCase();
@@ -84,4 +84,4 @@
         }
     });
 })();
-</script>
+</x-csp-script>

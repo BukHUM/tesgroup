@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ภูมิภาค - TES Group')
-
-@section('content')
+<x-layouts.app title="ภูมิภาค - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -88,14 +84,14 @@
                                name="search"
                                value="{{ request('search') }}"
                                placeholder="ชื่อภูมิภาค, รหัส..."
-                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
                                autocomplete="off">
                     </div>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
-                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกสถานะ</option>
                             <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>ใช้งาน</option>
                             <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
@@ -103,7 +99,7 @@
                     </div>
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">มีสายงาน</label>
-                        <select name="has_routes" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="has_routes" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทั้งหมด</option>
                             <option value="yes" {{ request('has_routes') === 'yes' ? 'selected' : '' }}>มีสายแล้ว</option>
                             <option value="no" {{ request('has_routes') === 'no' ? 'selected' : '' }}>ยังไม่มีสาย</option>
@@ -211,22 +207,23 @@
         <x-list-pagination :paginator="$regions" :query="request()->query()" />
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('partials.list-bulk-scripts', [
     'bulkUrl' => route('parent-zones.regions.bulk-action'),
     'prefix' => 'region',
     'checkboxClass' => 'region-bulk-checkbox',
     'selectAllId' => 'selectAllRegions',
 ])
-<script>
+<x-csp-script>
 function deleteParentZone(id) {
     submitListDelete({
         url: '/parent-zones/' + id,
         confirmText: 'ต้องการลบรายการนี้หรือไม่?',
     });
 }
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

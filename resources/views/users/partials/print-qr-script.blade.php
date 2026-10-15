@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     var modal = document.getElementById('user-print-qr-modal');
     var openBtn = document.getElementById('user-print-qr-open-btn');
@@ -33,4 +33,4 @@
         }
     });
 })();
-</script>
+</x-csp-script>

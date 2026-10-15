@@ -16,8 +16,8 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
+<x-csp-script>
 (function () {
     function bindFlatpickrDmy(root) {
         if (typeof flatpickr === 'undefined') return;
@@ -46,6 +46,6 @@
     });
     window.bindFlatpickrDmy = bindFlatpickrDmy;
 })();
-</script>
+</x-csp-script>
 @endpush
 @endonce

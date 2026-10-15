@@ -29,7 +29,7 @@ class TransactionShowParentZoneHydrator
 
         /** @var Collection<int, ParentZone> $routeZones */
         $routeZones = ParentZone::query()
-            ->select('id', 'parent_id', 'parent_zone_code', 'parent_zone_name', 'applies_all_regions')
+            ->select(ParentZone::ROUTE_LABEL_COLUMNS)
             ->whereIn('id', $zoneIds)
             ->get()
             ->keyBy('id');
@@ -45,7 +45,7 @@ class TransactionShowParentZoneHydrator
         $regions = $regionIds === []
             ? collect()
             : ParentZone::query()
-                ->select('id', 'parent_zone_name', 'parent_zone_code')
+                ->select(ParentZone::ROUTE_LABEL_COLUMNS)
                 ->whereIn('id', $regionIds)
                 ->get()
                 ->keyBy('id');

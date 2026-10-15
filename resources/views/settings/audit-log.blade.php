@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'Audit Log - TES Group')
-
-@section('content')
+<x-layouts.app title="Audit Log - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-4">
@@ -66,7 +62,7 @@
             <div class="w-full sm:w-56">
                 <label for="auditRetentionDays" class="block text-sm font-medium text-gray-700 mb-1">เก็บประวัติ</label>
                 <select id="auditRetentionDays"
-                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                     @foreach($auditRetentionOptions as $days)
                         <option value="{{ $days }}" {{ (int) $auditRetentionDays === (int) $days ? 'selected' : '' }}>
                             {{ $days }} วัน
@@ -98,7 +94,7 @@
                         <input type="text" 
                                id="user_search" 
                                placeholder="ค้นหาผู้ใช้..." 
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                autocomplete="off">
                         <input type="hidden" name="user_id" id="user_id_hidden" value="{{ request('user_id') }}">
                         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -120,7 +116,7 @@
                 <!-- Action Filter -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">การกระทำ</label>
-                    <select name="action" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <select name="action" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="">ทุกการกระทำ</option>
                         <option value="login" {{ request('action') == 'login' ? 'selected' : '' }}>เข้าสู่ระบบ</option>
                         <option value="logout" {{ request('action') == 'logout' ? 'selected' : '' }}>ออกจากระบบ</option>
@@ -147,7 +143,7 @@
                         <input type="text" name="date_from_display" id="date_from_display" 
                                value="{{ request('date_from') ? \Carbon\Carbon::parse(request('date_from'))->format('d/m/Y') : '' }}"
                                placeholder="dd/mm/yyyy"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                readonly>
                         <input type="hidden" name="date_from" id="date_from_hidden" value="{{ request('date_from') }}">
                         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -163,7 +159,7 @@
                         <input type="text" name="date_to_display" id="date_to_display" 
                                value="{{ request('date_to') ? \Carbon\Carbon::parse(request('date_to'))->format('d/m/Y') : '' }}"
                                placeholder="dd/mm/yyyy"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                readonly>
                         <input type="hidden" name="date_to" id="date_to_hidden" value="{{ request('date_to') }}">
                         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -397,7 +393,7 @@
                 <form id="appLogFileViewForm" class="flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-4">
                     <div class="flex-1 min-w-[200px]">
                         <label for="appLogFileSelect" class="block text-sm font-medium text-gray-700 mb-1">ไฟล์ log</label>
-                        <select id="appLogFileSelect" name="log_file" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <select id="appLogFileSelect" name="log_file" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="">— เลือกไฟล์ —</option>
                             @foreach($applicationLogFiles as $lf)
                                 <option value="{{ $lf['name'] }}" {{ request('log_file') === $lf['name'] ? 'selected' : '' }}>
@@ -408,7 +404,7 @@
                     </div>
                     <div class="w-full sm:w-40">
                         <label for="appLogTailKb" class="block text-sm font-medium text-gray-700 mb-1">โหลดท้ายไฟล์ (KB)</label>
-                        <select id="appLogTailKb" name="log_tail_kb" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <select id="appLogTailKb" name="log_tail_kb" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                             @foreach([256, 512, 1024, 2048] as $kb)
                                 <option value="{{ $kb }}" {{ (int) request('log_tail_kb', 512) === $kb ? 'selected' : '' }}>{{ $kb }} KB</option>
                             @endforeach
@@ -433,7 +429,7 @@
 
     @if(($auditTab ?? '') === 'app' && request()->filled('log_file'))
         @push('scripts')
-        <script>
+        <x-csp-script>
         document.addEventListener('DOMContentLoaded', function () {
             if (window.AppLogModal && typeof window.AppLogModal.openLogFileTail === 'function') {
                 window.AppLogModal.openLogFileTail(
@@ -442,7 +438,7 @@
                 );
             }
         });
-        </script>
+        </x-csp-script>
         @endpush
     @endif
 </div>
@@ -460,8 +456,8 @@
         'date_to' => request('date_to'),
     ];
 @endphp
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
+<x-csp-script>
 const auditLogClearUrl = @json(route('settings.audit-log.clear'));
 const auditLogClearAppUrl = @json(route('settings.audit-log.clear-app-log'));
 const auditLogClearAllAppUrl = @json(route('settings.audit-log.clear-all-app-logs'));
@@ -803,7 +799,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 });
-</script>
+</x-csp-script>
 
 <style>
 /* ปรับแต่ง Flatpickr */
@@ -862,4 +858,4 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 </style>
 @endpush
-@endsection
+</x-layouts.app>

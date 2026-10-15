@@ -2,11 +2,13 @@
 
 namespace App\Services\Portal;
 
+use App\Models\Hospital;
 use App\Models\HospitalLineRecipient;
 use App\Models\HospitalPortalAccess;
-use App\Models\Hospital;
 use App\Models\Transaction;
+use App\Models\TransactionBacklogResolution;
 use App\Models\TransactionCustomerConfirmation;
+use App\Models\User;
 use App\Models\WasteType;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\LineUserDisplay;
@@ -14,9 +16,9 @@ use App\Support\OfflineTransactionSyncStatus;
 use App\Support\PortalCustomerCompletion;
 use App\Support\PortalListFilters;
 use App\Support\PortalTransactionTab;
+use App\Support\SchemaCache;
 use App\Support\TransactionBacklogReason;
 use App\Support\TransactionListStatus;
-use App\Support\SchemaCache;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -367,10 +369,10 @@ class CustomerPortalQueryService
         return $this->scopedQuery($hospitalId)
             ->with([
                 'wasteType:id,waste_name',
-                'driver:id,full_name,uname,user_code',
+                User::identityEager('driver'),
                 'transactionWorkers' => fn ($query) => $query
                     ->where('inactive', 0)
-                    ->with('user:id,full_name,uname,user_code'),
+                    ->with(User::identityEager()),
                 'collectionSatisfaction:id,transaction_id,score,submitted_at',
             ])
             ->find($transactionId);
@@ -527,7 +529,7 @@ class CustomerPortalQueryService
      */
     public function resolutionEventsForTransaction(int $transactionId): array
     {
-        return \App\Models\TransactionBacklogResolution::query()
+        return TransactionBacklogResolution::query()
             ->with(['resolver:id,full_name,uname'])
             ->where(function (Builder $q) use ($transactionId): void {
                 $q->where('source_transaction_id', $transactionId)

@@ -5,7 +5,7 @@
         'merge_to_today' => \App\Support\TransactionBacklogReason::actionLabel('merge_to_today'),
         'merge_to_date' => \App\Support\TransactionBacklogReason::actionLabel('merge_to_date'),
     ];
-    $fieldClass = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500';
+    $fieldClass = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500';
     $backlogTargetDateDisplay = now()->format('d/m/Y');
     $backlogTargetDateIso = now()->format('Y-m-d');
 @endphp
@@ -101,3 +101,4 @@
         </div>
     </div>
 </div>
+

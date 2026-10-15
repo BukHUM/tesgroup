@@ -1,6 +1,6 @@
 @if(!empty($seriesSummary))
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const form = document.getElementById('tx-edit-form');
     const scopeInput = document.getElementById('edit_scope');
@@ -88,6 +88,6 @@
         el.addEventListener('click', closeModal);
     });
 })();
-</script>
+</x-csp-script>
 @endpush
 @endif

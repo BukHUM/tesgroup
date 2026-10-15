@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     function forceUppercase(el) {
         if (!el) return;
@@ -17,4 +17,4 @@
         forceUppercase(document.getElementById('user_code'));
     });
 })();
-</script>
+</x-csp-script>

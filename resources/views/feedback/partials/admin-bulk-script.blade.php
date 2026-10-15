@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const mergeModal = document.getElementById('feedback-merge-modal');
     const mergeForm = document.getElementById('feedback-merge-form');
@@ -172,4 +172,4 @@
 
     updateBulkActionButtons();
 })();
-</script>
+</x-csp-script>

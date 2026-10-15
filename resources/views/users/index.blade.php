@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'จัดการผู้ใช้ - TES Group')
-
-@section('content')
+<x-layouts.app title="จัดการผู้ใช้ - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -47,7 +43,7 @@
                                name="search" 
                                value="{{ request('search') }}"
                                placeholder="ค้นหาผู้ใช้, อีเมล, เบอร์โทร, รหัสพนักงาน..." 
-                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
                                autocomplete="off">
                         
                         <!-- Search Suggestions Dropdown -->
@@ -81,7 +77,7 @@
                     <!-- Status Filter -->
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
-                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกสถานะ</option>
                             <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
                             <option value="new" {{ request('status') == 'new' ? 'selected' : '' }}>ผู้ใช้ใหม่ (1 เดือนล่าสุด)</option>
@@ -93,7 +89,7 @@
                     <!-- Department Filter -->
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">ตำแหน่ง/แผนก</label>
-                        <select name="department" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="department" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกตำแหน่ง</option>
                             @foreach($departments as $department)
                                 <option value="{{ $department->dep_id }}" {{ request('department') == $department->dep_id ? 'selected' : '' }}>
@@ -151,7 +147,7 @@
                         <span class="text-sm text-gray-600 whitespace-nowrap">แสดง</span>
                         <select name="per_page"
                                 onchange="this.form.submit()"
-                                class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white">
+                                class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 bg-white">
                             @foreach([20, 40, 100] as $size)
                                 <option value="{{ $size }}" {{ (int) request('per_page', 20) === $size ? 'selected' : '' }}>
                                     {{ $size }}
@@ -359,16 +355,16 @@
     @include('users.partials.print-qr-modal', compact('departments'))
     @include('users.partials.work-routes-import-modal')
 @endif
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('users.partials.user-qr-shared')
 @if(auth()->user()->hasWebPermission('users'))
     @include('users.partials.print-qr-script')
     @include('users.partials.work-routes-import-script')
 @endif
-<script>
+<x-csp-script>
     // Show success message if exists
     @if(session('success'))
         Swal.fire({
@@ -833,7 +829,7 @@
     document.getElementById('bulkSuspendBtn')?.addEventListener('click', () => runBulkAction('suspend'));
     document.getElementById('bulkActivateBtn')?.addEventListener('click', () => runBulkAction('activate'));
     document.getElementById('bulkDeleteBtn')?.addEventListener('click', () => runBulkAction('delete'));
-</script>
+</x-csp-script>
 
 <style>
     .suggestion-item.active {
@@ -878,3 +874,4 @@
     }
 </style>
 @endpush
+</x-layouts.app>

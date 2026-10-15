@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Http\Requests\StoreInverterRequest;
+use App\Http\Requests\UpdateInverterRequest;
 use App\Models\Hospital;
 use App\Models\Inverter;
 use App\Models\ParentZone;
-use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\InverterQrCodeGenerator;
 use App\Services\InverterQrPdfExporter;
+use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Support\EquipmentInventoryStatus;
+use App\Support\EquipmentQrPrintScope;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +39,8 @@ class InverterController extends Controller
 
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Inverter::class);
+
         $query = Inverter::query();
 
         if ($request->filled('search')) {
@@ -106,7 +111,7 @@ class InverterController extends Controller
 
     public function printQrPdf(Request $request)
     {
-        $scope = \App\Support\EquipmentQrPrintScope::parse($request);
+        $scope = EquipmentQrPrintScope::parse($request);
         $routeId = $scope['route_id'];
         $hospitalId = $scope['hospital_id'];
         $unassignedOnly = $scope['unassigned_only'];
@@ -125,7 +130,7 @@ class InverterController extends Controller
                 ->with('error', 'จำนวนเครื่องแปลงไฟเกิน 500 รายการ — กรุณาเลือกสายงานหรือโรงพยาบาลเพื่อจำกัดขอบเขต');
         }
 
-        $labels = \App\Support\EquipmentQrPrintScope::labels($scope);
+        $labels = EquipmentQrPrintScope::labels($scope);
         $meta = [
             'route_label' => $labels['route_label'],
             'hospital_label' => $labels['hospital_label'],
@@ -176,6 +181,8 @@ class InverterController extends Controller
 
     public function create()
     {
+        $this->authorize('create', Inverter::class);
+
         $lookups = $this->inverterFormLookups(null);
         $suggestedQrCode = $this->inverterQrCodeGenerator->generateNext();
 
@@ -192,20 +199,8 @@ class InverterController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreInverterRequest $request)
     {
-        $validated = $request->validate([
-            'brand' => 'required|string|max:255',
-            'model' => 'required|string|max:255',
-            'serial_number' => 'required|string|max:255|unique:tb_inverters,serial_number',
-            'inverter_type' => 'required|string|max:255',
-            'power_rating' => 'required|numeric|min:0.1',
-            'input_voltage' => 'required|numeric|min:0',
-            'output_voltage' => 'required|numeric|min:0',
-            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'status' => EquipmentInventoryStatus::validationRule(),
-        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
-
         $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
@@ -231,11 +226,13 @@ class InverterController extends Controller
 
     public function show(Inverter $inverter)
     {
+        $this->authorize('view', $inverter);
+
         $inverter->load([
             'parentZones.parentZone',
             'hospital:id,hospital_name,hospital_code,parent_zone_id',
-            'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
-            'hospital.parentZone.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('hospital.parentZone'),
+            ParentZone::routeLabelEager('hospital.parentZone.parentZone'),
         ]);
 
         $operationalStatus = app(EquipmentOperationalStatusService::class)
@@ -246,6 +243,8 @@ class InverterController extends Controller
 
     public function edit(Inverter $inverter)
     {
+        $this->authorize('update', $inverter);
+
         $inverter->loadMissing(['hospital.parentZone', 'parentZones']);
         $lookups = $this->inverterFormLookups($inverter);
         $suggestedQrCode = filled($inverter->qr_code)
@@ -255,20 +254,8 @@ class InverterController extends Controller
         return view('inverters.edit', array_merge($lookups, compact('inverter', 'suggestedQrCode')));
     }
 
-    public function update(Request $request, Inverter $inverter)
+    public function update(UpdateInverterRequest $request, Inverter $inverter)
     {
-        $validated = $request->validate([
-            'brand' => 'required|string|max:255',
-            'model' => 'required|string|max:255',
-            'serial_number' => 'required|string|max:255|unique:tb_inverters,serial_number,'.$inverter->id,
-            'inverter_type' => 'required|string|max:255',
-            'power_rating' => 'required|numeric|min:0.1',
-            'input_voltage' => 'required|numeric|min:0',
-            'output_voltage' => 'required|numeric|min:0',
-            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'status' => EquipmentInventoryStatus::validationRule(),
-        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
-
         $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
@@ -296,6 +283,8 @@ class InverterController extends Controller
 
     public function destroy(Request $request, Inverter $inverter)
     {
+        $this->authorize('delete', $inverter);
+
         DB::beginTransaction();
         try {
             $this->deleteEquipmentPhotoFile($inverter->photo_path);
@@ -366,16 +355,21 @@ class InverterController extends Controller
     {
         $relations = [
             'parentZones' => function ($q) {
-                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
-                    ->orderBy('tb_parent_zone.parent_zone_name');
+                $q->select(
+                    'tb_parent_zone.id',
+                    'tb_parent_zone.parent_zone_name',
+                    'tb_parent_zone.parent_zone_code',
+                    'tb_parent_zone.parent_id',
+                    'tb_parent_zone.applies_all_regions',
+                )->orderBy('tb_parent_zone.parent_zone_name');
             },
-            'parentZones.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('parentZones.parentZone'),
             'hospital:id,hospital_name,parent_zone_id',
-            'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
+            ParentZone::routeLabelEager('hospital.parentZone'),
         ];
 
         if ($includeRouteRegion) {
-            $relations[] = 'hospital.parentZone.parentZone:id,parent_zone_name';
+            $relations[] = ParentZone::routeLabelEager('hospital.parentZone.parentZone');
         }
 
         return $relations;

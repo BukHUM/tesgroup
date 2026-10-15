@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'คำขอ #' . $ticket->id . ' - TES Group')
-
-@section('content')
+<x-layouts.app :title="'คำขอ #' . $ticket->id . ' - TES Group'">
 @php
     $st = $ticket->status;
     $backUrl = $isAdmin ? route('feedback.admin.index', [], false) : route('feedback.mine', [], false);
@@ -179,4 +175,4 @@
 @include('feedback.partials.rich-body-styles')
 @include('feedback.partials.ticket-timeline-styles')
 @include('feedback.partials.ticket-timeline-script')
-@endsection
+</x-layouts.app>

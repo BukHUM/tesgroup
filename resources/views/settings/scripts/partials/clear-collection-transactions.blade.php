@@ -41,8 +41,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 (function () {
     const outputPanel = document.getElementById('outputPanel');
     const outputText = document.getElementById('outputText');
@@ -117,5 +117,5 @@
     document.getElementById('btnDryRun')?.addEventListener('click', () => runScript(false));
     document.getElementById('btnExecute')?.addEventListener('click', () => runScript(true));
 })();
-</script>
+</x-csp-script>
 @endpush

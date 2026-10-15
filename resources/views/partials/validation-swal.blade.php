@@ -4,8 +4,8 @@
 @endphp
 @if($errors->any())
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof Swal === 'undefined') {
         return;
@@ -33,6 +33,6 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
-</script>
+</x-csp-script>
 @endpush
 @endif

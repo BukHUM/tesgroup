@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Http\Requests\StoreScaleRequest;
+use App\Http\Requests\UpdateScaleRequest;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Scale;
@@ -12,6 +14,7 @@ use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\ScaleQrCodeGenerator;
 use App\Services\ScaleQrPdfExporter;
 use App\Support\EquipmentInventoryStatus;
+use App\Support\EquipmentQrPrintScope;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +39,8 @@ class ScaleController extends Controller
 
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Scale::class);
+
         $query = Scale::query();
 
         if ($request->filled('search')) {
@@ -106,7 +111,7 @@ class ScaleController extends Controller
 
     public function printQrPdf(Request $request)
     {
-        $scope = \App\Support\EquipmentQrPrintScope::parse($request);
+        $scope = EquipmentQrPrintScope::parse($request);
         $routeId = $scope['route_id'];
         $hospitalId = $scope['hospital_id'];
         $unassignedOnly = $scope['unassigned_only'];
@@ -125,7 +130,7 @@ class ScaleController extends Controller
                 ->with('error', 'จำนวนเครื่องชั่งเกิน 500 รายการ — กรุณาเลือกสายงานหรือโรงพยาบาลเพื่อจำกัดขอบเขต');
         }
 
-        $labels = \App\Support\EquipmentQrPrintScope::labels($scope);
+        $labels = EquipmentQrPrintScope::labels($scope);
         $meta = [
             'route_label' => $labels['route_label'],
             'hospital_label' => $labels['hospital_label'],
@@ -176,6 +181,8 @@ class ScaleController extends Controller
 
     public function create()
     {
+        $this->authorize('create', Scale::class);
+
         $lookups = $this->scaleFormLookups(null);
         $suggestedQrCode = $this->scaleQrCodeGenerator->generateNext();
 
@@ -192,18 +199,8 @@ class ScaleController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreScaleRequest $request)
     {
-        $validated = $request->validate([
-            'brand' => 'required|string|max:255',
-            'model' => 'required|string|max:255',
-            'serial_number' => 'required|string|max:255|unique:tb_scales,serial_number',
-            'scale_type' => 'required|string|max:255',
-            'max_capacity' => 'required|numeric|min:0.1',
-            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'status' => EquipmentInventoryStatus::validationRule(),
-        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
-
         $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
@@ -228,6 +225,8 @@ class ScaleController extends Controller
 
     public function show(Scale $scale)
     {
+        $this->authorize('view', $scale);
+
         $scale->load(['parentZones.parentZone', 'hospital']);
 
         $operationalStatus = app(EquipmentOperationalStatusService::class)
@@ -238,6 +237,8 @@ class ScaleController extends Controller
 
     public function edit(Scale $scale)
     {
+        $this->authorize('update', $scale);
+
         $scale->loadMissing(['hospital.parentZone', 'parentZones']);
         $lookups = $this->scaleFormLookups($scale);
         $suggestedQrCode = filled($scale->qr_code)
@@ -247,18 +248,8 @@ class ScaleController extends Controller
         return view('scales.edit', array_merge($lookups, compact('scale', 'suggestedQrCode')));
     }
 
-    public function update(Request $request, Scale $scale)
+    public function update(UpdateScaleRequest $request, Scale $scale)
     {
-        $validated = $request->validate([
-            'brand' => 'required|string|max:255',
-            'model' => 'required|string|max:255',
-            'serial_number' => 'required|string|max:255|unique:tb_scales,serial_number,'.$scale->id,
-            'scale_type' => 'required|string|max:255',
-            'max_capacity' => 'required|numeric|min:0.1',
-            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'status' => EquipmentInventoryStatus::validationRule(),
-        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
-
         $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
@@ -285,6 +276,8 @@ class ScaleController extends Controller
 
     public function destroy(Request $request, Scale $scale)
     {
+        $this->authorize('delete', $scale);
+
         DB::beginTransaction();
         try {
             $this->deleteEquipmentPhotoFile($scale->photo_path);
@@ -323,13 +316,18 @@ class ScaleController extends Controller
     {
         return [
             'parentZones' => function ($q) {
-                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
-                    ->orderBy('tb_parent_zone.parent_zone_name');
+                $q->select(
+                    'tb_parent_zone.id',
+                    'tb_parent_zone.parent_zone_name',
+                    'tb_parent_zone.parent_zone_code',
+                    'tb_parent_zone.parent_id',
+                    'tb_parent_zone.applies_all_regions',
+                )->orderBy('tb_parent_zone.parent_zone_name');
             },
-            'parentZones.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('parentZones.parentZone'),
             'hospital:id,hospital_name,parent_zone_id',
-            'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
-            'hospital.parentZone.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('hospital.parentZone'),
+            ParentZone::routeLabelEager('hospital.parentZone.parentZone'),
         ];
     }
 

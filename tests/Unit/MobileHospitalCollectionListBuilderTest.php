@@ -165,6 +165,11 @@ class MobileHospitalCollectionListBuilderTest extends TestCase
 
         $out = (new MobileHospitalCollectionListBuilder)->build($rows, null, null);
 
+        $this->assertCount(2, $out);
+        // งานค้างที่เริ่มแล้วต้องมาก่อนงานค้างที่ยังไม่เริ่ม (กันโดน pagination ตัด)
+        $this->assertSame('11', (string) $out[0]->id);
+        $this->assertSame('12', (string) $out[1]->id);
+
         $byId = [];
         foreach ($out as $item) {
             $byId[(string) $item->id] = $item;
@@ -176,6 +181,47 @@ class MobileHospitalCollectionListBuilderTest extends TestCase
 
         $this->assertTrue($byId['12']->pending_backlog);
         $this->assertTrue($byId['12']->scheduled_due);
+    }
+
+    public function test_started_backlog_is_ordered_before_untouched_backlog_even_with_today_rows(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00'));
+
+        $rows = [];
+        for ($i = 1; $i <= 5; $i++) {
+            $rows[] = (object) [
+                'id' => 100 + $i,
+                'doc_date' => '2026-05-20',
+                'hospital_name' => "Backlog $i",
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => null,
+            ];
+        }
+        $rows[] = (object) [
+            'id' => 50,
+            'doc_date' => '2026-06-03',
+            'hospital_name' => 'Today pending',
+            'hospt_lat' => '13.70',
+            'host_long' => '100.50',
+            'collection_day_json' => null,
+        ];
+        $rows[] = (object) [
+            'id' => 60,
+            'doc_date' => '2026-05-18',
+            'hospital_name' => 'Started carry',
+            'hospt_lat' => '13.70',
+            'host_long' => '100.50',
+            'collection_day_json' => null,
+            'departure_started_at' => '2026-05-18 08:00:00',
+        ];
+
+        $out = (new MobileHospitalCollectionListBuilder)->build($rows, null, null);
+        $ids = array_map(static fn ($r) => (string) $r->id, $out);
+
+        $this->assertSame('50', $ids[0], 'today first');
+        $this->assertSame('60', $ids[1], 'started carry right after today');
+        $this->assertContains('101', array_slice($ids, 2));
     }
 
     public function test_excludes_driver_completed_backlog_from_list(): void

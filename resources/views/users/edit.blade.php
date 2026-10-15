@@ -1,10 +1,6 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขข้อมูลพนักงาน - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขข้อมูลพนักงาน - TES Group">
 @php
-    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500';
     $fl = 'mb-1.5 block text-sm font-medium text-gray-700';
     $fh = 'mt-1 text-[11px] leading-relaxed text-gray-500';
     $fe = 'mt-1 text-sm text-red-600';
@@ -81,19 +77,19 @@
         </form>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('users.partials.form-qr-script')
 @include('users.partials.uppercase-identifiers-script')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('partials.bind-phone-input-script')
 @include('partials.validation-swal', [
     'validationSwalTitle' => 'ไม่สามารถบันทึกข้อมูลพนักงานได้',
     'validationSwalHint' => 'ตรวจสอบช่องที่มีเครื่องหมาย * และข้อความใต้ฟอร์ม',
 ])
 @include('users.partials.form-client-validation')
-<script>
+<x-csp-script>
 (function () {
     var deptSearch = document.getElementById('department-search');
     if (deptSearch) {
@@ -116,5 +112,6 @@
         });
     @endif
 })();
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

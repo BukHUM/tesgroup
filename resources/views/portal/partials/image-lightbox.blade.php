@@ -16,7 +16,7 @@
     </div>
 
     @push('scripts')
-        <script>
+        <x-csp-script>
         (function () {
             if (window.__portalLightboxInit) {
                 return;
@@ -149,6 +149,6 @@
                 initPortalLightbox(document);
             }
         })();
-        </script>
+        </x-csp-script>
     @endpush
 @endonce

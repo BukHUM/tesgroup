@@ -28,10 +28,21 @@ return [
         'options' => [20, 40, 50, 100],
     ],
 
+    // Explicit flags only — do not gate on APP_DEBUG (avoids triple DB::listen on every local request).
+    'perf_logging' => [
+        'enabled' => (bool) env('PERF_LOGGING_ENABLED', false),
+    ],
+
+    'db_query_logging' => [
+        'enabled' => (bool) env('DB_QUERY_LOGGING_ENABLED', false),
+    ],
+
     'query_monitor' => [
-        // Logs duplicate and slow queries outside production.
-        'enabled' => env('QUERY_MONITOR', env('APP_ENV') !== 'production'),
+        // Opt-in: duplicate/slow query logging via App\Support\QueryMonitor.
+        'enabled' => (bool) env('QUERY_MONITOR', false),
         'slow_ms' => (int) env('QUERY_MONITOR_SLOW_MS', 100),
+        // Align with DatabaseQueryLogging::DUPLICATE_WARN_MIN_COUNT — skip twin COUNT noise.
+        'duplicate_min_count' => (int) env('QUERY_MONITOR_DUPLICATE_MIN_COUNT', 3),
     ],
 
 ];

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ชั่งน้ำหนักทั้งคัน - TES Group')
-
-@section('content')
+<x-layouts.app title="ชั่งน้ำหนักทั้งคัน - TES Group">
 @php
     $visit = $visit ?? [];
     $visitDate = $visit['visit_date'] ?? now()->format('Y-m-d');
@@ -310,4 +306,4 @@
         @endif
     </div>
 </div>
-@endsection
+</x-layouts.app>

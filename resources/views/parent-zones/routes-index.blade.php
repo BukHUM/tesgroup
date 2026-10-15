@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'สายงาน - TES Group')
-
-@section('content')
+<x-layouts.app title="สายงาน - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-8">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -85,14 +81,14 @@
                                name="search"
                                value="{{ request('search') }}"
                                placeholder="รหัสสาย, ชื่อสาย, ชื่อภูมิภาค..."
-                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
                                autocomplete="off">
                     </div>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
                     <div class="w-full sm:w-auto min-w-[10rem]">
                         <label class="block text-sm font-medium text-gray-700 mb-1">ภูมิภาค</label>
-                        <select name="region" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="region" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกภูมิภาค</option>
                             @foreach($regionOptions as $opt)
                                 <option value="{{ $opt->id }}" {{ (string) request('region') === (string) $opt->id ? 'selected' : '' }}>
@@ -103,7 +99,7 @@
                     </div>
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
-                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                             <option value="">ทุกสถานะ</option>
                             <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>ใช้งาน</option>
                             <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
@@ -255,25 +251,26 @@
         <x-list-pagination :paginator="$routes" :query="request()->query()" />
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('partials.list-bulk-scripts', [
     'bulkUrl' => route('parent-zones.routes.bulk-action'),
     'prefix' => 'route',
     'checkboxClass' => 'route-bulk-checkbox',
     'selectAllId' => 'selectAllRoutes',
 ])
-<script>
+<x-csp-script>
 function deleteParentZone(id) {
     submitListDelete({
         url: '/parent-zones/' + id,
         confirmText: 'ต้องการลบรายการนี้หรือไม่?',
     });
 }
-</script>
+</x-csp-script>
 
 @include('parent-zones.partials.route-form-modals')
 @include('parent-zones.partials.route-form-modals-script')
 @endpush
+</x-layouts.app>

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ขอยกเลิกเก็บขน - TES Group')
-
-@section('content')
+<x-layouts.app title="ขอยกเลิกเก็บขน - TES Group">
 @php
     $filters = [
         'pending' => 'รออนุมัติ',
@@ -154,4 +150,4 @@
         </div>
     @endif
 </div>
-@endsection
+</x-layouts.app>

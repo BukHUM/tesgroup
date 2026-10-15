@@ -8,14 +8,14 @@ use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Factory;
 use App\Models\HospitalContract;
-use Illuminate\Database\Eloquent\Builder;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FactoryController extends Controller
 {
@@ -26,11 +26,14 @@ class FactoryController extends Controller
     private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'zone', 'region_status'];
 
     private const LIST_SESSION_KEY = 'factories.index.last_query';
+
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Factory::class);
+
         $query = $this->buildFactoryIndexQuery($request);
 
         $statsRow = Factory::query()
@@ -273,30 +276,30 @@ class FactoryController extends Controller
     public function search(Request $request)
     {
         $query = $request->get('q', '');
-        
+
         if (strlen($query) < 2) {
             return response()->json([]);
         }
 
         $factories = Factory::with('parentZone')
-            ->where(function($q) use ($query) {
+            ->where(function ($q) use ($query) {
                 $q->where('shot_name', 'like', "%{$query}%")
-                  ->orWhere('full_name', 'like', "%{$query}%")
-                  ->orWhere('factory_code', 'like', "%{$query}%")
-                  ->orWhere('address', 'like', "%{$query}%")
-                  ->orWhere('phone', 'like', "%{$query}%");
+                    ->orWhere('full_name', 'like', "%{$query}%")
+                    ->orWhere('factory_code', 'like', "%{$query}%")
+                    ->orWhere('address', 'like', "%{$query}%")
+                    ->orWhere('phone', 'like', "%{$query}%");
             })
             ->limit(10)
             ->get();
 
-        $suggestions = $factories->map(function($factory) {
+        $suggestions = $factories->map(function ($factory) {
             return [
                 'name' => $factory->shot_name,
                 'code' => $factory->factory_code,
                 'phone' => $factory->phone,
                 'status' => $factory->inactive == 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
                 'zone' => $factory->parentZone->parent_zone_name ?? 'ไม่ระบุเขต',
-                'url' => route('factories.show', $factory->id)
+                'url' => route('factories.show', $factory->id),
             ];
         });
 
@@ -308,6 +311,8 @@ class FactoryController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', Factory::class);
+
         $parentZones = ParentZone::query()->active()->regions()->orderBy('parent_zone_name', 'asc')->get();
 
         return view('factories.create', compact('parentZones'));
@@ -318,6 +323,8 @@ class FactoryController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', Factory::class);
+
         $request->validate([
             'full_name' => 'required|string|max:255',
             'shot_name' => 'nullable|string|max:255',
@@ -367,6 +374,8 @@ class FactoryController extends Controller
             'updater:id,full_name,uname',
         ])->findOrFail($id);
 
+        $this->authorize('view', $factory);
+
         return view('factories.show', compact('factory'));
     }
 
@@ -376,6 +385,8 @@ class FactoryController extends Controller
     public function edit($id)
     {
         $factory = Factory::with('regions')->findOrFail($id);
+        $this->authorize('update', $factory);
+
         $parentZones = ParentZone::query()->active()->regions()->orderBy('parent_zone_name', 'asc')->get();
 
         return view('factories.edit', compact('factory', 'parentZones'));
@@ -386,6 +397,9 @@ class FactoryController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $factory = Factory::findOrFail($id);
+        $this->authorize('update', $factory);
+
         $request->validate([
             'full_name' => 'required|string|max:255',
             'shot_name' => 'nullable|string|max:255',
@@ -401,7 +415,6 @@ class FactoryController extends Controller
 
         $regionIds = $this->validatedFactoryRegionIds($request);
 
-        $factory = Factory::findOrFail($id);
         $factory->update([
             'inactive' => $request->inactive,
             'shot_name' => $request->input('shot_name') ?: $request->full_name,
@@ -441,6 +454,7 @@ class FactoryController extends Controller
     public function destroy(Request $request, $id): RedirectResponse|JsonResponse
     {
         $factory = Factory::findOrFail($id);
+        $this->authorize('delete', $factory);
 
         try {
             $wasActive = $this->deleteWithInactiveThenPermanent(

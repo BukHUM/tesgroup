@@ -44,7 +44,7 @@
             <label class="factory-assignment-item flex items-start gap-2 rounded px-1.5 py-1 text-sm {{ $canChangeWorkRoutes ? 'cursor-pointer text-gray-800 hover:bg-gray-50' : 'cursor-not-allowed opacity-75 bg-gray-50 text-gray-700' }}"
                    data-search="{{ $searchHay }}">
                 <input type="checkbox" name="factory_ids[]" value="{{ $factory->id }}"
-                       class="factory-assignment-checkbox mt-0.5 rounded border-gray-300 text-emerald-600 shadow-sm focus:border-emerald-300 focus:ring focus:ring-emerald-200 focus:ring-opacity-50"
+                       class="factory-assignment-checkbox mt-0.5 rounded border-gray-300 text-emerald-600 shadow-sm focus:ring focus:ring-emerald-200 focus:ring-opacity-50"
                        {{ in_array($fid, $selectedIds, true) ? 'checked' : '' }}
                        @if(! $canChangeWorkRoutes) disabled @endif>
                 @if(! $canChangeWorkRoutes && in_array($fid, $selectedIds, true))
@@ -78,7 +78,7 @@
 @endif
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     var requiredDeptIds = @json(array_values($requiredDeptIds));
 
@@ -122,5 +122,6 @@
         });
     }
 })();
-</script>
+</x-csp-script>
 @endpush
+

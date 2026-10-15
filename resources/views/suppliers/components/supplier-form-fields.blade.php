@@ -12,7 +12,7 @@
                id="sup_code" 
                name="sup_code" 
                value="{{ old('sup_code', $supplier->sup_code ?? '') }}"
-               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors @error('sup_code') border-red-500 @enderror"
+               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors @error('sup_code') border-red-500 @enderror"
                placeholder="ระบุรหัสตัวแทนจำหน่าย">
         @error('sup_code')
             <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -32,7 +32,7 @@
                id="sup_name" 
                name="sup_name" 
                value="{{ old('sup_name', $supplier->sup_name ?? '') }}"
-               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors @error('sup_name') border-red-500 @enderror"
+               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors @error('sup_name') border-red-500 @enderror"
                placeholder="ระบุชื่อตัวแทนจำหน่าย"
                required>
         @error('sup_name')
@@ -51,7 +51,7 @@
         </label>
         <select id="inactive" 
                 name="inactive" 
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors @error('inactive') border-red-500 @enderror"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors @error('inactive') border-red-500 @enderror"
                 required>
             <option value="0" {{ old('inactive', $supplier->inactive ?? '0') == '0' ? 'selected' : '' }}>ใช้งาน</option>
             <option value="1" {{ old('inactive', $supplier->inactive ?? '0') == '1' ? 'selected' : '' }}>หยุดใช้งาน</option>
@@ -64,3 +64,4 @@
         @endif
     </div>
 </div>
+

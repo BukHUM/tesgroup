@@ -58,7 +58,7 @@
 @endpush
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const builder = document.getElementById('collection-schedule-builder');
     const hiddenJson = document.getElementById('collection_schedule_json');
@@ -359,5 +359,5 @@ document.addEventListener('DOMContentLoaded', function () {
     renderAll();
     updateStrictHint();
 });
-</script>
+</x-csp-script>
 @endpush

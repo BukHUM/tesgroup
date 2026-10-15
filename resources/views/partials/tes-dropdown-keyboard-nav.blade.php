@@ -1,6 +1,6 @@
 {{-- Shared keyboard nav for searchable dropdowns; no-ops if Vite already defined it. --}}
 @once
-<script>
+<x-csp-script>
 (function () {
     if (typeof window.tesAttachDropdownKeyboardNav === 'function') return;
 
@@ -124,5 +124,5 @@
         };
     };
 })();
-</script>
+</x-csp-script>
 @endonce

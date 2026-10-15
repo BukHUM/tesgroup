@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const assignBtnClass = 'inline-flex items-center rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50';
 
@@ -97,4 +97,4 @@
     openModal(document.getElementById('assignFactoriesModal'));
     @endif
 })();
-</script>
+</x-csp-script>

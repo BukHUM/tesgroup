@@ -10,8 +10,8 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     function bindContractDatePicker(displayId, hiddenId, onChangeExtra) {
         const display = document.getElementById(displayId);
@@ -106,5 +106,5 @@ document.addEventListener('DOMContentLoaded', function () {
         showSelectedFile(files[0]);
     });
 });
-</script>
+</x-csp-script>
 @endpush

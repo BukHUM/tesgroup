@@ -90,7 +90,7 @@
             'cursor-not-allowed border-gray-200 bg-gray-50 opacity-75' => ! $canChangeAccountStatus,
         ])>
             <input type="checkbox" name="inactive" value="1" {{ $inactiveChecked ? 'checked' : '' }}
-                   class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50"
+                   class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:ring focus:ring-red-200 focus:ring-opacity-50"
                    @if(! $canChangeAccountStatus) disabled @endif>
             @if(! $canChangeAccountStatus && $inactiveChecked)
                 <input type="hidden" name="inactive" value="1">
@@ -108,7 +108,7 @@
         ])>
             <input type="hidden" name="mobile_training_mode" value="0">
             <input type="checkbox" name="mobile_training_mode" value="1" {{ $trainingChecked ? 'checked' : '' }}
-                   class="mt-0.5 rounded border-gray-300 text-amber-600 shadow-sm focus:border-amber-300 focus:ring focus:ring-amber-200 focus:ring-opacity-50"
+                   class="mt-0.5 rounded border-gray-300 text-amber-600 shadow-sm focus:ring focus:ring-amber-200 focus:ring-opacity-50"
                    @if(! $canChangeMobileTrainingMode) disabled @endif>
             @if(! $canChangeMobileTrainingMode)
                 <input type="hidden" name="mobile_training_mode" value="{{ $trainingChecked ? '1' : '0' }}">
@@ -163,3 +163,4 @@
 @endif
 
 @include('users.partials.image-lightbox-init')
+

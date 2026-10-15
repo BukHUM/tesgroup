@@ -8,7 +8,7 @@
     $clearId = $prefix.'_clear_choice';
     $selectedId = $selectedId ?? old($hiddenName, '');
     $hospitals = $hospitals ?? collect();
-    $inputClass = $inputClass ?? 'w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $inputClass = $inputClass ?? 'w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-1 focus:ring-primary-500';
     $labelClass = $labelClass ?? 'block text-sm font-medium text-gray-700 mb-2';
     $required = $required ?? false;
     $hintId = $hintId ?? null;
@@ -57,3 +57,4 @@
         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
     @enderror
 </div>
+

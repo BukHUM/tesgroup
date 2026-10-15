@@ -1,5 +1,5 @@
 @php
-    $fc = $fc ?? 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base leading-snug text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $fc = $fc ?? 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base leading-snug text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500';
     $fl = $fl ?? 'mb-1.5 block text-base font-medium leading-snug text-gray-700';
     $fh = $fh ?? 'mt-1.5 text-sm leading-snug text-gray-500';
     $fe = $fe ?? 'mt-1 text-base text-red-600';
@@ -74,3 +74,4 @@
         @enderror
     </div>
 </div>
+

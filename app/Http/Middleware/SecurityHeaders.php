@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * CSP uses a Vite nonce and no 'unsafe-eval', so use the Alpine CSP build (@alpinejs/csp)
  * and register logic with Alpine.data(). CSP is skipped locally so Vite HMR keeps working.
+ *
+ * Mode via config('security.csp_mode'): report-only | enforce | off
  */
 final class SecurityHeaders
 {
@@ -37,10 +39,38 @@ final class SecurityHeaders
             $headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
         }
 
-        // Report-Only until inline scripts / FontAwesome / Alpine are CSP-ready (phase plan).
-        $csp = implode('; ', [
+        $cspHeader = $this->cspHeaderName();
+        if ($cspHeader !== null) {
+            $headers[$cspHeader] = $this->cspPolicy();
+        }
+
+        foreach ($headers as $name => $value) {
+            $response->headers->set($name, $value, replace: false);
+        }
+
+        return $response;
+    }
+
+    private function cspHeaderName(): ?string
+    {
+        if (app()->isLocal() && ! (bool) config('security.csp_force_local', false)) {
+            return null;
+        }
+
+        return match (strtolower((string) config('security.csp_mode', 'report-only'))) {
+            'enforce' => 'Content-Security-Policy',
+            'off' => null,
+            default => 'Content-Security-Policy-Report-Only',
+        };
+    }
+
+    private function cspPolicy(): string
+    {
+        // Inline Blade scripts use <x-csp-script> (Vite nonce). Keep 'unsafe-eval'
+        // until Alpine switches fully to the CSP build; styles still use 'unsafe-inline'.
+        return implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'nonce-".Vite::cspNonce()."' 'unsafe-inline' 'unsafe-eval'",
+            "script-src 'self' 'nonce-".Vite::cspNonce()."' 'unsafe-eval'",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https:",
@@ -50,15 +80,5 @@ final class SecurityHeaders
             "form-action 'self'",
             "frame-ancestors 'self'",
         ]);
-
-        if (! app()->isLocal()) {
-            $headers['Content-Security-Policy-Report-Only'] = $csp;
-        }
-
-        foreach ($headers as $name => $value) {
-            $response->headers->set($name, $value, replace: false);
-        }
-
-        return $response;
     }
 }

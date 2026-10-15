@@ -2,13 +2,11 @@
 
 namespace App\Services;
 
-use App\Support\SchemaCache;
-
 use App\Models\AuditLog;
 use App\Models\Transaction;
 use App\Models\TransactionRecurrenceSeries;
-use App\Services\TransactionPersonnelService;
 use App\Support\AuditLogRecorder;
+use App\Support\SchemaCache;
 use App\Support\TransactionEditEligibility;
 use App\Support\TransactionPersonnelPayload;
 use Illuminate\Support\Facades\DB;
@@ -79,7 +77,9 @@ class TransactionSeriesUpdateService
                     $payload['recurrence_overridden'] = true;
                 }
 
-                $transaction->update($payload);
+                // Personnel keys (workers / worker_id*) are not Transaction columns —
+                // they are persisted via TransactionPersonnelService after the row update.
+                $transaction->update($this->columnPayload($payload));
                 $updatedIds[] = (int) $transaction->id;
             }
         });
@@ -260,6 +260,17 @@ class TransactionSeriesUpdateService
         }
 
         return $payload;
+    }
+
+    /**
+     * Strip non-column keys that may be merged in from TransactionPersonnelPayload.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function columnPayload(array $payload): array
+    {
+        return TransactionPersonnelPayload::stripFrom($payload);
     }
 
     /**

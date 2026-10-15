@@ -316,7 +316,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     var latInput = document.getElementById('portal-confirm-latitude');
     var lngInput = document.getElementById('portal-confirm-longitude');
@@ -329,6 +329,6 @@
         lngInput.value = position.coords.longitude;
     });
 })();
-</script>
+</x-csp-script>
 @endpush
 @endsection

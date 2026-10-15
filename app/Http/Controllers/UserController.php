@@ -2,35 +2,35 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Exports\UsersExcelExport;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Imports\UsersExcelImport;
-use App\Services\UserAvatarProcessor;
-use App\Services\UserEmployeeQrService;
-use App\Services\UserQrPdfExporter;
-use App\Services\UserWorkRouteTransferService;
-use App\Services\Mobile\MobileDeviceRegistrationRequestService;
-use App\Services\Mobile\MobileStartWorkFactoryService;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Models\User;
 use App\Models\Department;
 use App\Models\Factory;
 use App\Models\MobileDeviceRegistrationRequest;
 use App\Models\ParentZone;
 use App\Models\Role;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
+use App\Models\User;
+use App\Services\Mobile\MobileDeviceRegistrationRequestService;
+use App\Services\Mobile\MobileStartWorkFactoryService;
+use App\Services\UserAvatarProcessor;
+use App\Services\UserEmployeeQrService;
+use App\Services\UserQrPdfExporter;
+use App\Services\UserWorkRouteTransferService;
 use App\Support\AuditLogRecorder;
-use App\Support\UserIdentifierNormalizer;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
+use App\Support\UserIdentifierNormalizer;
 use App\Support\UserWorkRoutePolicy;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
@@ -47,6 +47,8 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
+        $this->authorize('viewAny', User::class);
+
         $query = (new UsersExcelExport)->buildFilteredQuery($request);
 
         $perPage = (int) $request->input('per_page', 20);
@@ -275,6 +277,8 @@ class UserController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', User::class);
+
         $canAssignRoles = auth()->user()->canAssignUserRoles();
         $departments = $this->departmentsAssignableByActingUser();
         $roles = $this->rolesAssignableByActingUser();
@@ -289,6 +293,8 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', User::class);
+
         $this->mergeTrimmedUserIdentifiers($request);
         $depIds = $this->normalizedDepartmentIds($request);
         $requiresWorkRoutes = UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
@@ -445,6 +451,8 @@ class UserController extends Controller
      */
     public function show(User $user)
     {
+        $this->authorize('view', $user);
+
         $user->load(['department', 'departments', 'roles', 'workRoutes.parentZone', 'assignedFactories']);
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
         $startWorkFactory = app(MobileStartWorkFactoryService::class)->optionsForUser($user, null, forProfile: true);
@@ -459,9 +467,7 @@ class UserController extends Controller
     {
         $user->load(['department', 'departments', 'roles', 'workRoutes', 'assignedFactories']);
 
-        if (! auth()->user()->canWebManageWebUser($user)) {
-            abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
-        }
+        $this->authorize('update', $user);
 
         $canAssignRoles = auth()->user()->canAssignUserRoles();
         $canAssignDepartments = auth()->user()->canAssignDepartmentsToUser($user);
@@ -499,9 +505,7 @@ class UserController extends Controller
     {
         $user->loadMissing('roles');
 
-        if (! auth()->user()->canWebManageWebUser($user)) {
-            abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
-        }
+        $this->authorize('update', $user);
 
         $this->mergeTrimmedUserIdentifiers($request);
         $this->enforceImmutablePrivilegeFields($request, $user);
@@ -693,9 +697,7 @@ class UserController extends Controller
     {
         $user->loadMissing('roles');
 
-        if (! auth()->user()->canWebManageWebUser($user)) {
-            return $this->respondAfterUserMutation($request, 'error', 'คุณไม่มีสิทธิ์ลบบัญชีนี้');
-        }
+        $this->authorize('delete', $user);
 
         try {
             $user->loadMissing(['roles', 'departments']);
@@ -850,7 +852,7 @@ class UserController extends Controller
     /**
      * สายงานระดับสาย (ภายใต้ภูมิภาค) สำหรับมอบหมายให้พนักงาน
      *
-     * @return \Illuminate\Support\Collection<int, ParentZone>
+     * @return Collection<int, ParentZone>
      */
     protected function assignableWorkRouteZones()
     {
@@ -898,7 +900,7 @@ class UserController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Factory>
+     * @return Collection<int, Factory>
      */
     protected function assignableFactories()
     {
@@ -967,20 +969,20 @@ class UserController extends Controller
         try {
             $user->update([
                 'inactive' => $user->inactive == 0 ? 1 : 0,
-                'update_by' => auth()->id()
+                'update_by' => auth()->id(),
             ]);
-            
+
             $status = $user->inactive == 0 ? 'เปิดใช้งาน' : 'ระงับ';
-            
+
             return response()->json([
                 'success' => true,
                 'message' => "{$status}ผู้ใช้เรียบร้อยแล้ว",
-                'inactive' => $user->inactive
+                'inactive' => $user->inactive,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage()
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -991,19 +993,19 @@ class UserController extends Controller
     public function search(Request $request)
     {
         $query = $request->get('q', '');
-        
+
         if (strlen($query) < 2) {
             return response()->json([]);
         }
 
         $users = User::with(['department', 'departments'])
-            ->where(function($q) use ($query) {
+            ->where(function ($q) use ($query) {
                 $q->where('uname', 'like', "%{$query}%")
-                  ->orWhere('full_name', 'like', "%{$query}%")
-                  ->orWhere('email', 'like', "%{$query}%")
-                  ->orWhere('phone', 'like', "%{$query}%")
-                  ->orWhere('user_code', 'like', "%{$query}%")
-                  ->orWhere('note', 'like', "%{$query}%");
+                    ->orWhere('full_name', 'like', "%{$query}%")
+                    ->orWhere('email', 'like', "%{$query}%")
+                    ->orWhere('phone', 'like', "%{$query}%")
+                    ->orWhere('user_code', 'like', "%{$query}%")
+                    ->orWhere('note', 'like', "%{$query}%");
             })
             ->where('inactive', 0) // Only show active users in suggestions
             ->limit(10)
@@ -1027,7 +1029,7 @@ class UserController extends Controller
                     ? $user->departments->pluck('dep_name')->implode('、')
                     : ($user->department ? $user->department->dep_name : 'ไม่ระบุแผนก'),
                 'other_positions_count' => $otherPositionsCount,
-                'url' => route('users.show', $user->id)
+                'url' => route('users.show', $user->id),
             ];
         });
 
@@ -1101,7 +1103,7 @@ class UserController extends Controller
     /**
      * บทบาทที่ผู้ใช้ปัจจุบันสามารถมอบให้ผู้อื่นได้
      *
-     * @return \Illuminate\Support\Collection<int, Role>
+     * @return Collection<int, Role>
      */
     protected function rolesAssignableByActingUser()
     {
@@ -1120,7 +1122,7 @@ class UserController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Department>
+     * @return Collection<int, Department>
      */
     protected function departmentsAssignableByActingUser(?User $forUser = null)
     {
@@ -1617,5 +1619,4 @@ class UserController extends Controller
             abort(403, 'คุณไม่มีสิทธิ์จัดการ QR ของบัญชีนี้');
         }
     }
-
 }

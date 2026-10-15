@@ -9,7 +9,7 @@
 @endphp
 @once
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     if (typeof window.tesBindSearchableFilterDropdown === 'function') {
         return;
@@ -298,12 +298,12 @@
         };
     };
 })();
-</script>
+</x-csp-script>
 @endpush
 @endonce
 
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof window.tesBindSearchableFilterDropdown === 'function') {
         window.tesBindSearchableFilterDropdown({
@@ -317,5 +317,5 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
-</script>
+</x-csp-script>
 @endpush

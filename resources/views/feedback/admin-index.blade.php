@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'จัดการคำขอ (แอดมิน) - TES Group')
-
-@section('content')
+<x-layouts.app title="จัดการคำขอ (แอดมิน) - TES Group">
 @php
     $currentStatus = request('status');
     $feedbackListReturnTo = route('feedback.admin.index', request()->only(['status', 'show_merged', 'page']), false);
@@ -308,4 +304,4 @@
 
 @include('feedback.partials.merge-modal')
 @include('feedback.partials.admin-bulk-script')
-@endsection
+</x-layouts.app>

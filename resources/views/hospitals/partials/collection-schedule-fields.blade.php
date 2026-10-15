@@ -107,4 +107,4 @@
     @enderror
 </div>
 
-<script type="application/json" id="collection_schedule_initial_data">@json($scheduleForForm)</script>
+<x-csp-script type="application/json" id="collection_schedule_initial_data">@json($scheduleForForm)</x-csp-script>

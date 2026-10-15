@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Support\EquipmentFormRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -12,10 +13,7 @@ trait HandlesEquipmentPhoto
      */
     protected function equipmentPhotoValidationRules(): array
     {
-        return [
-            'photo' => 'nullable|image|max:4096|mimes:jpeg,jpg,png,webp',
-            'remove_equipment_photo' => 'sometimes|boolean',
-        ];
+        return EquipmentFormRules::photo();
     }
 
     protected function storeNewEquipmentPhoto(Request $request, string $storageFolder): ?string

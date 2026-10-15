@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
  */
 class ReportsHubService
 {
+    /** @var array<string, int> */
+    private array $completedCountMemo = [];
+
     /**
      * @return array{
      *     period_label: string,
@@ -215,7 +218,7 @@ class ReportsHubService
             ->whereBetween('doc_date', [$dateFrom, $dateTo]);
 
         $total = (clone $base)->count();
-        $completed = (clone $base)->whereNotNull('time_out')->count();
+        $completed = $this->completedCount($dateFrom, $dateTo);
         $hospitals = (int) (clone $base)->whereNotNull('hospital_id')->distinct()->count('hospital_id');
 
         $confirmed = 0;
@@ -255,7 +258,7 @@ class ReportsHubService
             ->where('inactive', 0)
             ->whereBetween('doc_date', [$dateFrom, $dateTo]);
 
-        $completed = (int) (clone $base)->whereNotNull('time_out')->count();
+        $completed = $this->completedCount($dateFrom, $dateTo);
 
         $hasCheckin = SchemaCache::hasColumn('tb_transaction', 'checked_in_at');
         if ($hasCheckin) {
@@ -271,6 +274,17 @@ class ReportsHubService
             'values' => [$completed, $inProgress, $pending],
             'colors' => $empty['colors'],
         ];
+    }
+
+    private function completedCount(string $dateFrom, string $dateTo): int
+    {
+        $key = $dateFrom.'|'.$dateTo;
+
+        return $this->completedCountMemo[$key] ??= (int) DB::table(TransactionTables::allTransactions())
+            ->where('inactive', 0)
+            ->whereBetween('doc_date', [$dateFrom, $dateTo])
+            ->whereNotNull('time_out')
+            ->count();
     }
 
     /**

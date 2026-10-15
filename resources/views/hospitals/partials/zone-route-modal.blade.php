@@ -38,7 +38,7 @@
                         </div>
                         <div id="modal_region_pick_wrap" class="hidden">
                             <select id="modal_region_select"
-                                    class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                    class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500">
                                 <option value="">-- เลือกภูมิภาค --</option>
                                 @foreach($regions ?? [] as $region)
                                     <option value="{{ $region->id }}">{{ $region->parent_zone_name }}</option>
@@ -54,7 +54,7 @@
                             รหัสสาย <span class="text-red-500">*</span>
                         </label>
                         <input type="text" id="modal_parent_zone_code" maxlength="50" autocomplete="off"
-                               class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                               class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500"
                                placeholder="เช่น 001, LINE-A">
                         <p id="modal_code_error" class="mt-2 hidden text-sm text-red-600"></p>
                     </div>
@@ -64,7 +64,7 @@
                             รายละเอียดสายงาน <span class="text-red-500">*</span>
                         </label>
                         <input type="text" id="modal_parent_zone_name" maxlength="255" autocomplete="off"
-                               class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                               class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500"
                                placeholder="เช่น สายเก็บกลางเมือง">
                         <p id="modal_name_error" class="mt-2 hidden text-sm text-red-600"></p>
                     </div>
@@ -86,3 +86,4 @@
         </div>
     </div>
 </div>
+

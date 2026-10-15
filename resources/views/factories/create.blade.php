@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เพิ่มโรงกำจัดมูลฝอย - TES Group')
-
-@section('content')
+<x-layouts.app title="เพิ่มโรงกำจัดมูลฝอย - TES Group">
 <div class="p-6">
     @include('factories.partials.save-success-alert')
 
@@ -32,9 +28,10 @@
         'submitLabel' => 'บันทึกข้อมูล',
     ])
 </div>
-@endsection
+
 
 @push('scripts')
 @include('factories.partials.form-location-script')
 @include('factories.partials.form-submit-script')
 @endpush
+</x-layouts.app>

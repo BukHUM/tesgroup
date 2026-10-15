@@ -71,7 +71,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const modal = document.getElementById('tx-delete-modal');
     const form = document.getElementById('tx-delete-form');
@@ -274,5 +274,5 @@
         });
     });
 })();
-</script>
+</x-csp-script>
 @endpush

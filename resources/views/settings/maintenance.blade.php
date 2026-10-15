@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'บำรุงรักษาระบบ - TES Group')
-
-@section('content')
+<x-layouts.app title="บำรุงรักษาระบบ - TES Group">
 @php
     $cacheStats = $cacheStats ?? [];
     $cacheDriver = $cacheStats['driver'] ?? config('cache.default');
@@ -174,7 +170,6 @@
         </x-settings.maintenance-section>
     </div>
 </div>
-@endsection
 
 @push('styles')
 <style>
@@ -262,8 +257,8 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 function csrfToken() {
     return document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 }
@@ -499,5 +494,6 @@ async function archivePreset(preset) {
         }
     });
 }
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

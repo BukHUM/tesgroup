@@ -9,7 +9,7 @@
     <label class="inline-flex items-center gap-2 text-sm text-primary-900">
         <span>เปลี่ยนเป็น</span>
         <select id="transactionBulkStatusSelect"
-                class="rounded-lg border-gray-300 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500 min-w-[14rem]">
+                class="rounded-lg border-gray-300 text-sm text-gray-900 focus:ring-primary-500 min-w-[14rem]">
             @foreach($statusOptions as $key => $option)
                 <option value="{{ $key }}" title="{{ $option['hint'] }}">{{ $option['label'] }}</option>
             @endforeach
@@ -24,3 +24,4 @@
         ยกเลิกการเลือก
     </button>
 </div>
+

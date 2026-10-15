@@ -34,7 +34,7 @@
         <div>
             <label for="limit" class="block text-sm font-medium text-gray-700 mb-1">จำนวนตัวอย่างต่อประเภท (Dry run)</label>
             <input type="number" id="limit" name="limit" min="1" max="200" value="20"
-                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500 focus:border-primary-500">
+                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500">
         </div>
     </div>
 
@@ -59,8 +59,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 (function () {
     const form = document.getElementById('scriptForm');
     const outputPanel = document.getElementById('outputPanel');
@@ -149,5 +149,6 @@
     document.getElementById('btnDryRun')?.addEventListener('click', () => runScript(false));
     document.getElementById('btnExecute')?.addEventListener('click', () => runScript(true));
 })();
-</script>
+</x-csp-script>
 @endpush
+

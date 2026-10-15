@@ -6,16 +6,18 @@ use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Http\Requests\StoreWasteTypeRequest;
+use App\Http\Requests\UpdateWasteTypeRequest;
 use App\Models\HospitalContract;
 use App\Models\Transaction;
 use App\Models\TransactionDtl;
 use App\Models\WasteType;
 use Illuminate\Database\Eloquent\Builder;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class WasteTypeController extends Controller
 {
@@ -26,11 +28,14 @@ class WasteTypeController extends Controller
     private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status'];
 
     private const LIST_SESSION_KEY = 'waste-types.index.last_query';
+
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
+        $this->authorize('viewAny', WasteType::class);
+
         $newThreshold = now()->subMonth();
         $query = $this->buildWasteTypeIndexQuery($request);
 
@@ -186,23 +191,20 @@ class WasteTypeController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', WasteType::class);
+
         return view('waste-types.create');
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(StoreWasteTypeRequest $request)
     {
-        $request->validate([
-            'waste_name' => 'required|string|max:255',
-            'note' => 'nullable|string|max:500',
-        ]);
-
         WasteType::create([
             'inactive' => 0,
-            'waste_name' => $request->waste_name,
-            'note' => $request->note,
+            'waste_name' => $request->validated('waste_name'),
+            'note' => $request->validated('note'),
             'update_by' => auth()->id(),
         ]);
 
@@ -220,6 +222,8 @@ class WasteTypeController extends Controller
     public function show($id)
     {
         $wasteType = WasteType::findOrFail($id);
+        $this->authorize('view', $wasteType);
+
         return view('waste-types.show', compact('wasteType'));
     }
 
@@ -229,25 +233,22 @@ class WasteTypeController extends Controller
     public function edit($id)
     {
         $wasteType = WasteType::findOrFail($id);
+        $this->authorize('update', $wasteType);
+
         return view('waste-types.edit', compact('wasteType'));
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, $id)
+    public function update(UpdateWasteTypeRequest $request, $id)
     {
-        $request->validate([
-            'waste_name' => 'required|string|max:255',
-            'note' => 'nullable|string|max:500',
-            'inactive' => 'required|integer|in:0,1',
-        ]);
-
         $wasteType = WasteType::findOrFail($id);
+
         $wasteType->update([
-            'inactive' => $request->inactive,
-            'waste_name' => $request->waste_name,
-            'note' => $request->note,
+            'inactive' => $request->validated('inactive'),
+            'waste_name' => $request->validated('waste_name'),
+            'note' => $request->validated('note'),
             'update_by' => auth()->id(),
         ]);
 
@@ -265,6 +266,7 @@ class WasteTypeController extends Controller
     public function destroy(Request $request, $id): RedirectResponse|JsonResponse
     {
         $wasteType = WasteType::findOrFail($id);
+        $this->authorize('delete', $wasteType);
 
         try {
             $wasActive = $this->deleteWithInactiveThenPermanent(
@@ -299,24 +301,24 @@ class WasteTypeController extends Controller
     public function search(Request $request)
     {
         $query = $request->get('q', '');
-        
+
         if (strlen($query) < 2) {
             return response()->json([]);
         }
 
-        $wasteTypes = WasteType::where(function($q) use ($query) {
-                $q->where('waste_name', 'like', "%{$query}%")
-                  ->orWhere('note', 'like', "%{$query}%");
-            })
+        $wasteTypes = WasteType::where(function ($q) use ($query) {
+            $q->where('waste_name', 'like', "%{$query}%")
+                ->orWhere('note', 'like', "%{$query}%");
+        })
             ->limit(10)
             ->get();
 
-        $suggestions = $wasteTypes->map(function($wasteType) {
+        $suggestions = $wasteTypes->map(function ($wasteType) {
             return [
                 'name' => $wasteType->waste_name,
                 'note' => $wasteType->note,
                 'status' => $wasteType->inactive == 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
-                'url' => route('waste-types.show', $wasteType->id)
+                'url' => route('waste-types.show', $wasteType->id),
             ];
         });
 

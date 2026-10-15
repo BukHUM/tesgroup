@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ตรวจสอบระบบ - TES Group')
-
-@section('content')
+<x-layouts.app title="ตรวจสอบระบบ - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -416,9 +412,9 @@
 </div>
 
 <!-- Chart.js CDN -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/chart.js" />
 
-<script>
+<x-csp-script>
 // Global variables
 let refreshInterval;
 let performanceChart;
@@ -1013,5 +1009,5 @@ document.addEventListener('visibilitychange', function() {
         }, 30000);
     }
 });
-</script>
-@endsection
+</x-csp-script>
+</x-layouts.app>

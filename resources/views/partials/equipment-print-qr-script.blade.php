@@ -14,7 +14,7 @@
     'routes' => $parentZoneRoutes,
 ])
 
-<script>
+<x-csp-script>
 (function () {
     const modal = document.getElementById(@json($modalId));
     const form = document.getElementById(@json($formId));
@@ -172,4 +172,4 @@
         rebuildHospitalOptions();
     });
 })();
-</script>
+</x-csp-script>

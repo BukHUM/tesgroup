@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'เอกสาร ตช. - TES Group')
-
-@section('content')
+<x-layouts.app title="เอกสาร ตช. - TES Group">
 @php
     $f = $filters ?? [];
     $dateFrom = $f['date_from'] ?? now()->subDays(7)->toDateString();
@@ -210,7 +206,7 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @include('partials.flatpickr-dmy-assets')
 
@@ -256,3 +252,4 @@
     'factorySelectId' => 'tc_factory_id',
     'wasteSelectId' => 'tc_waste_type_id',
 ])
+</x-layouts.app>

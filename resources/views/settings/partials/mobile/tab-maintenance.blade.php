@@ -1,5 +1,5 @@
 @php
-    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500';
     $fl = 'mb-1.5 block text-sm font-medium text-gray-700';
     $fh = 'mt-1 text-xs leading-relaxed text-gray-500';
 @endphp
@@ -32,3 +32,4 @@
         </div>
     </div>
 </x-settings.maintenance-section>
+

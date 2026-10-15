@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('factory-form');
     if (!form) return;
@@ -28,4 +28,4 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
-</script>
+</x-csp-script>

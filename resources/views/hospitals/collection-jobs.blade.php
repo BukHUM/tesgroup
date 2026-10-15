@@ -1,5 +1,3 @@
-@extends('layouts.app')
-
 @php
     $seriesMode = $seriesMode ?? false;
     $collectionJobsQuery = static function (array $extra = []) use ($hospital, $seriesMode, $seriesId, $anchor, $request) {
@@ -12,9 +10,7 @@
     };
 @endphp
 
-@section('title', ($seriesMode ? 'ชุดสร้างล่วงหน้า' : 'รายการเก็บขน').' — '.$hospital->hospital_name)
-
-@section('content')
+<x-layouts.app :title="($seriesMode ? 'ชุดสร้างล่วงหน้า' : 'รายการเก็บขน').' — '.$hospital->hospital_name">
 <div class="p-4 md:p-6">
     <div class="mb-6 tes-page-header">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -108,7 +104,7 @@
                     <label class="mb-1 block text-sm font-medium text-gray-700">คำค้นหา</label>
                     <input type="text" name="search" value="{{ $request->input('search') }}"
                            placeholder="รหัสรายการ, หมายเหตุ…"
-                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30">
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/30">
                 </div>
                 <div>
                     <label class="mb-1 block text-sm font-medium text-gray-700">วันที่เริ่มต้น</label>
@@ -152,9 +148,8 @@
         </form>
 
         @php
-            use App\Support\BacklogResolutionPolicy;
             $isOverdueView = $request->input('status') === 'overdue';
-            $canUserResolveBacklog = auth()->user() && BacklogResolutionPolicy::canResolve(auth()->user());
+            $canUserResolveBacklog = auth()->user() && \App\Support\BacklogResolutionPolicy::canResolve(auth()->user());
             $showBacklogResolve = $isOverdueView && $canUserResolveBacklog;
         @endphp
         @if($showBacklogResolve)
@@ -188,19 +183,19 @@
     'transaction' => null,
 ])
 @include('hospitals.partials.collection-job-form-modal', ['hospital' => $hospital])
-@endsection
+
 
 @push('styles')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @if($request->input('status') === 'overdue')
     @include('transactions.partials.backlog-resolve-scripts')
 @endif
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const dateConfig = {
         dateFormat: 'd/m/Y',
@@ -220,5 +215,6 @@ document.addEventListener('DOMContentLoaded', function () {
     if (startEl) flatpickr(startEl, dateConfig);
     if (endEl) flatpickr(endEl, dateConfig);
 });
-</script>
+</x-csp-script>
 @endpush
+</x-layouts.app>

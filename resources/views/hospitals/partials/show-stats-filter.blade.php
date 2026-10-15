@@ -60,7 +60,7 @@
                 <input type="text" id="hospital_stats_start_display"
                        value="{{ $statsFilter['start_date'] ? \Carbon\Carbon::parse($statsFilter['start_date'])->format('d/m/Y') : '' }}"
                        placeholder="dd/mm/yyyy" readonly
-                       class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 pr-10 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30">
+                       class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/30">
                 <input type="hidden" name="start_date" id="hospital_stats_start_hidden" value="{{ $statsFilter['start_date'] ?? '' }}">
                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                     <i class="fas fa-calendar-alt text-gray-400"></i>
@@ -73,7 +73,7 @@
                 <input type="text" id="hospital_stats_end_display"
                        value="{{ $statsFilter['end_date'] ? \Carbon\Carbon::parse($statsFilter['end_date'])->format('d/m/Y') : '' }}"
                        placeholder="dd/mm/yyyy" readonly
-                       class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 pr-10 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30">
+                       class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/30">
                 <input type="hidden" name="end_date" id="hospital_stats_end_hidden" value="{{ $statsFilter['end_date'] ?? '' }}">
                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                     <i class="fas fa-calendar-alt text-gray-400"></i>
@@ -86,3 +86,4 @@
         </button>
     </form>
 </div>
+

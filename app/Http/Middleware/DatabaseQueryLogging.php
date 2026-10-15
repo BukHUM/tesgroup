@@ -3,10 +3,12 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class DatabaseQueryLogging
 {
@@ -18,15 +20,13 @@ class DatabaseQueryLogging
     /**
      * Handle an incoming request.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure(\Illuminate\Http\Request): (\Illuminate\Http\Response|\Illuminate\Http\RedirectResponse)  $next
-     * @return \Illuminate\Http\Response|\Illuminate\Http\RedirectResponse
+     * @param  Closure(Request): (Response|RedirectResponse)  $next
+     * @return Response|RedirectResponse
      */
     public function handle(Request $request, Closure $next)
     {
-        // Avoid adding overhead unless explicitly enabled.
-        // Enable in local/dev via APP_DEBUG=true or DB_QUERY_LOGGING_ENABLED=true.
-        if (!config('app.debug') && !env('DB_QUERY_LOGGING_ENABLED', false)) {
+        // Explicit flag only — do not enable via APP_DEBUG (request-path overhead).
+        if (! config('project.db_query_logging.enabled')) {
             return $next($request);
         }
 
@@ -64,7 +64,7 @@ class DatabaseQueryLogging
 
             // Duplicate tracking (by normalized SQL)
             $hash = md5($sql);
-            if (!isset($queryHashes[$hash])) {
+            if (! isset($queryHashes[$hash])) {
                 $queryHashes[$hash] = [
                     'sql' => $sql,
                     'count' => 0,
@@ -77,7 +77,7 @@ class DatabaseQueryLogging
             // Analyze structure for stats
             $this->analyzeQueryStructure(['query' => $sql, 'time' => $query->time], $queryStats);
         });
-        
+
         // Process the request
         $response = $next($request);
 
@@ -98,7 +98,7 @@ class DatabaseQueryLogging
             }
         }
 
-        if (!empty($slowQueries)) {
+        if (! empty($slowQueries)) {
             Log::warning('Slow queries detected', [
                 'request_url' => $request->fullUrl(),
                 'request_method' => $request->method(),
@@ -108,7 +108,7 @@ class DatabaseQueryLogging
             $this->storeSlowQueries($slowQueries);
         }
 
-        if (!empty($duplicateQueries)) {
+        if (! empty($duplicateQueries)) {
             $duplicateQueries = array_values(array_filter(
                 $duplicateQueries,
                 fn (array $row): bool => ! $this->isIgnorableDuplicateQuery($row['sql'] ?? '')
@@ -116,7 +116,7 @@ class DatabaseQueryLogging
             ));
         }
 
-        if (!empty($duplicateQueries)) {
+        if (! empty($duplicateQueries)) {
             Log::warning('Duplicate queries detected', [
                 'request_url' => $request->fullUrl(),
                 'request_method' => $request->method(),
@@ -126,7 +126,7 @@ class DatabaseQueryLogging
         }
 
         $this->storeQueryStats($queryStats, $request);
-        
+
         return $response;
     }
 
@@ -136,7 +136,7 @@ class DatabaseQueryLogging
     private function analyzeQueryStructure(array $query, array &$queryStats)
     {
         $sql = strtoupper(trim($query['query']));
-        
+
         // Determine query type
         $queryType = 'SELECT';
         if (strpos($sql, 'INSERT') === 0) {
@@ -152,17 +152,17 @@ class DatabaseQueryLogging
         } elseif (strpos($sql, 'DROP') === 0) {
             $queryType = 'DROP';
         }
-        
+
         // Count by query type
-        if (!isset($queryStats['queries_by_type'][$queryType])) {
+        if (! isset($queryStats['queries_by_type'][$queryType])) {
             $queryStats['queries_by_type'][$queryType] = 0;
         }
         $queryStats['queries_by_type'][$queryType]++;
-        
+
         // Extract table names
         $tables = $this->extractTableNames($sql);
         foreach ($tables as $table) {
-            if (!isset($queryStats['queries_by_table'][$table])) {
+            if (! isset($queryStats['queries_by_table'][$table])) {
                 $queryStats['queries_by_table'][$table] = 0;
             }
             $queryStats['queries_by_table'][$table]++;
@@ -175,7 +175,7 @@ class DatabaseQueryLogging
     private function extractTableNames(string $sql)
     {
         $tables = [];
-        
+
         // Common patterns for table names
         $patterns = [
             '/FROM\s+`?(\w+)`?/i',
@@ -184,17 +184,17 @@ class DatabaseQueryLogging
             '/UPDATE\s+`?(\w+)`?/i',
             '/TABLE\s+`?(\w+)`?/i',
         ];
-        
+
         foreach ($patterns as $pattern) {
             if (preg_match_all($pattern, $sql, $matches)) {
                 foreach ($matches[1] as $table) {
-                    if (!in_array($table, $tables)) {
+                    if (! in_array($table, $tables)) {
                         $tables[] = $table;
                     }
                 }
             }
         }
-        
+
         return $tables;
     }
 
@@ -204,8 +204,8 @@ class DatabaseQueryLogging
     private function storeQueryStats(array $stats, Request $request)
     {
         try {
-            $key = 'query_stats_' . date('Y-m-d-H');
-            
+            $key = 'query_stats_'.date('Y-m-d-H');
+
             // Get existing stats for this hour
             $existingStats = Cache::get($key, [
                 'total_requests' => 0,
@@ -217,33 +217,33 @@ class DatabaseQueryLogging
                 'queries_by_type' => [],
                 'endpoints' => [],
             ]);
-            
+
             // Update stats
             $existingStats['total_requests']++;
             $existingStats['total_queries'] += $stats['total_queries'];
             $existingStats['total_time'] += $stats['total_time'];
             $existingStats['slow_queries'] += $stats['slow_queries'];
             $existingStats['duplicate_queries'] += $stats['duplicate_queries'];
-            
+
             // Merge table stats
             foreach ($stats['queries_by_table'] as $table => $count) {
-                if (!isset($existingStats['queries_by_table'][$table])) {
+                if (! isset($existingStats['queries_by_table'][$table])) {
                     $existingStats['queries_by_table'][$table] = 0;
                 }
                 $existingStats['queries_by_table'][$table] += $count;
             }
-            
+
             // Merge query type stats
             foreach ($stats['queries_by_type'] as $type => $count) {
-                if (!isset($existingStats['queries_by_type'][$type])) {
+                if (! isset($existingStats['queries_by_type'][$type])) {
                     $existingStats['queries_by_type'][$type] = 0;
                 }
                 $existingStats['queries_by_type'][$type] += $count;
             }
-            
+
             // Track endpoints
-            $endpoint = $request->method() . ' ' . parse_url($request->fullUrl(), PHP_URL_PATH);
-            if (!isset($existingStats['endpoints'][$endpoint])) {
+            $endpoint = $request->method().' '.parse_url($request->fullUrl(), PHP_URL_PATH);
+            if (! isset($existingStats['endpoints'][$endpoint])) {
                 $existingStats['endpoints'][$endpoint] = [
                     'requests' => 0,
                     'queries' => 0,
@@ -252,14 +252,14 @@ class DatabaseQueryLogging
             }
             $existingStats['endpoints'][$endpoint]['requests']++;
             $existingStats['endpoints'][$endpoint]['queries'] += $stats['total_queries'];
-            $existingStats['endpoints'][$endpoint]['avg_queries_per_request'] = 
+            $existingStats['endpoints'][$endpoint]['avg_queries_per_request'] =
                 round($existingStats['endpoints'][$endpoint]['queries'] / $existingStats['endpoints'][$endpoint]['requests'], 2);
-            
+
             // Store updated stats (cache for 2 hours)
             Cache::put($key, $existingStats, 7200);
-            
+
         } catch (\Exception $e) {
-            Log::error('Failed to store query statistics: ' . $e->getMessage());
+            Log::error('Failed to store query statistics: '.$e->getMessage());
         }
     }
 
@@ -271,20 +271,20 @@ class DatabaseQueryLogging
         try {
             $key = 'slow_queries_recent';
             $recentSlowQueries = Cache::get($key, []);
-            
+
             // Add new slow queries
             foreach ($slowQueries as $query) {
                 array_unshift($recentSlowQueries, $query);
             }
-            
+
             // Keep only last 50 slow queries
             $recentSlowQueries = array_slice($recentSlowQueries, 0, 50);
-            
+
             // Store updated list (cache for 1 hour)
             Cache::put($key, $recentSlowQueries, 3600);
-            
+
         } catch (\Exception $e) {
-            Log::error('Failed to store slow queries: ' . $e->getMessage());
+            Log::error('Failed to store slow queries: '.$e->getMessage());
         }
     }
 

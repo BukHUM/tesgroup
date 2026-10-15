@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'รายงานประเภทขยะ - TES Group')
-
-@section('content')
+<x-layouts.app title="รายงานประเภทขยะ - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -50,7 +46,7 @@
                 <div>
                     <label for="hospital_id" class="block text-sm font-medium text-gray-700 mb-1">โรงพยาบาล</label>
                     <select id="hospital_id" name="hospital_id" 
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                         <option value="">ทุกโรงพยาบาล</option>
                         @foreach($hospitals as $hospital)
                             <option value="{{ $hospital['id'] ?? $hospital->id }}" {{ (string) $hospitalId === (string) ($hospital['id'] ?? $hospital->id) ? 'selected' : '' }}>
@@ -63,7 +59,7 @@
                 <div>
                     <label for="factory_id" class="block text-sm font-medium text-gray-700 mb-1">โรงงาน</label>
                     <select id="factory_id" name="factory_id" 
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
                         <option value="">ทุกโรงงาน</option>
                         @foreach($factories as $factory)
                             <option value="{{ $factory['id'] ?? $factory->id }}" {{ (string) $factoryId === (string) ($factory['id'] ?? $factory->id) ? 'selected' : '' }}>
@@ -196,6 +192,7 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @include('partials.flatpickr-dmy-assets')
+</x-layouts.app>

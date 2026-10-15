@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขคำขอ #' . $ticket->id . ' - TES Group')
-
-@section('content')
+<x-layouts.app :title="'แก้ไขคำขอ #' . $ticket->id . ' - TES Group'">
 <div class="p-6 max-w-3xl mx-auto">
     <div class="mb-6">
         <a href="{{ route('feedback.admin.index') }}" class="text-sm text-gray-600 hover:text-gray-900">
@@ -113,4 +109,4 @@
         </form>
     </div>
 </div>
-@endsection
+</x-layouts.app>

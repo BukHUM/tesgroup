@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const regionPicker = document.getElementById(@json($regionPickerId ?? 'parent_id'));
     const provinceSection = document.getElementById(@json($provinceSectionId ?? 'routeProvinceSection'));
@@ -168,4 +168,4 @@
 
     provinceSelect.addEventListener('change', maybeFillRouteName);
 })();
-</script>
+</x-csp-script>

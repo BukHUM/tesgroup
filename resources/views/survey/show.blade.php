@@ -260,7 +260,7 @@
                 <button type="button" class="btn" id="submit-btn" disabled>ส่งแบบประเมิน</button>
                 <p class="err" id="err" hidden></p>
 
-                <script>
+                <x-csp-script>
                 (function () {
                     const token = @json($token);
                     const submitUrl = @json(route('survey.submit', $token, false));
@@ -483,7 +483,7 @@
                             '<p class="muted" style="text-align:center">' + (msg || 'ขอบคุณสำหรับการประเมิน') + '</p>';
                     }
                 })();
-                </script>
+                </x-csp-script>
             @endif
         </div>
     </div>

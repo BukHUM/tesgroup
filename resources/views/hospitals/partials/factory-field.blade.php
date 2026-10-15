@@ -1,5 +1,5 @@
 @php
-    $fc = $fc ?? 'w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $fc = $fc ?? 'w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500';
     $fl = $fl ?? 'mb-2 block text-sm font-medium text-gray-700';
     $fe = $fe ?? 'mt-1.5 text-sm text-red-600';
     $selectedFactoryId = old('default_factory_id', $selectedFactoryId ?? '');
@@ -38,3 +38,4 @@
         <p class="{{ $fe }}">{{ $message }}</p>
     @enderror
 </div>
+

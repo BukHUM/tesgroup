@@ -2,7 +2,7 @@
     use App\Support\HospitalCoordinates;
 
     $factory = $factory ?? null;
-    $fc = $fc ?? 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $fc = $fc ?? 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:outline-none focus:ring-1 focus:ring-primary-500';
     $fl = $fl ?? 'mb-1.5 block text-sm font-medium text-gray-700';
     $fh = $fh ?? 'mt-2 text-[11px] leading-relaxed text-gray-500';
     $fe = $fe ?? 'mt-1.5 text-sm text-red-600';
@@ -77,7 +77,7 @@
                                    aria-expanded="false"
                                    aria-controls="factory_map_search_results"
                                    placeholder="พิมพ์ชื่อสถานที่ — แนะนำอัตโนมัติ"
-                                   class="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                   class="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500">
                             <div id="factory_map_search_results"
                                  class="absolute left-0 right-0 z-[1000] mt-1 hidden overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
                                 <ul id="factory_map_search_results_list" class="max-h-52 overflow-x-hidden overflow-y-auto text-sm"></ul>
@@ -107,3 +107,4 @@
         </div>
     </div>
 </div>
+

@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     function renderQrPreview(qrData) {
         var qrDisplay = document.getElementById('qr-code-display');
@@ -39,4 +39,4 @@
         }
     });
 })();
-</script>
+</x-csp-script>

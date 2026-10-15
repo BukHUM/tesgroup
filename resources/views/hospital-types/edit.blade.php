@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขประเภทโรงพยาบาล - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขประเภทโรงพยาบาล - TES Group">
 <div class="p-6">
     <div class="tes-page-header mb-8">
         <div class="flex items-center justify-between">
@@ -38,7 +34,7 @@
                         ชื่อประเภท <span class="text-red-500">*</span>
                     </label>
                     <input type="text" id="type_name" name="type_name" value="{{ old('type_name', $hospitalType->type_name) }}" required maxlength="50"
-                           class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 {{ $errors->has('type_name') ? 'border-red-500 ring-red-200' : '' }}">
+                           class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary-500 {{ $errors->has('type_name') ? 'border-red-500 ring-red-200' : '' }}">
                 </div>
 
                 <div class="mb-6">
@@ -46,7 +42,7 @@
                         สถานะ <span class="text-red-500">*</span>
                     </label>
                     <select id="inactive" name="inactive" required
-                            class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 {{ $errors->has('inactive') ? 'border-red-500 ring-red-200' : '' }}">
+                            class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary-500 {{ $errors->has('inactive') ? 'border-red-500 ring-red-200' : '' }}">
                         <option value="0" {{ (string) old('inactive', $hospitalType->inactive) === '0' ? 'selected' : '' }}>ใช้งาน</option>
                         <option value="1" {{ (string) old('inactive', $hospitalType->inactive) === '1' ? 'selected' : '' }}>หยุดใช้งาน</option>
                     </select>
@@ -63,9 +59,10 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @include('partials.validation-swal', [
     'validationSwalTitle' => 'ไม่สามารถบันทึกประเภทโรงพยาบาลได้',
     'validationSwalHint' => 'ตรวจสอบชื่อประเภท — ชื่อซ้ำจะไม่สามารถบันทึกได้',
 ])
+</x-layouts.app>

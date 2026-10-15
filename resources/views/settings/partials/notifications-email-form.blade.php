@@ -172,7 +172,7 @@
 </div>
 
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const gmailPreset = @json($gmailPreset);
     const devHosts = ['127.0.0.1', 'localhost', 'mailpit', 'mailhog', '0.0.0.0'];
@@ -305,5 +305,5 @@
         }
     });
 })();
-</script>
+</x-csp-script>
 @endpush

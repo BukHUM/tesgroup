@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     var MIN_TANK_CODE_LENGTH = 5;
 
@@ -53,4 +53,4 @@
         syncPreview();
     });
 })();
-</script>
+</x-csp-script>

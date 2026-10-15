@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ข้อมูลพนักงาน - TES Group')
-
-@section('content')
+<x-layouts.app title="ข้อมูลพนักงาน - TES Group">
 @php
     $canManage = auth()->user()->canWebManageWebUser($user);
 @endphp
@@ -51,12 +47,12 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
 @include('users.partials.image-lightbox-init')
-<script>
+<x-csp-script>
     function toggleUserStatus(id, currentStatus) {
         const action = currentStatus === 'true' ? 'ระงับ' : 'เปิดใช้งาน';
 
@@ -162,10 +158,10 @@
     @if(session('error'))
         Swal.fire({ title: 'เกิดข้อผิดพลาด!', text: @json(session('error')), icon: 'error' });
     @endif
-</script>
+</x-csp-script>
 @include('users.partials.user-qr-shared')
 @if(filled($user->qrcode))
-<script>
+<x-csp-script>
     document.addEventListener('DOMContentLoaded', function () {
         var display = document.getElementById('employeeShowQrDisplay');
         if (!display || typeof showEmployeeQRCodeModal !== 'function') return;
@@ -183,6 +179,7 @@
         };
         display.appendChild(img);
     });
-</script>
+</x-csp-script>
 @endif
 @endpush
+</x-layouts.app>

@@ -26,7 +26,8 @@ class CollectionSatisfactionController extends Controller
 
         $summary = $this->report->summary($request);
         $surveyCounts = $this->report->surveyStatusCounts($request);
-        $rows = $this->report->paginate($request);
+        $knownTotal = $this->report->knownListTotal($request, $summary, $surveyCounts);
+        $rows = $this->report->paginate($request, knownTotal: $knownTotal);
         $hospitals = $this->report->hospitalsForFilter();
         $hospitalsForDropdown = $hospitals->map(fn ($h) => [
             'id' => $h->id,

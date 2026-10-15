@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 class FeedbackTicket extends Model
@@ -151,7 +152,7 @@ class FeedbackTicket extends Model
         return 1;
     }
 
-    public function logLastTriggeredAt(): ?\Illuminate\Support\Carbon
+    public function logLastTriggeredAt(): ?Carbon
     {
         if ($this->relationLoaded('logDedupe') && $this->logDedupe?->last_triggered_at !== null) {
             return $this->logDedupe->last_triggered_at;
@@ -183,7 +184,7 @@ class FeedbackTicket extends Model
             return;
         }
 
-        $users = User::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $users = User::query()->whereIn('id', $ids)->get(User::IDENTITY_COLUMNS)->keyBy('id');
 
         $this->setRelation('user', $users->get($this->user_id));
         $this->setRelation('updatedByUser', $this->updated_by ? $users->get($this->updated_by) : null);

@@ -7,7 +7,7 @@
     $hospitalsJson = json_encode($hospitals ?? []);
 @endphp
 @push('scripts')
-<script>
+<x-csp-script>
 (function () {
     const config = {
         prefix: @json($prefix),
@@ -311,5 +311,5 @@
         window.tesBindSearchableHospitalDropdown(config);
     });
 })();
-</script>
+</x-csp-script>
 @endpush

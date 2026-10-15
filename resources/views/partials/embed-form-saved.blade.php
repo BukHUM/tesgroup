@@ -6,7 +6,7 @@
     <title>บันทึกแล้ว</title>
 </head>
 <body>
-<script>
+<x-csp-script>
 (function () {
     if (window.parent && window.parent !== window) {
         window.parent.postMessage({
@@ -17,7 +17,7 @@
         }, '*');
     }
 })();
-</script>
+</x-csp-script>
 <p class="p-6 text-center text-sm text-gray-600">บันทึกเรียบร้อย — กำลังปิด…</p>
 </body>
 </html>

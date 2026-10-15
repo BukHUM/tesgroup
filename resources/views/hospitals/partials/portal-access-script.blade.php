@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const panel = document.getElementById('portal-access-panel');
     if (!panel) return;
@@ -109,4 +109,4 @@ document.addEventListener('DOMContentLoaded', function () {
 
     loadList();
 });
-</script>
+</x-csp-script>

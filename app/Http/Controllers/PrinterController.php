@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Http\Requests\StorePrinterRequest;
+use App\Http\Requests\UpdatePrinterRequest;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Printer;
@@ -12,6 +14,7 @@ use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\PrinterQrCodeGenerator;
 use App\Services\PrinterQrPdfExporter;
 use App\Support\EquipmentInventoryStatus;
+use App\Support\EquipmentQrPrintScope;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,6 +38,8 @@ class PrinterController extends Controller
 
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Printer::class);
+
         $query = Printer::query();
 
         if ($request->filled('search')) {
@@ -105,7 +110,7 @@ class PrinterController extends Controller
 
     public function printQrPdf(Request $request)
     {
-        $scope = \App\Support\EquipmentQrPrintScope::parse($request);
+        $scope = EquipmentQrPrintScope::parse($request);
         $routeId = $scope['route_id'];
         $hospitalId = $scope['hospital_id'];
         $unassignedOnly = $scope['unassigned_only'];
@@ -124,7 +129,7 @@ class PrinterController extends Controller
                 ->with('error', 'จำนวนปริ๊นเตอร์เกิน 500 รายการ — กรุณาเลือกสายงานหรือโรงพยาบาลเพื่อจำกัดขอบเขต');
         }
 
-        $labels = \App\Support\EquipmentQrPrintScope::labels($scope);
+        $labels = EquipmentQrPrintScope::labels($scope);
         $meta = [
             'route_label' => $labels['route_label'],
             'hospital_label' => $labels['hospital_label'],
@@ -196,13 +201,18 @@ class PrinterController extends Controller
     {
         return [
             'parentZones' => function ($q) {
-                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
-                    ->orderBy('tb_parent_zone.parent_zone_name');
+                $q->select(
+                    'tb_parent_zone.id',
+                    'tb_parent_zone.parent_zone_name',
+                    'tb_parent_zone.parent_zone_code',
+                    'tb_parent_zone.parent_id',
+                    'tb_parent_zone.applies_all_regions',
+                )->orderBy('tb_parent_zone.parent_zone_name');
             },
-            'parentZones.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('parentZones.parentZone'),
             'hospital:id,hospital_name,parent_zone_id',
-            'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
-            'hospital.parentZone.parentZone:id,parent_zone_name',
+            ParentZone::routeLabelEager('hospital.parentZone'),
+            ParentZone::routeLabelEager('hospital.parentZone.parentZone'),
         ];
     }
 
@@ -320,6 +330,8 @@ class PrinterController extends Controller
 
     public function create()
     {
+        $this->authorize('create', Printer::class);
+
         $suggestedQrCode = $this->printerQrCodeGenerator->generateNext();
         $routeZones = $this->assignableRouteZones();
 
@@ -334,16 +346,8 @@ class PrinterController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StorePrinterRequest $request)
     {
-        $request->validate([
-            'brand' => 'required|string|max:255',
-            'model' => 'required|string|max:255',
-            'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number',
-            'printer_type' => 'required|string|max:255',
-            'status' => EquipmentInventoryStatus::validationRule(),
-        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
-
         $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
@@ -369,6 +373,8 @@ class PrinterController extends Controller
 
     public function show(Printer $printer)
     {
+        $this->authorize('view', $printer);
+
         $printer->load(['parentZones.parentZone', 'hospital.parentZone.parentZone']);
 
         $operationalStatus = app(EquipmentOperationalStatusService::class)
@@ -379,6 +385,8 @@ class PrinterController extends Controller
 
     public function edit(Printer $printer)
     {
+        $this->authorize('update', $printer);
+
         $printer->loadMissing('parentZones');
         $routeZones = $this->assignableRouteZones();
         $suggestedQrCode = filled($printer->qr_code)
@@ -388,16 +396,8 @@ class PrinterController extends Controller
         return view('printers.edit', compact('printer', 'suggestedQrCode', 'routeZones'));
     }
 
-    public function update(Request $request, Printer $printer)
+    public function update(UpdatePrinterRequest $request, Printer $printer)
     {
-        $request->validate([
-            'brand' => 'required|string|max:255',
-            'model' => 'required|string|max:255',
-            'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number,'.$printer->id,
-            'printer_type' => 'required|string|max:255',
-            'status' => EquipmentInventoryStatus::validationRule(),
-        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
-
         $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
@@ -425,6 +425,8 @@ class PrinterController extends Controller
 
     public function destroy(Printer $printer)
     {
+        $this->authorize('delete', $printer);
+
         DB::beginTransaction();
         try {
             $this->deleteEquipmentPhotoFile($printer->photo_path);

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\SchemaCache;
 use App\Support\TransactionRefNo;
 use App\Support\TransactionTables;
+use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,9 +49,8 @@ class TransactionUnifiedQueryService
             return TransactionTables::allTransactions();
         }
 
-        if ($request->filled('search')) {
-            return TransactionTables::allTransactions();
-        }
+        // Search no longer forces the unified view — recent date windows stay on the live table.
+        // (Date window may still be skipped in applyIndexFilters when searching.)
 
         if ($request->input('status') === 'overdue') {
             return TransactionTables::allTransactions();
@@ -202,7 +202,20 @@ class TransactionUnifiedQueryService
      *
      * @return list<array{id: int, label: string}>
      */
+    /** @var array<string, list<array{id: int, label: string}>> */
+    private array $filterRouteOptionsMemo = [];
+
     public function filterRouteOptions(?User $user): array
+    {
+        $memoKey = ($user?->id ?? 0).':'.(($user?->isAdmin() ?? false) ? 'admin' : 'scoped');
+
+        return $this->filterRouteOptionsMemo[$memoKey] ??= $this->buildFilterRouteOptions($user);
+    }
+
+    /**
+     * @return list<array{id: int, label: string}>
+     */
+    private function buildFilterRouteOptions(?User $user): array
     {
         $query = ParentZone::query()
             ->active()
@@ -450,8 +463,8 @@ class TransactionUnifiedQueryService
 
         $totalActive = (int) ($counts->total_active ?? 0);
         $subtitle = $startDate === $endDate
-            ? \Carbon\Carbon::parse($startDate)->format('d/m/Y')
-            : \Carbon\Carbon::parse($startDate)->format('d/m/Y').' - '.\Carbon\Carbon::parse($endDate)->format('d/m/Y');
+            ? Carbon::parse($startDate)->format('d/m/Y')
+            : Carbon::parse($startDate)->format('d/m/Y').' - '.Carbon::parse($endDate)->format('d/m/Y');
 
         $cards = [
             [
@@ -553,7 +566,7 @@ class TransactionUnifiedQueryService
         };
 
         if (SchemaCache::hasColumn('tb_transaction', 'driver_id')) {
-            $query->orWhereExists(function ($sub) use ($search, $alias, $userMatch) {
+            $query->orWhereExists(function ($sub) use ($alias, $userMatch) {
                 $sub->selectRaw('1')
                     ->from('tb_user as u_drv')
                     ->whereColumn('u_drv.id', $alias.'.driver_id');
@@ -566,7 +579,7 @@ class TransactionUnifiedQueryService
             if (! SchemaCache::hasColumn('tb_transaction', $col)) {
                 continue;
             }
-            $query->orWhereExists(function ($sub) use ($search, $alias, $col, $userMatch) {
+            $query->orWhereExists(function ($sub) use ($alias, $col, $userMatch) {
                 $sub->selectRaw('1')
                     ->from('tb_user as u_w')
                     ->whereColumn('u_w.id', $alias.'.'.$col);
@@ -575,7 +588,7 @@ class TransactionUnifiedQueryService
         }
 
         if (SchemaCache::hasTable('tb_transaction_worker')) {
-            $query->orWhereExists(function ($sub) use ($search, $alias, $userMatch) {
+            $query->orWhereExists(function ($sub) use ($alias, $userMatch) {
                 $sub->selectRaw('1')
                     ->from('tb_transaction_worker as tw')
                     ->join('tb_user as u_tw', 'u_tw.id', '=', 'tw.user_id')

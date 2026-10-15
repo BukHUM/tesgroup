@@ -1,8 +1,3 @@
-@extends('layouts.app')
-
-@section('title', 'รายละเอียดเครื่องแปลงไฟ - TES Group')
-
-@section('content')
 @php
     use App\Support\ThaiDateFormatter;
 
@@ -13,6 +8,7 @@
     $hospital = $inverter->hospital;
     $fg = 'gap-3';
 @endphp
+<x-layouts.app title="รายละเอียดเครื่องแปลงไฟ - TES Group">
 
 <div class="p-6">
     <x-page-header title="รายละเอียดเครื่องแปลงไฟ" :subtitle="$inverter->model">
@@ -176,11 +172,11 @@
         </div>
     </div>
 </div>
-@endsection
+
 
 @if($inverter->qr_code)
 @push('scripts')
-<script>
+<x-csp-script>
     document.addEventListener('DOMContentLoaded', function () {
         var display = document.getElementById('inverterQrDisplay');
         if (!display) return;
@@ -199,6 +195,7 @@
         };
         display.appendChild(img);
     });
-</script>
+</x-csp-script>
 @endpush
 @endif
+</x-layouts.app>

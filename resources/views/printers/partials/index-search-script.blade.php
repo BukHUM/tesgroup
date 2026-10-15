@@ -1,5 +1,5 @@
 @push('scripts')
-<script>
+<x-csp-script>
 document.addEventListener('DOMContentLoaded', function () {
     const input = document.getElementById('printer-index-search');
     const wrap = document.getElementById('printer-index-search-wrap');
@@ -193,5 +193,5 @@ document.addEventListener('DOMContentLoaded', function () {
         performSearch(input.value.trim());
     }
 });
-</script>
+</x-csp-script>
 @endpush

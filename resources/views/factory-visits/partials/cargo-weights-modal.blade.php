@@ -75,11 +75,11 @@
         <td class="px-3 py-2 text-xs text-gray-500 row-index">1</td>
         <td class="px-3 py-2">
             <input type="text" data-field="qrcode" maxlength="50" placeholder="รหัสถัง (ถ้ามี)"
-                   class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                   class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500">
         </td>
         <td class="px-3 py-2">
             <input type="number" data-field="gross_weight" step="0.01" min="0.01" required placeholder="0.00"
-                   class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                   class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500">
         </td>
         <td class="px-3 py-2 text-center">
             <button type="button" class="text-gray-400 hover:text-red-600 text-sm"
@@ -91,7 +91,7 @@
 </template>
 
 @push('scripts')
-<script>
+<x-csp-script>
     (function () {
         const modal = document.getElementById('cargo-weights-modal');
         const form = document.getElementById('cargo-weights-form');
@@ -237,5 +237,6 @@
             }
         });
     })();
-</script>
+</x-csp-script>
 @endpush
+

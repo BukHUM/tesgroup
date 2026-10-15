@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขข้อมูลปริ๊นเตอร์ - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขข้อมูลปริ๊นเตอร์ - TES Group">
 <div class="p-6">
     @include('partials.form-page-header', [
         'title' => 'แก้ไขข้อมูลปริ๊นเตอร์',
@@ -30,8 +26,9 @@
         </form>
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('printers.partials.form-qr-script')
 @endpush
+</x-layouts.app>

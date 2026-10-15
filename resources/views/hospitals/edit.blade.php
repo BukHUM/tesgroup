@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'แก้ไขโรงพยาบาล - TES Group')
-
-@section('content')
+<x-layouts.app title="แก้ไขโรงพยาบาล - TES Group">
 @php
     $selRegion = old('region_id', $initialRegionId);
     $selRoute = old('route_id', $initialRouteId);
@@ -154,7 +150,7 @@
         @include('hospitals.partials.zone-route-modal', ['regions' => $regions])
     </div>
 </div>
-@endsection
+
 
 @push('scripts')
 @include('hospitals.partials.zone-route-script', [
@@ -174,3 +170,4 @@
 @include('partials.bind-phone-input-script')
 @include('hospitals.partials.form-submit-script')
 @endpush
+</x-layouts.app>

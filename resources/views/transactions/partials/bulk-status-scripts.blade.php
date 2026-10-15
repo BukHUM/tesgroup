@@ -1,4 +1,4 @@
-<script>
+<x-csp-script>
 (function () {
     const bulkUrl = @json(route('transactions.bulk-status'));
     const checkboxClass = 'transaction-bulk-checkbox';
@@ -103,4 +103,4 @@
         }
     });
 })();
-</script>
+</x-csp-script>

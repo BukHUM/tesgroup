@@ -2,52 +2,70 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AddTransactionDetail;
+use App\Actions\ApproveTransactionEdit;
+use App\Actions\CompleteTransactionEdit;
+use App\Actions\CreateTransaction;
+use App\Actions\DeleteTransactionDetail;
+use App\Actions\DestroyTransaction;
+use App\Actions\RequestTransactionEdit;
+use App\Actions\UpdateTransaction;
+use App\Actions\UpdateTransactionDetail;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
+use App\Http\Requests\ApproveTransactionEditRequest;
+use App\Http\Requests\CompleteTransactionEditRequest;
+use App\Http\Requests\DeleteTransactionDetailRequest;
+use App\Http\Requests\DeleteTransactionRequest;
+use App\Http\Requests\RequestTransactionEditRequest;
+use App\Http\Requests\StoreTransactionDetailRequest;
+use App\Http\Requests\StoreTransactionRequest;
+use App\Http\Requests\UpdateTransactionDetailRequest;
+use App\Http\Requests\UpdateTransactionRequest;
+use App\Models\Car;
+use App\Models\Factory;
+use App\Models\Hospital;
+use App\Models\HospitalContract;
+use App\Models\ParentZone;
 use App\Models\Transaction;
 use App\Models\TransactionArchive;
 use App\Models\TransactionDtl;
-use App\Models\ParentZone;
-use App\Models\Hospital;
-use App\Models\HospitalContract;
-use App\Models\Factory;
-use App\Models\WasteType;
+use App\Models\TransactionSign;
 use App\Models\User;
-use App\Models\Car;
-use App\Services\TransactionPerformanceService;
-use App\Services\TransactionFactorySelectionService;
-use App\Services\TransactionIndexRowHydrator;
-use App\Services\TransactionRecurrenceService;
-use App\Services\TransactionRecurrenceSeriesService;
+use App\Models\WasteType;
+use App\Services\ChannelSettingsService;
+use App\Services\LineCollectionNotificationService;
+use App\Services\NotificationDispatcherService;
 use App\Services\Portal\CustomerPortalQueryService;
-use App\Services\TransactionSeriesUpdateService;
-use App\Services\HospitalFactoryMappingService;
+use App\Services\TransactionBacklogResolutionService;
+use App\Services\TransactionBulkStatusService;
+use App\Services\TransactionCollectionStatusService;
 use App\Services\TransactionDailyCrewService;
 use App\Services\TransactionDailyHospitalBlockService;
 use App\Services\TransactionDailyPersonnelBlockService;
-use App\Services\TransactionPersonnelService;
-use App\Support\TransactionPersonnelPayload;
-use App\Models\TransactionWorker;
 use App\Services\TransactionEditHistoryService;
-use App\Services\TransactionBacklogResolutionService;
-use App\Services\TransactionBulkStatusService;
-use App\Services\TransactionTankService;
+use App\Services\TransactionIndexRowHydrator;
+use App\Services\TransactionPerformanceService;
+use App\Services\TransactionPersonnelService;
+use App\Services\TransactionRecurrenceSeriesService;
+use App\Services\TransactionRecurrenceService;
+use App\Services\TransactionSeriesUpdateService;
 use App\Services\TransactionUnifiedQueryService;
+use App\Services\TransactionWriteGuard;
+use App\Support\BacklogResolutionPolicy;
+use App\Support\FactoryVisitWeighing;
+use App\Support\HospitalCollectionSchedule;
+use App\Support\PerPage;
 use App\Support\TransactionBacklogScope;
 use App\Support\TransactionBulkStatus;
-use App\Support\HospitalCollectionSchedule;
+use App\Support\TransactionCollectionWebPolicy;
 use App\Support\TransactionEditEligibility;
 use App\Support\TransactionShowParentZoneHydrator;
-use App\Support\TransactionRefNo;
 use App\Support\TransactionTables;
-use App\Support\SchemaCache;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use App\Http\Controllers\NotificationController;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class TransactionController extends Controller
 {
@@ -62,8 +80,10 @@ class TransactionController extends Controller
 
     protected $performanceService;
 
-    public function __construct(TransactionPerformanceService $performanceService)
-    {
+    public function __construct(
+        TransactionPerformanceService $performanceService,
+        private readonly TransactionWriteGuard $writeGuard,
+    ) {
         $this->performanceService = $performanceService;
     }
 
@@ -98,7 +118,7 @@ class TransactionController extends Controller
         $unified->applyWorkRouteScope($query, $user);
 
         $transactions = $query->orderBy('t.created_at', 'desc')
-            ->paginate(\App\Support\PerPage::fromRequest())
+            ->paginate(PerPage::fromRequest())
             ->withQueryString();
 
         $liveOnly = $indexTable === TransactionTables::liveTransactions();
@@ -278,188 +298,14 @@ class TransactionController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, TransactionRecurrenceService $recurrence, TransactionRecurrenceSeriesService $seriesService)
+    public function store(StoreTransactionRequest $request, CreateTransaction $createTransaction)
     {
-        $request->validate([
-            'doc_date' => 'required|date|after_or_equal:today',
-            'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
-            'hospital_id' => 'required|exists:tb_hospital,id',
-            'factory_id' => 'required|exists:tb_factory,id',
-            'driver_id' => 'required|exists:tb_user,id',
-            'waste_type_id' => 'required|exists:tb_waste_type,id',
-            'tankcar' => 'required|in:N,Y,X',
-            'time_in' => 'required|date_format:H:i',
-            'time_out' => 'nullable|date_format:H:i',
-            'qty' => 'nullable|integer|min:0',
-            'note' => 'nullable|string|max:255',
-            'plan_id' => 'nullable|integer',
-            'plan_group' => 'nullable|string|max:20',
-            'contract_id' => 'nullable|integer',
-            'tn_contract_id' => 'nullable|integer',
-            'repeat_enabled' => 'nullable|boolean',
-            'repeat_frequency' => 'nullable|required_if:repeat_enabled,1|in:daily,weekly,biweekly,monthly,flexible',
-            'repeat_until' => 'nullable|required_if:repeat_enabled,1|date|after_or_equal:doc_date',
-            'repeat_schedule_json' => 'nullable|string',
-            'collection_schedule_strict' => ['nullable', 'boolean'],
-            'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
-            'allow_portal_defer' => 'nullable|boolean',
-        ]);
+        $result = $createTransaction->handle($request);
 
-        $this->assertRouteHospitalAndFactory(
-            (int) $request->route_parent_zone_id,
-            (int) $request->hospital_id,
-            (int) $request->factory_id
-        );
-        if ($request->filled('car_id') && (int) $request->car_id > 0) {
-            $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
-        }
-        $this->assertDistinctWorkerSlots($request);
-        $this->assertDailyCrewConsistency($request);
-        $this->assertPersonnelOnRequestRoute($request);
-
-        $hospital = Hospital::query()
-            ->select('id', 'hospital_name', 'contract_end_date', 'collection_schedule_strict')
-            ->findOrFail((int) $request->hospital_id);
-
-        $occurrences = [[
-            'doc_date' => $request->date('doc_date')->toDateString(),
-            'time_in' => $request->time_in,
-            'time_out' => $request->time_out,
-        ]];
-        $seriesId = null;
-        $repeatFrequency = null;
-        $flexSchedule = null;
-        $repeatUntilDate = null;
-
-        if ($request->boolean('repeat_enabled')) {
-            $repeatUntil = $request->date('repeat_until');
-            $repeatUntilDate = $repeatUntil;
-            $contractEnd = $hospital->contract_end_date;
-            $frequency = (string) $request->repeat_frequency;
-            $repeatFrequency = $frequency;
-
-            if ($contractEnd !== null && $repeatUntil->gt($contractEnd)) {
-                throw ValidationException::withMessages([
-                    'repeat_until' => 'วันสิ้นสุดทำซ้ำต้องไม่เกินวันสิ้นสุดสัญญาโรงพยาบาล ('.$contractEnd->format('d/m/Y').')',
-                ]);
-            }
-
-            if ($frequency === 'flexible') {
-                $schedule = $recurrence->validateFlexibleSchedule($request->input('repeat_schedule_json'));
-                $flexSchedule = $schedule;
-                $occurrences = $recurrence->buildOccurrencesFromFlexibleSchedule(
-                    $request->date('doc_date'),
-                    $repeatUntil,
-                    $schedule,
-                    $contractEnd,
-                );
-            } else {
-                $docDates = $recurrence->buildDocDates(
-                    $request->date('doc_date'),
-                    $frequency,
-                    $repeatUntil,
-                    $contractEnd,
-                );
-                $occurrences = array_map(fn (string $docDate) => [
-                    'doc_date' => $docDate,
-                    'time_in' => $request->time_in,
-                    'time_out' => $request->time_out,
-                ], $docDates);
-            }
-
-            if ($occurrences === []) {
-                throw ValidationException::withMessages([
-                    'repeat_until' => 'ไม่มีวันที่เข้าเก็บขนในช่วงที่เลือก (ตรวจสอบวันที่เริ่ม ตารางวัน–เวลา และวันสิ้นสุดสัญญา)',
-                ]);
-            }
-
-            if (count($occurrences) > TransactionRecurrenceService::MAX_OCCURRENCES) {
-                throw ValidationException::withMessages([
-                    'repeat_batch' => 'จำนวนรายการที่จะสร้างเกิน '.TransactionRecurrenceService::MAX_OCCURRENCES.' รายการ — ลดช่วงวันที่หรือเปลี่ยนความถี่',
-                ]);
-            }
-
-            $seriesId = (string) Str::uuid();
-        }
-
-        $this->assertHospitalAvailableForDates(
-            (int) $request->hospital_id,
-            array_column($occurrences, 'doc_date'),
-        );
-        $this->assertUniquePersonnelPerDateInBatch($occurrences);
-        $this->assertPersonnelAvailableForDates($request, array_column($occurrences, 'doc_date'));
-
-        $basePayload = $this->transactionPayloadFromRequest($request);
-        $created = [];
-        $anchorId = null;
-
-        DB::transaction(function () use (
-            $request, $occurrences, $seriesId, $basePayload, $repeatFrequency, $flexSchedule,
-            $repeatUntilDate, $hospital, $seriesService, &$created, &$anchorId
-        ) {
-            $this->syncHospitalCollectionScheduleStrictFromForm($request, $hospital);
-
-            foreach ($occurrences as $index => $occurrence) {
-                $row = array_merge($basePayload, [
-                    'doc_date' => $occurrence['doc_date'],
-                    'time_in' => $occurrence['time_in'],
-                    'time_out' => $occurrence['time_out'],
-                    'recurrence_series_id' => $seriesId,
-                    'recurrence_index' => $index,
-                    'recurrence_overridden' => false,
-                    'ref_transaction_id' => $index > 0 ? $anchorId : null,
-                ]);
-
-                $transaction = Transaction::create($row);
-                if ($index === 0) {
-                    $anchorId = $transaction->id;
-                }
-                $created[] = $transaction;
-
-                if ($index === 0 && $request->has('details') && is_array($request->details)) {
-                    foreach ($request->details as $detailIndex => $detail) {
-                        if (! empty($detail['waste_type_id']) && ! empty($detail['qr_id'])) {
-                            TransactionDtl::create([
-                                'transaction_id' => $transaction->id,
-                                'seq' => $detailIndex + 1,
-                                'waste_type_id' => $detail['waste_type_id'],
-                                'qr_id' => $detail['qr_id'],
-                                'tank_weight' => $detail['tank_weight'] ?? 0,
-                                'waste_weight' => $detail['waste_weight'] ?? 0,
-                                'tank_waste_weight' => ($detail['tank_weight'] ?? 0) + ($detail['waste_weight'] ?? 0),
-                                'is_scan' => $detail['is_scan'] ?? 'N',
-                                'update_by' => auth()->id(),
-                            ]);
-                        }
-                    }
-                }
-            }
-
-            if ($seriesId && $repeatFrequency && $repeatUntilDate && $anchorId) {
-                $seriesService->createMetadata(
-                    $seriesId,
-                    (int) $request->hospital_id,
-                    (int) $request->factory_id,
-                    (int) $request->route_parent_zone_id,
-                    $repeatFrequency,
-                    $flexSchedule,
-                    $request->date('doc_date'),
-                    $repeatUntilDate,
-                    count($occurrences),
-                    (int) $anchorId,
-                    (int) auth()->id(),
-                );
-            }
-        });
-
-        $tankService = app(TransactionTankService::class);
-        $personnelService = app(TransactionPersonnelService::class);
-        $personnelPayload = TransactionPersonnelPayload::fromRequest($request);
-        $wasteTypeId = (int) $request->waste_type_id;
-        foreach ($created as $tx) {
-            $tankService->afterSave($tx, null, $wasteTypeId);
-            $personnelService->afterSave($tx, $personnelPayload);
-        }
+        $created = $result['transactions'];
+        $hospital = $result['hospital'];
+        $seriesId = $result['series_id'];
+        $occurrences = $result['occurrences'];
 
         $transaction = $created[0];
         $factory = Factory::find($transaction->factory_id);
@@ -468,7 +314,7 @@ class TransactionController extends Controller
             ? "สร้างรายการล่วงหน้า {$count} รายการ (ชุดเดียวกัน) เรียบร้อยแล้ว"
             : 'เพิ่มรายการเรียบร้อยแล้ว';
 
-        app(\App\Services\NotificationDispatcherService::class)->dispatch(
+        app(NotificationDispatcherService::class)->dispatch(
             'transaction_created',
             $count > 1 ? 'สร้างรายการล่วงหน้าหลายรอบ' : 'รายการใหม่ถูกสร้าง',
             $count > 1
@@ -492,23 +338,6 @@ class TransactionController extends Controller
         );
     }
 
-    private function lockTransactionHospitalOnEdit(Request $request, Transaction $transaction): void
-    {
-        $request->merge(['hospital_id' => $transaction->hospital_id]);
-    }
-
-    private function syncHospitalCollectionScheduleStrictFromForm(Request $request, Hospital $hospital): void
-    {
-        if ($hospital->collection_schedule_strict || ! $request->boolean('collection_schedule_strict')) {
-            return;
-        }
-
-        $hospital->update([
-            'collection_schedule_strict' => true,
-            'update_by' => auth()->id(),
-        ]);
-    }
-
     /**
      * @return array<int, string>
      */
@@ -522,74 +351,6 @@ class TransactionController extends Controller
             'hospitals.collection-jobs',
             'hospitals.show',
         ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function transactionPayloadFromRequest(Request $request): array
-    {
-        $payload = [
-            'ref_no' => null,
-            'hospital_id' => $request->hospital_id,
-            'route_parent_zone_id' => $request->route_parent_zone_id,
-            'factory_id' => $request->factory_id,
-            'driver_id' => $request->driver_id,
-            'car_id' => Car::resolveTransactionCarId($request->input('car_id')),
-            'waste_type_id' => $request->waste_type_id,
-            'note' => $request->note,
-            'created_by' => auth()->id(),
-            'time_in' => $request->time_in,
-            'time_out' => $request->time_out,
-            'tankcar' => $request->tankcar,
-            'qty' => $request->qty ?? 0,
-            'plan_id' => $request->plan_id,
-            'plan_group' => $request->plan_group,
-            'contract_id' => $request->contract_id,
-            'tn_contract_id' => $request->tn_contract_id,
-        ];
-
-        if (SchemaCache::hasColumn('tb_transaction', 'allow_portal_defer')) {
-            $allowDefer = $request->boolean('allow_portal_defer');
-            $payload['allow_portal_defer'] = $allowDefer ? 1 : 0;
-            if ($allowDefer) {
-                $payload['allow_portal_defer_by'] = auth()->id();
-                $payload['allow_portal_defer_at'] = now();
-            } else {
-                $payload['allow_portal_defer_by'] = null;
-                $payload['allow_portal_defer_at'] = null;
-            }
-        }
-
-        if (Transaction::hasTripNoColumn()) {
-            $payload['trip_no'] = Transaction::normalizeTripNo(
-                $request->input('trip_no', Transaction::TRIP_NO_MIN)
-            );
-        }
-
-        return $payload;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function transactionUpdatePayloadFromRequest(Request $request): array
-    {
-        $payload = array_merge($this->transactionPayloadFromRequest($request), [
-            'doc_date' => $request->doc_date,
-            'time_in' => $request->time_in,
-            'time_out' => $request->time_out,
-            'tankcar' => $request->tankcar,
-            'qty' => $request->qty ?? 0,
-            'plan_id' => $request->plan_id,
-            'plan_group' => $request->plan_group,
-            'contract_id' => $request->contract_id,
-            'tn_contract_id' => $request->tn_contract_id,
-        ]);
-
-        unset($payload['ref_no'], $payload['created_by']);
-
-        return $payload;
     }
 
     /**
@@ -632,7 +393,7 @@ class TransactionController extends Controller
 
         if ($model instanceof Transaction) {
             TransactionShowParentZoneHydrator::hydrate($model);
-            $weighComplete = \App\Support\FactoryVisitWeighing::completeTransactionIdSet([(int) $model->id]);
+            $weighComplete = FactoryVisitWeighing::completeTransactionIdSet([(int) $model->id]);
             $model->factory_weighing_complete = isset($weighComplete[(int) $model->id]);
         }
 
@@ -784,140 +545,24 @@ class TransactionController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Transaction $transaction, TransactionSeriesUpdateService $seriesUpdate)
+    public function update(UpdateTransactionRequest $request, Transaction $transaction, UpdateTransaction $updateTransaction)
     {
-        if (! TransactionEditEligibility::canEdit($transaction)) {
-            throw ValidationException::withMessages([
-                'edit' => TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถแก้ไขรายการนี้ได้',
-            ]);
-        }
-
-        $this->lockTransactionHospitalOnEdit($request, $transaction);
-
-        $request->validate([
-            'doc_date' => 'required|date|after_or_equal:today',
-            'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
-            'hospital_id' => 'required|exists:tb_hospital,id',
-            'factory_id' => 'required|exists:tb_factory,id',
-            'driver_id' => 'required|exists:tb_user,id',
-            'waste_type_id' => 'required|exists:tb_waste_type,id',
-            'tankcar' => 'required|in:N,Y,X',
-            'time_in' => 'required|date_format:H:i',
-            'time_out' => 'nullable|date_format:H:i',
-            'qty' => 'nullable|integer|min:0',
-            'note' => 'nullable|string|max:255',
-            'plan_id' => 'nullable|integer',
-            'plan_group' => 'nullable|string|max:20',
-            'contract_id' => 'nullable|integer',
-            'tn_contract_id' => 'nullable|integer',
-            'edit_scope' => 'nullable|in:single,this_and_following',
-            'collection_schedule_strict' => ['nullable', 'boolean'],
-            'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
-            'allow_portal_defer' => 'nullable|boolean',
-        ]);
-
-        $this->assertRouteHospitalAndFactory(
-            (int) $request->route_parent_zone_id,
-            (int) $request->hospital_id,
-            (int) $request->factory_id
-        );
-        $this->assertHospitalAvailableForDates(
-            (int) $request->hospital_id,
-            [$request->date('doc_date')->toDateString()],
-            (int) $transaction->id,
-        );
-        if ($request->filled('car_id') && (int) $request->car_id > 0) {
-            $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
-        }
-        $this->assertDistinctWorkerSlots($request);
-        $this->assertDailyCrewConsistency($request, (int) $transaction->id);
-        $this->assertPersonnelAvailableForDates(
-            $request,
-            [$request->date('doc_date')->toDateString()],
-            $this->excludeTransactionIdsForPersonnelCheck($request, $transaction),
-        );
-        $this->assertPersonnelOnRequestRoute($request);
-
-        $scope = (string) $request->input('edit_scope', 'single');
-        $payload = $this->transactionUpdatePayloadFromRequest($request);
-        $hospital = Hospital::query()
-            ->select('id', 'collection_schedule_strict')
-            ->findOrFail((int) $request->hospital_id);
-        $this->syncHospitalCollectionScheduleStrictFromForm($request, $hospital);
-        $result = $seriesUpdate->apply(
-            $transaction,
-            $scope,
-            array_merge($payload, TransactionPersonnelPayload::fromRequest($request)),
-            (int) auth()->id(),
-        );
-
-        app(TransactionTankService::class)->afterSave(
-            $transaction->fresh(),
-            null,
-            (int) $request->waste_type_id,
-        );
-
-        if ($result['updated_count'] === 0) {
-            throw ValidationException::withMessages([
-                'edit_scope' => 'ไม่มีรายการที่แก้ไขได้ในขอบเขตที่เลือก',
-            ]);
-        }
-
-        $message = $result['updated_count'] > 1
-            ? "อัปเดต {$result['updated_count']} รายการในชุดล่วงหน้าเรียบร้อยแล้ว"
-            : 'อัปเดตรายการเรียบร้อยแล้ว';
-
-        if ($result['skipped_count'] > 0) {
-            $message .= " (ข้าม {$result['skipped_count']} รายการที่แก้ไขไม่ได้)";
-        }
+        $result = $updateTransaction->handle($request, $transaction);
 
         return $this->redirectAfterFormSave(
             $request,
             $this->transactionFormReturnRoutes(),
-            $this->relativeRoute('transactions.show', $transaction->fresh()),
-            $message
+            $this->relativeRoute('transactions.show', $result['transaction']),
+            $result['message']
         );
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Request $request, Transaction $transaction, TransactionSeriesUpdateService $seriesUpdate): RedirectResponse|JsonResponse
+    public function destroy(DeleteTransactionRequest $request, Transaction $transaction, DestroyTransaction $destroyTransaction): RedirectResponse|JsonResponse
     {
-        $scope = $this->normalizeDeleteScope((string) $request->input('delete_scope', 'single'), $transaction);
-
-        if ($scope !== 'entire_series' && ! TransactionEditEligibility::canDelete($transaction)) {
-            $message = TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถลบรายการนี้ได้';
-
-            if ($request->expectsJson()) {
-                return response()->json(['message' => $message], 422);
-            }
-
-            return redirect()
-                ->back()
-                ->with('error', $message);
-        }
-
-        $targets = TransactionEditEligibility::seriesCandidates($transaction, $scope);
-        $result = $seriesUpdate->deleteTargets($targets);
-
-        if ($result['deleted_count'] === 0) {
-            $message = 'ไม่มีรายการที่ลบได้ในขอบเขตที่เลือก';
-
-            if ($request->expectsJson()) {
-                return response()->json(['message' => $message], 422);
-            }
-
-            return redirect()->back()->with('error', $message);
-        }
-
-        $message = $result['deleted_count'] > 1
-            ? "ลบ {$result['deleted_count']} รายการในชุดล่วงหน้าเรียบร้อยแล้ว"
-            : 'ลบรายการเรียบร้อยแล้ว';
-
-        if ($result['skipped_count'] > 0) {
-            $message .= " (ข้าม {$result['skipped_count']} รายการที่ลบไม่ได้)";
-        }
+        $result = $destroyTransaction->handle($request, $transaction);
 
         return $this->respondAfterListMutation(
             $request,
@@ -925,7 +570,7 @@ class TransactionController extends Controller
             self::LIST_SESSION_KEY,
             self::LIST_QUERY_KEYS,
             'success',
-            $message
+            $result['message']
         );
     }
 
@@ -953,13 +598,13 @@ class TransactionController extends Controller
         $transaction->loadMissing('hospital');
         $nextHospitalId = $transaction->next_hospital_id ?? $transaction->hospital_id;
 
-        $channelSettings = app(\App\Services\ChannelSettingsService::class);
+        $channelSettings = app(ChannelSettingsService::class);
         $testLat = $channelSettings->get('line', 'web_test_driver_lat');
         $testLng = $channelSettings->get('line', 'web_test_driver_lng');
         $driverLat = is_numeric($testLat) ? (float) $testLat : null;
         $driverLng = is_numeric($testLng) ? (float) $testLng : null;
 
-        $lineService = app(\App\Services\LineCollectionNotificationService::class);
+        $lineService = app(LineCollectionNotificationService::class);
         $result = $lineService->startDeparture(
             $transaction,
             $nextHospitalId ? (int) $nextHospitalId : null,
@@ -1026,7 +671,7 @@ class TransactionController extends Controller
             );
         }
 
-        $result = app(\App\Services\TransactionCollectionStatusService::class)->checkIn(
+        $result = app(TransactionCollectionStatusService::class)->checkIn(
             $transaction,
             null,
             null,
@@ -1094,11 +739,11 @@ class TransactionController extends Controller
             ]];
         }
 
-        $result = app(\App\Services\TransactionCollectionStatusService::class)->checkOutHospital(
+        $result = app(TransactionCollectionStatusService::class)->checkOutHospital(
             $transaction,
             auth()->id(),
             $detailRows,
-            bypassFieldRequirements: \App\Support\TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user()),
+            bypassFieldRequirements: TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user()),
         );
 
         $message = $result['fnsuccess'] === 'true'
@@ -1142,7 +787,7 @@ class TransactionController extends Controller
             }
         }
 
-        $result = app(\App\Services\TransactionCollectionStatusService::class)->completeAtFactory(
+        $result = app(TransactionCollectionStatusService::class)->completeAtFactory(
             $transaction,
             auth()->id(),
             $detailRows,
@@ -1243,7 +888,7 @@ class TransactionController extends Controller
         $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
 
         $user = auth()->user();
-        if (! $user || ! \App\Support\BacklogResolutionPolicy::canResolve($user)) {
+        if (! $user || ! BacklogResolutionPolicy::canResolve($user)) {
             return $this->respondAfterListMutation(
                 $request,
                 'transactions.index',
@@ -1316,273 +961,94 @@ class TransactionController extends Controller
     /**
      * Request edit approval
      */
-    public function requestEdit(Request $request, Transaction $transaction)
+    public function requestEdit(RequestTransactionEditRequest $request, Transaction $transaction, RequestTransactionEdit $action)
     {
-        $request->validate([
-            'reason' => 'required|string|max:500',
-        ]);
-
-        $transaction->update([
-            'request_edit_by' => auth()->id(),
-            'note' => $request->reason,
-        ]);
-
-        app(TransactionEditHistoryService::class)->recordRequestEdit(
-            $transaction,
-            (string) $request->reason,
-            (int) auth()->id(),
-        );
+        $result = $action->handle($request, $transaction);
 
         return $this->redirectBackOrTo(
             $request,
             ['transactions.index', 'transactions.show', 'transactions.edit'],
-            $this->relativeRoute('transactions.show', $transaction),
-            'ส่งคำขอแก้ไขข้อมูลเรียบร้อยแล้ว'
+            $this->relativeRoute('transactions.show', $result['transaction']),
+            $result['message']
         );
     }
 
     /**
      * Approve edit request
      */
-    public function approveEdit(Request $request, Transaction $transaction)
+    public function approveEdit(ApproveTransactionEditRequest $request, Transaction $transaction, ApproveTransactionEdit $action)
     {
-        $request->validate([
-            'approve_note' => 'nullable|string|max:500',
-        ]);
-
-        $transaction->update([
-            'approve_edit_by' => auth()->id(),
-            'note' => $request->approve_note ?? $transaction->note,
-        ]);
-
-        app(TransactionEditHistoryService::class)->recordApproveEdit(
-            $transaction,
-            (int) auth()->id(),
-            $request->approve_note,
-        );
+        $result = $action->handle($request, $transaction);
 
         return $this->redirectBackOrTo(
             $request,
             ['transactions.index', 'transactions.show', 'transactions.edit'],
-            $this->relativeRoute('transactions.show', $transaction),
-            'อนุมัติการแก้ไขข้อมูลเรียบร้อยแล้ว'
+            $this->relativeRoute('transactions.show', $result['transaction']),
+            $result['message']
         );
     }
 
     /**
      * Complete edit
      */
-    public function completeEdit(Request $request, Transaction $transaction)
+    public function completeEdit(CompleteTransactionEditRequest $request, Transaction $transaction, CompleteTransactionEdit $action)
     {
-        $this->lockTransactionHospitalOnEdit($request, $transaction);
-
-        $request->validate([
-            'doc_date' => 'required|date|after_or_equal:today',
-            'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
-            'hospital_id' => 'required|exists:tb_hospital,id',
-            'factory_id' => 'required|exists:tb_factory,id',
-            'driver_id' => 'required|exists:tb_user,id',
-            'waste_type_id' => 'required|exists:tb_waste_type,id',
-            'tankcar' => 'required|in:N,Y,X',
-            'time_in' => 'required|date_format:H:i',
-            'time_out' => 'nullable|date_format:H:i',
-            'qty' => 'nullable|integer|min:0',
-            'note' => 'nullable|string|max:255',
-            'plan_id' => 'nullable|integer',
-            'plan_group' => 'nullable|string|max:20',
-            'contract_id' => 'nullable|integer',
-            'tn_contract_id' => 'nullable|integer',
-            'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
-        ]);
-
-        $this->assertRouteHospitalAndFactory(
-            (int) $request->route_parent_zone_id,
-            (int) $request->hospital_id,
-            (int) $request->factory_id
-        );
-        $this->assertDailyCrewConsistency($request, (int) $transaction->id);
-
-        $beforeState = app(TransactionEditHistoryService::class)->captureState($transaction);
-
-        $transaction->update(array_merge(
-            $this->transactionUpdatePayloadFromRequest($request),
-            [
-                'edit_by' => auth()->id(),
-                'update_by' => auth()->id(),
-            ],
-        ));
-
-        $fresh = $transaction->fresh();
-        app(TransactionTankService::class)->afterSave(
-            $fresh,
-            null,
-            (int) $request->waste_type_id,
-        );
-        app(TransactionPersonnelService::class)->afterSave($fresh, TransactionPersonnelPayload::fromRequest($request));
-
-        app(TransactionEditHistoryService::class)->recordChange(
-            $beforeState,
-            $fresh,
-            (int) auth()->id(),
-            'single',
-        );
+        $result = $action->handle($request, $transaction);
 
         return $this->redirectAfterFormSave(
             $request,
             ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
-            $this->relativeRoute('transactions.show', $transaction),
-            'แก้ไขข้อมูลเรียบร้อยแล้ว'
+            $this->relativeRoute('transactions.show', $result['transaction']),
+            $result['message']
         );
     }
 
     /**
      * Add transaction detail
      */
-    public function addDetail(Request $request, Transaction $transaction)
+    public function addDetail(StoreTransactionDetailRequest $request, Transaction $transaction, AddTransactionDetail $addDetail)
     {
-        $weightMax = TransactionDtl::WEIGHT_MAX_KG;
-        $request->validate([
-            'waste_type_id' => 'required|exists:tb_waste_type,id',
-            'qr_id' => 'required|integer',
-            'tank_weight' => 'required|numeric|min:0|max:'.$weightMax,
-            'waste_weight' => 'required|numeric|min:0|max:'.$weightMax,
-        ]);
-
-        $history = app(TransactionEditHistoryService::class);
-        $before = $history->sumDetailWeights($transaction);
-
-        $detail = TransactionDtl::create([
-            'transaction_id' => $transaction->id,
-            'seq' => $transaction->details()->count() + 1,
-            'waste_type_id' => $request->waste_type_id,
-            'qr_id' => $request->qr_id,
-            'tank_weight' => $request->tank_weight,
-            'waste_weight' => $request->waste_weight,
-            'tank_waste_weight' => $request->tank_weight + $request->waste_weight,
-            'is_scan' => 'N',
-            'update_by' => auth()->id(),
-        ]);
-
-        $transaction->unsetRelation('details');
-        $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
-        $history->recordWeightEdit(
-            $transaction,
-            $before,
-            $after,
-            (int) auth()->id(),
-        );
+        $result = $addDetail->handle($request, $transaction);
 
         return response()->json([
             'success' => true,
-            'detail' => $detail,
-            'message' => 'เพิ่มรายละเอียดเรียบร้อยแล้ว'
+            'detail' => $result['detail'],
+            'message' => $result['message'],
         ]);
     }
 
     /**
      * Update transaction detail
      */
-    public function updateDetail(Request $request, Transaction $transaction, TransactionDtl $detail)
-    {
-        $weightMax = TransactionDtl::WEIGHT_MAX_KG;
-        $request->validate([
-            'waste_type_id' => 'required|exists:tb_waste_type,id',
-            'qr_id' => 'required|integer',
-            'tank_weight' => 'required|numeric|min:0|max:'.$weightMax,
-            'waste_weight' => 'required|numeric|min:0|max:'.$weightMax,
-            'is_scan' => 'nullable|in:Y,N',
-        ]);
-
-        $history = app(TransactionEditHistoryService::class);
-        $before = $history->sumDetailWeights($transaction);
-        $oldWaste = round((float) $detail->waste_weight, 2);
-        $oldTank = round((float) $detail->tank_weight, 2);
-        $oldGross = round((float) $detail->tank_waste_weight, 2);
-
-        $detail->update([
-            'waste_type_id' => $request->waste_type_id,
-            'qr_id' => $request->qr_id,
-            'tank_weight' => $request->tank_weight,
-            'waste_weight' => $request->waste_weight,
-            'tank_waste_weight' => $request->tank_weight + $request->waste_weight,
-            'is_scan' => $request->is_scan ?? 'N',
-            'update_by' => auth()->id(),
-        ]);
-
-        $transaction->unsetRelation('details');
-        $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
-        $newWaste = round((float) $request->waste_weight, 2);
-        $newTank = round((float) $request->tank_weight, 2);
-        $newGross = round($newTank + $newWaste, 2);
-        $extra = [];
-        if (abs($oldWaste - $newWaste) >= 0.001) {
-            $extra[] = [
-                'field' => 'detail_waste_'.$detail->id,
-                'label' => 'น้ำหนักขยะ (รายการย่อย #'.($detail->seq ?? $detail->id).')',
-                'from' => number_format($oldWaste, 2, '.', '').' กก.',
-                'to' => number_format($newWaste, 2, '.', '').' กก.',
-            ];
-        }
-        if (abs($oldTank - $newTank) >= 0.001) {
-            $extra[] = [
-                'field' => 'detail_tank_'.$detail->id,
-                'label' => 'น้ำหนักถัง (รายการย่อย #'.($detail->seq ?? $detail->id).')',
-                'from' => number_format($oldTank, 2, '.', '').' กก.',
-                'to' => number_format($newTank, 2, '.', '').' กก.',
-            ];
-        }
-        if ($extra === [] && abs($oldGross - $newGross) >= 0.001) {
-            $extra[] = [
-                'field' => 'detail_gross_'.$detail->id,
-                'label' => 'น้ำหนักรวม (รายการย่อย #'.($detail->seq ?? $detail->id).')',
-                'from' => number_format($oldGross, 2, '.', '').' กก.',
-                'to' => number_format($newGross, 2, '.', '').' กก.',
-            ];
-        }
-
-        $history->recordWeightEdit(
-            $transaction,
-            $before,
-            $after,
-            (int) auth()->id(),
-            extraChanges: $extra,
-        );
+    public function updateDetail(
+        UpdateTransactionDetailRequest $request,
+        Transaction $transaction,
+        TransactionDtl $detail,
+        UpdateTransactionDetail $updateDetail,
+    ) {
+        $result = $updateDetail->handle($request, $transaction, $detail);
 
         return response()->json([
             'success' => true,
-            'detail' => $detail,
-            'message' => 'อัปเดตรายละเอียดเรียบร้อยแล้ว'
+            'detail' => $result['detail'],
+            'message' => $result['message'],
         ]);
     }
 
     /**
      * Delete transaction detail
      */
-    public function deleteDetail(Transaction $transaction, TransactionDtl $detail)
-    {
-        $history = app(TransactionEditHistoryService::class);
-        $before = $history->sumDetailWeights($transaction);
-
-        $detail->update(['delete_at' => now()]);
-
-        $transaction->unsetRelation('details');
-        $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
-        $history->recordWeightEdit(
-            $transaction,
-            $before,
-            $after,
-            (int) auth()->id(),
-            extraChanges: [[
-                'field' => 'detail_delete_'.$detail->id,
-                'label' => 'ลบรายละเอียด #'.($detail->seq ?? $detail->id),
-                'from' => number_format((float) $detail->waste_weight, 2, '.', '').' กก.',
-                'to' => '—',
-            ]],
-        );
+    public function deleteDetail(
+        DeleteTransactionDetailRequest $request,
+        Transaction $transaction,
+        TransactionDtl $detail,
+        DeleteTransactionDetail $deleteDetail,
+    ) {
+        $result = $deleteDetail->handle($transaction, $detail);
 
         return response()->json([
             'success' => true,
-            'message' => 'ลบรายละเอียดเรียบร้อยแล้ว'
+            'message' => $result['message'],
         ]);
     }
 
@@ -1599,7 +1065,7 @@ class TransactionController extends Controller
             'chk_address' => 'nullable|string',
         ]);
 
-        $signature = \App\Models\TransactionSign::create([
+        $signature = TransactionSign::create([
             'transaction_id' => $transaction->id,
             'seq' => $transaction->signatures()->count() + 1,
             'sign_image' => $request->sign_image,
@@ -1613,7 +1079,7 @@ class TransactionController extends Controller
         return response()->json([
             'success' => true,
             'signature' => $signature,
-            'message' => 'เพิ่มลายเซ็นต์เรียบร้อยแล้ว'
+            'message' => 'เพิ่มลายเซ็นต์เรียบร้อยแล้ว',
         ]);
     }
 
@@ -1643,7 +1109,7 @@ class TransactionController extends Controller
     }
 
     /**
-     * @return array{hospitals: \Illuminate\Support\Collection, parentZoneRoutes: \Illuminate\Support\Collection}
+     * @return array{hospitals: Collection, parentZoneRoutes: Collection}
      */
     private function transactionsFormLookups(): array
     {
@@ -1730,64 +1196,16 @@ class TransactionController extends Controller
         ];
     }
 
-    private function assertRouteIsWorkLine(int $routeParentZoneId): void
-    {
-        $this->assertRouteHospitalAndFactory($routeParentZoneId, 0, 0);
-    }
-
-    private function assertHospitalMatchesRoute(int $routeParentZoneId, int $hospitalId): void
-    {
-        $this->assertRouteHospitalAndFactory($routeParentZoneId, $hospitalId, 0);
-    }
-
     /**
      * โหลดสายงาน + รพ. ครั้งเดียว แล้วตรวจโรงกำจัด (ข้ามข้อที่ id = 0)
      */
     private function assertRouteHospitalAndFactory(int $routeParentZoneId, int $hospitalId, int $factoryId): void
     {
-        $route = ParentZone::query()->active()->with('hospitalTypes')->find($routeParentZoneId);
-        if (! $route || ! $route->isRoute()) {
-            throw ValidationException::withMessages([
-                'route_parent_zone_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค) ไม่ใช่เฉพาะภูมิภาค',
-            ]);
-        }
-
-        if ($hospitalId < 1) {
-            return;
-        }
-
-        $hospital = Hospital::query()->active()->find($hospitalId);
-        if (! $hospital) {
-            return;
-        }
-        if (! $route->matchesHospital($hospital)) {
-            throw ValidationException::withMessages([
-                'hospital_id' => $route->isAllRegionsRoute()
-                    ? 'โรงพยาบาลที่เลือกไม่อยู่ในประเภทที่สายงานนี้รองรับ'
-                    : 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานหรือภูมิภาคของสายนี้',
-            ]);
-        }
-
-        if ($factoryId < 1) {
-            return;
-        }
-
-        if (! Factory::query()->active()->whereKey($factoryId)->exists()) {
-            return;
-        }
-
-        $contractFactoryIds = $this->linkedFactoryIdsForHospital($hospitalId);
-        $service = app(TransactionFactorySelectionService::class);
-
-        if (! $service->factoryIsAllowed($route, $hospital, $contractFactoryIds, $factoryId)) {
-            throw ValidationException::withMessages([
-                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในรายการที่อนุญาตสำหรับโรงพยาบาลและสายงานนี้',
-            ]);
-        }
+        $this->writeGuard->assertRouteHospitalAndFactory($routeParentZoneId, $hospitalId, $factoryId);
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     * @return Collection<int, array<string, mixed>>
      */
     private function usersForTransactionForm()
     {
@@ -1808,7 +1226,7 @@ class TransactionController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     * @return Collection<int, array<string, mixed>>
      */
     private function carsForTransactionForm()
     {
@@ -1826,57 +1244,12 @@ class TransactionController extends Controller
 
     private function assertDistinctWorkerSlots(Request $request): void
     {
-        $seen = [];
-        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
-            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
-            if ($workerId < 1) {
-                continue;
-            }
-            if (isset($seen[$workerId])) {
-                throw ValidationException::withMessages([
-                    'worker_id'.$workerSlot => 'พนักงานเก็บขนต่อช่องต้องไม่ซ้ำกัน',
-                ]);
-            }
-            $seen[$workerId] = $workerSlot;
-        }
+        $this->writeGuard->assertDistinctWorkerSlots($request);
     }
 
     private function assertDailyCrewConsistency(Request $request, ?int $excludeTransactionId = null): void
     {
-        $driverId = (int) $request->input('driver_id', 0);
-        $docDateRaw = $request->input('doc_date');
-        if ($driverId <= 0 || ! $docDateRaw) {
-            return;
-        }
-
-        $docDate = \Carbon\Carbon::parse($docDateRaw)->toDateString();
-        $tripNo = Transaction::normalizeTripNo($request->input('trip_no', Transaction::TRIP_NO_MIN));
-        $service = app(TransactionDailyCrewService::class);
-        $crew = $service->resolve($driverId, $docDate, $excludeTransactionId, $tripNo);
-        $submittedWorkers = $service->submittedWorkerIdsFromRequest($request);
-        $carId = (int) $request->input('car_id', 0);
-
-        if ($crew !== null) {
-            if (! $service->workersMatch($crew['workers'], $submittedWorkers)) {
-                throw ValidationException::withMessages([
-                    'worker_id1' => 'ชุดพนักงานเก็บขนต้องตรงกับรายการแรกของเที่ยวที่ '.$tripNo.' (รายการ #'.$crew['source_transaction_id'].')',
-                ]);
-            }
-
-            $lockedCarId = $crew['car_id'];
-            if ($lockedCarId !== null && $lockedCarId > 0 && $carId !== $lockedCarId) {
-                throw ValidationException::withMessages([
-                    'car_id' => 'รถต้องตรงกับรายการแรกของเที่ยวที่ '.$tripNo.' ('.($crew['car_no'] ?? $lockedCarId).')',
-                ]);
-            }
-        } elseif ($carId > 0) {
-            $blocked = $service->carIdsBlockedForDate($docDate, $excludeTransactionId, $driverId);
-            if (in_array($carId, $blocked, true)) {
-                throw ValidationException::withMessages([
-                    'car_id' => 'รถคันนี้ถูกใช้งานโดยคนขับอื่นในวันนี้แล้ว',
-                ]);
-            }
-        }
+        $this->writeGuard->assertDailyCrewConsistency($request, $excludeTransactionId);
     }
 
     /**
@@ -1884,22 +1257,7 @@ class TransactionController extends Controller
      */
     private function assertHospitalAvailableForDates(int $hospitalId, array $docDates, ?int $excludeTransactionId = null): void
     {
-        if ($hospitalId <= 0 || $docDates === []) {
-            return;
-        }
-
-        $service = app(TransactionDailyHospitalBlockService::class);
-
-        foreach ($docDates as $docDate) {
-            if (! is_string($docDate) || trim($docDate) === '') {
-                continue;
-            }
-            if ($service->hospitalHasActiveJobOnDate($hospitalId, $docDate, $excludeTransactionId)) {
-                throw ValidationException::withMessages([
-                    'hospital_id' => 'โรงพยาบาลนี้มีรายการเก็บขนในวันที่ '.\Carbon\Carbon::parse($docDate)->format('d/m/Y').' แล้ว',
-                ]);
-            }
-        }
+        $this->writeGuard->assertHospitalAvailableForDates($hospitalId, $docDates, $excludeTransactionId);
     }
 
     /**
@@ -1907,12 +1265,7 @@ class TransactionController extends Controller
      */
     private function assertUniquePersonnelPerDateInBatch(array $occurrences): void
     {
-        $dates = array_column($occurrences, 'doc_date');
-        if (count($dates) !== count(array_unique($dates))) {
-            throw ValidationException::withMessages([
-                'doc_date' => 'ไม่สามารถสร้างหลายรายการในวันเดียวกันพร้อมกันได้ — แยกบันทึกทีละรายการ',
-            ]);
-        }
+        $this->writeGuard->assertUniquePersonnelPerDateInBatch($occurrences);
     }
 
     /**
@@ -1924,93 +1277,7 @@ class TransactionController extends Controller
         array $docDates,
         array $excludeTransactionIds = [],
     ): void {
-        $driverId = (int) $request->input('driver_id', 0);
-        $workerIds = [];
-        foreach ([1, 2, 3, 4, 5] as $slot) {
-            $workerId = (int) $request->input('worker_id'.$slot, 0);
-            if ($workerId > 0) {
-                $workerIds[] = $workerId;
-            }
-        }
-
-        $userIds = array_values(array_unique(array_filter([$driverId, ...$workerIds], fn (int $id) => $id > 0)));
-        if ($userIds === []) {
-            return;
-        }
-
-        $names = User::query()
-            ->whereIn('id', $userIds)
-            ->get(['id', 'full_name', 'uname'])
-            ->keyBy('id');
-
-        $service = app(TransactionDailyPersonnelBlockService::class);
-        $uniqueDates = array_values(array_unique(array_filter(
-            $docDates,
-            fn ($d) => is_string($d) && trim($d) !== '',
-        )));
-
-        foreach ($uniqueDates as $docDate) {
-            foreach ($userIds as $userId) {
-                $conflict = $service->findConflict($userId, $docDate, $excludeTransactionIds);
-                if ($conflict === null) {
-                    continue;
-                }
-
-                // คนขับคนเดิม / พนักงานในทีมเดิม — หลายรายการต่อวันได้ (รถ/ชุดทีมบังคับที่ assertDailyCrewConsistency)
-                if ($service->isReusableOnSameCrew($conflict, $driverId, $userId)) {
-                    continue;
-                }
-
-                $user = $names->get($userId);
-                $displayName = trim((string) ($user?->full_name ?: $user?->uname ?: $userId));
-                $dateLabel = Carbon::parse($docDate)->format('d/m/Y');
-                $field = $userId === $driverId ? 'driver_id' : 'worker_id1';
-                foreach ([1, 2, 3, 4, 5] as $slot) {
-                    if ((int) $request->input('worker_id'.$slot, 0) === $userId) {
-                        $field = 'worker_id'.$slot;
-                        break;
-                    }
-                }
-
-                throw ValidationException::withMessages([
-                    $field => "{$displayName} ถูกมอบหมายแล้วในรายการ {$conflict['ref_display']} วันที่ {$dateLabel} ({$conflict['role_label']})",
-                ]);
-            }
-        }
-    }
-
-    private function normalizeDeleteScope(string $scope, Transaction $transaction): string
-    {
-        $validScopes = ['single', 'this_and_following', 'entire_series'];
-        if (! in_array($scope, $validScopes, true)) {
-            return 'single';
-        }
-
-        if (in_array($scope, ['this_and_following', 'entire_series'], true) && ! $transaction->recurrence_series_id) {
-            return 'single';
-        }
-
-        return $scope;
-    }
-
-    /**
-     * @return list<int>
-     */
-    private function excludeTransactionIdsForPersonnelCheck(Request $request, Transaction $transaction): array
-    {
-        $scope = (string) $request->input('edit_scope', 'single');
-        if ($scope === 'this_and_following') {
-            $partition = TransactionEditEligibility::partitionSeriesTargets($transaction, $scope);
-
-            return array_map(fn (Transaction $tx) => (int) $tx->id, $partition['will_update']);
-        }
-
-        return [(int) $transaction->id];
-    }
-
-    private function assertPersonnelMatchesRoute(int $routeParentZoneId, int $userId, string $field = 'driver_id'): void
-    {
-        $this->assertPersonnelMatchesRouteBatch($routeParentZoneId, [$field => $userId]);
+        $this->writeGuard->assertPersonnelAvailableForDates($request, $docDates, $excludeTransactionIds);
     }
 
     /**
@@ -2018,15 +1285,7 @@ class TransactionController extends Controller
      */
     private function assertPersonnelOnRequestRoute(Request $request): void
     {
-        $fields = ['driver_id' => (int) $request->input('driver_id', 0)];
-        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
-            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
-            if ($workerId > 0) {
-                $fields['worker_id'.$workerSlot] = $workerId;
-            }
-        }
-
-        $this->assertPersonnelMatchesRouteBatch((int) $request->route_parent_zone_id, $fields);
+        $this->writeGuard->assertPersonnelOnRequestRoute($request);
     }
 
     /**
@@ -2034,65 +1293,16 @@ class TransactionController extends Controller
      */
     private function assertPersonnelMatchesRouteBatch(int $routeParentZoneId, array $fieldToUserId): void
     {
-        $ids = array_values(array_unique(array_filter(
-            array_map('intval', $fieldToUserId),
-            fn (int $id) => $id > 0,
-        )));
-        if ($ids === []) {
-            return;
-        }
-
-        $users = User::query()
-            ->active()
-            ->with(['workRoutes:id'])
-            ->whereIn('id', $ids)
-            ->get()
-            ->keyBy('id');
-
-        foreach ($fieldToUserId as $field => $userId) {
-            $userId = (int) $userId;
-            if ($userId < 1) {
-                continue;
-            }
-            $user = $users->get($userId);
-            if (! $user) {
-                continue;
-            }
-            $routeIds = $user->workRouteIds();
-            if ($routeIds === []) {
-                throw ValidationException::withMessages([
-                    $field => 'บุคลากรที่เลือกยังไม่ได้ผูกสายงาน',
-                ]);
-            }
-            if (! in_array($routeParentZoneId, $routeIds, true)) {
-                throw ValidationException::withMessages([
-                    $field => 'บุคลากรที่เลือกไม่ได้อยู่ในสายงานนี้',
-                ]);
-            }
-        }
+        $this->writeGuard->assertPersonnelMatchesRouteBatch($routeParentZoneId, $fieldToUserId);
     }
 
     private function assertCarMatchesRoute(int $routeParentZoneId, int $carId): void
     {
-        $car = Car::query()->active()->find($carId);
-        if (! $car) {
-            return;
-        }
-        $routeIds = $car->workRouteIds();
-        if ($routeIds === []) {
-            throw ValidationException::withMessages([
-                'car_id' => 'รถคันที่เลือกยังไม่ได้ผูกสายงาน',
-            ]);
-        }
-        if (! in_array($routeParentZoneId, $routeIds, true)) {
-            throw ValidationException::withMessages([
-                'car_id' => 'รถคันที่เลือกไม่ได้อยู่ในสายงานนี้',
-            ]);
-        }
+        $this->writeGuard->assertCarMatchesRoute($routeParentZoneId, $carId);
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     * @return Collection<int, array<string, mixed>>
      */
     private function factoriesForTransactionForm()
     {
@@ -2114,7 +1324,7 @@ class TransactionController extends Controller
      */
     private function denyUnlessWebCollectionStatusAdmin(Transaction $transaction): ?RedirectResponse
     {
-        if (\App\Support\TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user())) {
+        if (TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user())) {
             return null;
         }
 
@@ -2131,7 +1341,7 @@ class TransactionController extends Controller
     private function denyUnlessWebFactoryCollectionAction(Transaction $transaction): ?RedirectResponse
     {
         $user = auth()->user();
-        if ($user && \App\Support\TransactionCollectionWebPolicy::canPerformFactoryActions($user, $transaction)) {
+        if ($user && TransactionCollectionWebPolicy::canPerformFactoryActions($user, $transaction)) {
             return null;
         }
 
@@ -2158,13 +1368,7 @@ class TransactionController extends Controller
      */
     private function factoryIdsLinkedToHospitals(): array
     {
-        $service = app(HospitalFactoryMappingService::class);
-        $linked = $service->contractFactoryIdsByHospital();
-        foreach ($service->defaultFactoryIdsByHospital() as $hospitalId => $factoryIds) {
-            $linked[$hospitalId] = $factoryIds;
-        }
-
-        return $linked;
+        return $this->writeGuard->factoryIdsLinkedToHospitals();
     }
 
     /**
@@ -2172,11 +1376,6 @@ class TransactionController extends Controller
      */
     private function linkedFactoryIdsForHospital(int $hospitalId): array
     {
-        return $this->factoryIdsLinkedToHospitals()[$hospitalId] ?? [];
-    }
-
-    private function assertFactoryMatchesRouteRegion(int $routeParentZoneId, int $hospitalId, int $factoryId): void
-    {
-        $this->assertRouteHospitalAndFactory($routeParentZoneId, $hospitalId, $factoryId);
+        return $this->writeGuard->linkedFactoryIdsForHospital($hospitalId);
     }
 }

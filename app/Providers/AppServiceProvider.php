@@ -2,30 +2,64 @@
 
 namespace App\Providers;
 
-use Illuminate\Pagination\Paginator;
-use Illuminate\Support\ServiceProvider;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\Gate;
 use App\Models\AuditLog;
+use App\Models\Car;
+use App\Models\Factory;
 use App\Models\FeedbackTicket;
-use App\Policies\FeedbackTicketPolicy;
+use App\Models\FeedbackTicketActivity;
 use App\Models\FeedbackTicketAttachment;
-use App\Policies\FeedbackTicketAttachmentPolicy;
+use App\Models\Hospital;
+use App\Models\HospitalLineRecipient;
+use App\Models\HospitalType;
+use App\Models\Inverter;
+use App\Models\LineMessageLog;
+use App\Models\LinePendingLink;
+use App\Models\MyUser;
+use App\Models\Notification;
+use App\Models\ParentZone;
+use App\Models\Printer;
+use App\Models\Scale;
+use App\Models\Supplier;
+use App\Models\TankQrcode;
+use App\Models\Transaction;
+use App\Models\User;
+use App\Models\WasteType;
 use App\Observers\AuditableModelObserver;
 use App\Observers\TransactionObserver;
-use App\Models\Transaction;
-use Illuminate\Database\Eloquent\Model;
+use App\Policies\CarPolicy;
+use App\Policies\FactoryPolicy;
+use App\Policies\FeedbackTicketAttachmentPolicy;
+use App\Policies\FeedbackTicketPolicy;
+use App\Policies\HospitalPolicy;
+use App\Policies\HospitalTypePolicy;
+use App\Policies\InverterPolicy;
+use App\Policies\ManagedUserPolicy;
+use App\Policies\ParentZonePolicy;
+use App\Policies\PrinterPolicy;
+use App\Policies\ScalePolicy;
+use App\Policies\SupplierPolicy;
+use App\Policies\TankQrcodePolicy;
+use App\Policies\TransactionPolicy;
+use App\Policies\WasteTypePolicy;
+use App\Services\AppSettingService;
+use App\Services\DeployInfoService;
+use App\Services\Mobile\MobileAppLoggingService;
 use App\Support\PortalSession;
+use App\View\Composers\PortalHeaderComposer;
+use Carbon\Carbon;
+use Fruitcake\LaravelDebugbar\Facades\Debugbar;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
-use App\Services\DeployInfoService;
-use App\View\Composers\PortalHeaderComposer;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,7 +68,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(\App\Services\AppSettingService::class);
+        $this->app->singleton(AppSettingService::class);
 
         // Fruitcake Debugbar: โดยค่าเริ่มจะปิดถ้า APP_ENV=production แม้ APP_DEBUG=true (ดู LaravelDebugbar::canBeEnabled).
         // บน staging ที่ใช้ APP_ENV=production ให้ตั้ง DEBUGBAR_ALLOW_ON_PRODUCTION=true ใน .env (ห้ามบน production จริง)
@@ -48,19 +82,32 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (! $this->app->runningInConsole() && class_exists(\Fruitcake\LaravelDebugbar\Facades\Debugbar::class)) {
+        if (! $this->app->runningInConsole() && class_exists(Debugbar::class)) {
             $request = request();
             if ($request && ($request->expectsJson() || $request->ajax())) {
-                \Fruitcake\LaravelDebugbar\Facades\Debugbar::disable();
+                Debugbar::disable();
             }
         }
 
         Gate::policy(FeedbackTicket::class, FeedbackTicketPolicy::class);
         Gate::policy(FeedbackTicketAttachment::class, FeedbackTicketAttachmentPolicy::class);
+        Gate::policy(Hospital::class, HospitalPolicy::class);
+        Gate::policy(HospitalType::class, HospitalTypePolicy::class);
+        Gate::policy(Transaction::class, TransactionPolicy::class);
+        Gate::policy(Factory::class, FactoryPolicy::class);
+        Gate::policy(User::class, ManagedUserPolicy::class);
+        Gate::policy(Car::class, CarPolicy::class);
+        Gate::policy(Supplier::class, SupplierPolicy::class);
+        Gate::policy(WasteType::class, WasteTypePolicy::class);
+        Gate::policy(ParentZone::class, ParentZonePolicy::class);
+        Gate::policy(TankQrcode::class, TankQrcodePolicy::class);
+        Gate::policy(Printer::class, PrinterPolicy::class);
+        Gate::policy(Scale::class, ScalePolicy::class);
+        Gate::policy(Inverter::class, InverterPolicy::class);
 
         // Set timezone for the application
         date_default_timezone_set(config('app.timezone'));
-        
+
         // Set timezone for Carbon
         Carbon::setLocale('th');
 
@@ -112,7 +159,7 @@ class AppServiceProvider extends ServiceProvider
 
     protected function shareDeployInfoWithLayouts(): void
     {
-        View::composer('layouts.app', function ($view): void {
+        $shareDeploy = function ($view): void {
             $user = auth()->user();
             $showDeployInfo = $user !== null && (
                 $user->isAdmin()
@@ -124,13 +171,19 @@ class AppServiceProvider extends ServiceProvider
             $view->with('deployInfo', $showDeployInfo
                 ? app(DeployInfoService::class)->snapshot()
                 : ['available' => false]);
-        });
+        };
+
+        View::composer([
+            'layouts.app',
+            'layouts.partials.authenticated-shell',
+            'components.layouts.app',
+        ], $shareDeploy);
     }
 
     protected function configureMobileAppLogging(): void
     {
         try {
-            app(\App\Services\Mobile\MobileAppLoggingService::class)->applyMonologRetention();
+            app(MobileAppLoggingService::class)->applyMonologRetention();
         } catch (\Throwable) {
             // DB อาจยังไม่พร้อมระหว่าง migrate / install
         }
@@ -217,15 +270,15 @@ class AppServiceProvider extends ServiceProvider
     {
         $exclude = [
             AuditLog::class,
-            \App\Models\MyUser::class,
-            \App\Models\User::class,
-            \App\Models\Car::class,
-            \App\Models\Notification::class,
+            MyUser::class,
+            User::class,
+            Car::class,
+            Notification::class,
             // LINE integration — หลีกเลี่ยง audit ซ้ำกับ HospitalLineRecipient (เช่น ลบผู้รับแล้วสร้าง pending กลับ)
-            \App\Models\LinePendingLink::class,
-            \App\Models\LineMessageLog::class,
-            \App\Models\HospitalLineRecipient::class,
-            \App\Models\FeedbackTicketActivity::class,
+            LinePendingLink::class,
+            LineMessageLog::class,
+            HospitalLineRecipient::class,
+            FeedbackTicketActivity::class,
         ];
 
         $modelsPath = app_path('Models');

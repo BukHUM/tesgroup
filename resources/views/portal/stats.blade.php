@@ -100,8 +100,8 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" />
+<x-csp-script>
 (function () {
     function hideSkeleton(canvas) {
         const wrap = canvas && canvas.closest('.portal-chart-wrap');
@@ -168,5 +168,5 @@
         hideSkeleton(scoreCtx);
     }
 })();
-</script>
+</x-csp-script>
 @endpush

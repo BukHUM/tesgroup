@@ -8,11 +8,20 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Records queries per request (non-production) so duplicate and slow queries are visible.
+ * Records queries per request so duplicate and slow queries are visible when enabled.
  * Registered in ProjectServiceProvider; used by Tests\Concerns\AssertsQueries.
  */
 final class QueryMonitor
 {
+    /** @var list<string> Table/name fragments skipped when reporting (framework noise). */
+    private const IGNORE_SQL_FRAGMENTS = [
+        'sessions',
+        'cache',
+        'cache_locks',
+        '`jobs`',
+        '"jobs"',
+    ];
+
     /** @var array<string, array{sql: string, count: int}> */
     private array $queries = [];
 
@@ -33,10 +42,15 @@ final class QueryMonitor
         }
     }
 
-    /** @return list<array{sql: string, count: int}> */
-    public function duplicates(): array
+    /**
+     * @return list<array{sql: string, count: int}>
+     */
+    public function duplicates(int $minCount = 2): array
     {
-        return array_values(array_filter($this->queries, fn (array $q): bool => $q['count'] > 1));
+        return array_values(array_filter(
+            $this->queries,
+            fn (array $q): bool => $q['count'] >= $minCount && ! $this->isIgnoredSql($q['sql'])
+        ));
     }
 
     public function total(): int
@@ -46,8 +60,11 @@ final class QueryMonitor
 
     public function reportAndReset(string $context): void
     {
-        if ($this->duplicates() !== []) {
-            Log::warning('Duplicate queries', ['context' => $context, 'queries' => $this->duplicates()]);
+        $minCount = max(2, (int) config('project.query_monitor.duplicate_min_count', 3));
+        $duplicates = $this->duplicates($minCount);
+
+        if ($duplicates !== []) {
+            Log::warning('Duplicate queries', ['context' => $context, 'queries' => $duplicates]);
         }
 
         $this->reset();
@@ -57,5 +74,18 @@ final class QueryMonitor
     {
         $this->queries = [];
         $this->total = 0;
+    }
+
+    private function isIgnoredSql(string $sql): bool
+    {
+        $normalized = strtolower($sql);
+
+        foreach (self::IGNORE_SQL_FRAGMENTS as $fragment) {
+            if (str_contains($normalized, strtolower($fragment))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

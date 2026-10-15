@@ -3,11 +3,11 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/flatpickr" />
 @php
     $txDayCrewExcludeId = isset($transaction) ? (int) $transaction->id : null;
 @endphp
-<script>
+<x-csp-script>
 const TX_WORKER_SLOT_COUNT = {{ (int) config('transaction.worker_form_slots', 3) }};
 const TX_DAY_CREW_LOOKUP_URL = @json(route('transactions.day-crew'));
 const TX_DAY_HOSPITALS_LOOKUP_URL = @json(route('transactions.day-hospitals'));
@@ -2557,7 +2557,7 @@ document.addEventListener('DOMContentLoaded', function() {
     fetchDayPersonnel();
     fetchDailyCrew();
 });
-</script>
+</x-csp-script>
 
 <style>
 /* Form sections: lift stacking when a searchable dropdown is open */

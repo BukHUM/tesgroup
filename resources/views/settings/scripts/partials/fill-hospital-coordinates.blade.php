@@ -109,14 +109,14 @@
                     <label class="inline-flex items-center gap-1.5 text-xs text-gray-600 ml-1">
                         <span class="text-gray-500">หรือ</span>
                         <input type="number" id="limit" name="limit" min="1" max="50000" placeholder="กำหนดเอง"
-                               class="w-20 px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500 focus:border-primary-500">
+                               class="w-20 px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500">
                     </label>
                 </div>
             </div>
             <div class="w-full lg:w-48 shrink-0">
                 <label for="provider" class="block text-xs font-medium text-gray-600 mb-1.5">แหล่งค้นหา</label>
                 <select id="provider" name="provider"
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500 focus:border-primary-500">
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500">
                     <option value="auto" selected>Auto (Google→OSM)</option>
                     <option value="google">Google</option>
                     <option value="osm">OSM</option>
@@ -195,7 +195,6 @@
     </details>
 
     @php
-        use App\Support\HospitalCollectionSchedule;
 
         $sched = $coordinateSchedule ?? [];
         $schedTimes = $sched['times'] ?? ['03:00', '11:00', '19:00'];
@@ -203,7 +202,7 @@
             $schedTimes = ['09:00'];
         }
         $schedTimes = array_map(
-            fn (string $t) => HospitalCollectionSchedule::normalizeTime($t),
+            fn (string $t) => \App\Support\HospitalCollectionSchedule::normalizeTime($t),
             array_values($schedTimes)
         );
     @endphp
@@ -326,8 +325,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 (function () {
     const outputPanel = document.getElementById('outputPanel');
     const outputText = document.getElementById('outputText');
@@ -822,5 +821,6 @@
         dryRunCacheBanner.classList.add('hidden');
     }
 })();
-</script>
+</x-csp-script>
 @endpush
+

@@ -1,8 +1,4 @@
-@extends('layouts.app')
-
-@section('title', 'ตั้งค่าระบบ - TES Group')
-
-@section('content')
+<x-layouts.app title="ตั้งค่าระบบ - TES Group">
 <div class="p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-8">
@@ -150,8 +146,8 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
+<x-csp-script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" />
+<x-csp-script>
 function clearCache() {
     Swal.fire({
         title: 'ยืนยันการล้าง Cache',
@@ -195,6 +191,6 @@ function clearCache() {
         }
     });
 }
-</script>
+</x-csp-script>
 @endpush
-@endsection
+</x-layouts.app>
