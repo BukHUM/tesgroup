@@ -1,0 +1,12 @@
+#!/bin/sh
+# After checkout / rebase pull — refresh when HEAD moves (branch checkout only).
+# Args: previous_head new_head is_branch_checkout (1|0)
+prev="$1"
+new="$2"
+flag="$3"
+
+[ "$flag" = "1" ] || exit 0
+[ "$prev" != "$new" ] || exit 0
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+exec sh "$ROOT/scripts/git-hooks/run-write-manifest.sh"

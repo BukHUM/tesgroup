@@ -1,9 +1,4 @@
-#!/usr/bin/env bash
-# Runs after `git pull` / merge — refresh Source Code badge (storage/app/deploy.json).
-set -e
-ROOT="$(git rev-parse --show-toplevel)"
-cd "$ROOT"
-if command -v php >/dev/null 2>&1; then
-  php artisan deploy:write-manifest --quiet 2>/dev/null \
-    || php artisan deploy:write-manifest
-fi
+#!/bin/sh
+# After git pull / merge — refresh Source Code badge.
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+exec sh "$ROOT/scripts/git-hooks/run-write-manifest.sh"

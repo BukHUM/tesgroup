@@ -4,21 +4,27 @@
 
 Source Code badge อ่านจาก `storage/app/deploy.json` — **ไม่อ่าน git บนทุก page request**
 
-ติดตั้งครั้งเดียวต่อเครื่อง (local + เซิร์ฟเวอร์):
+ติดตั้งครั้งเดียวต่อเครื่อง (local + เซิร์ฟเวอร์) ด้วย **PHP ตัวเดียวกับที่รันเว็บ**:
 
 ```bash
 php artisan deploy:install-git-hooks
 ```
 
+คำสั่งนี้จะ:
+1. ตั้ง `core.hooksPath = scripts/git-hooks`
+2. บันทึก path ของ PHP ลง `scripts/git-hooks/.php-cli` (git-ignored) — สำคัญบน Windows/Laragon ที่ Git Bash มักไม่เจอ `php` ใน PATH
+3. เขียน `deploy.json` ทันทีหนึ่งครั้ง
+
 หลังนั้น:
-- `git pull` → hook `post-merge` เขียน manifest ให้เอง
-- `git commit` → hook `post-commit` อัปเดตบนเครื่อง local
+- `git pull` → `post-merge` (และ `post-checkout` กรณี rebase) เขียน manifest ให้เอง
+- `git commit` → `post-commit` อัปเดตบนเครื่อง local
 
-ถ้ายังไม่ได้ติด hook หรืออยากรีเฟรชมือ:
+ถ้า badge ไม่อัปเดตหลัง pull:
+1. เปิด `storage/logs/deploy-manifest-hook.log`
+2. รัน `php artisan deploy:install-git-hooks` ใหม่ (หลังเปลี่ยนเวอร์ชัน PHP)
+3. รีเฟรชมือ: `php artisan deploy:write-manifest`
 
-```bash
-php artisan deploy:write-manifest
-```
+> หมายเหตุ: `git fetch` + `git reset --hard` **ไม่ยิง** `post-merge` — ใช้ `git pull` หรือรัน `deploy:write-manifest` เอง
 
 ## แบบมีขั้นตอนเต็ม
 

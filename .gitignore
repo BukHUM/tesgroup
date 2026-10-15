@@ -30,6 +30,10 @@ yarn-error.log*
 !/docs/credentials/.gitignore
 !/docs/credentials/README.md
 
+# Absolute PHP path for deploy git hooks (written by deploy:install-git-hooks)
+/scripts/git-hooks/.php-cli
+
+
 # Large backup files
 *.sql
 !tesgroup_db_structure.sql
