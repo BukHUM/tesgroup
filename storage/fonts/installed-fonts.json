@@ -1,10 +1,10 @@
 {
     "sarabun": {
-        "normal": "sarabun_normal_b16b7d9d769516d2285a5422766c175a",
-        "bold": "sarabun_bold_f9af00e177af68edeafc5aa5e2af8db0"
+        "normal": "C:\\laragon\\www\\tesgroup\\storage\\fonts\/sarabun_normal_278804fc8559b510a8baeca871f4f0f9",
+        "bold": "sarabun_bold_0bb93bc4ad7df02a450256ab949dcaf4"
     },
     "thsarabun": {
-        "normal": "C:\\xampp\\htdocs\\tesgroup\\storage\\fonts\/thsarabun_normal_e915168e5127c79a8b21488eb9cb2609",
-        "bold": "thsarabun_bold_ca28ded80eb563c5963b9e1cadcd547f"
+        "normal": "C:\\laragon\\www\\tesgroup\\storage\\fonts\/thsarabun_normal_d38814459d9a5a0b2d7b18e8f6343028",
+        "bold": "thsarabun_bold_d38814459d9a5a0b2d7b18e8f6343028"
     }
 }

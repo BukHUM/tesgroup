@@ -5,13 +5,13 @@
     <title>ใบตรวจรับน้ำหนักมูลฝอย</title>
     <style>
         @font-face {
-            font-family: 'thsarabun';
+            font-family: '{{ $fontFamily }}';
             font-style: normal;
             font-weight: normal;
             src: url('{{ $fontRegular }}') format('truetype');
         }
         @font-face {
-            font-family: 'thsarabun';
+            font-family: '{{ $fontFamily }}';
             font-style: normal;
             font-weight: bold;
             src: url('{{ $fontBold }}') format('truetype');
@@ -22,7 +22,7 @@
         }
         * { box-sizing: border-box; }
         body {
-            font-family: thsarabun, DejaVu Sans, sans-serif;
+            font-family: '{{ $fontFamily }}', DejaVu Sans, sans-serif;
             font-size: 11pt;
             font-weight: bold;
             color: #111;
@@ -69,14 +69,14 @@
             font-weight: bold;
         }
         /*
-         * TH Sarabun ใช้ line box ~1.46em ต่อ line-height 1.0 และวาง baseline ค่อนไปทางล่างของกล่อง
-         * จึงต้องบีบ line-height และเพิ่ม padding-bottom เพื่อให้ตัวอักษรอยู่กลางแถวจริง
+         * TH Sarabun: DomPDF วาง baseline ค่อนลง — ช่องว่างบนมากกว่าล่าง
+         * บีบ line-height + padding-bottom มากกว่าบน (ไม่ต่ำจนตัดสระ)
          */
         table.grid th,
         table.grid td {
             border: 1px solid #333;
-            padding: 0 4px 2px;
-            line-height: 0.95;
+            padding: 0 4px 3px;
+            line-height: 1.0;
             vertical-align: middle;
         }
         table.grid th {

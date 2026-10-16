@@ -8,6 +8,7 @@ use App\Services\Mobile\ThermalReceiptPngService;
 use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TorChorDocumentService;
+use App\Support\ReportPdfDisposition;
 use App\Support\SchemaCache;
 use App\Support\TransactionListStatus;
 use Carbon\Carbon;
@@ -85,16 +86,16 @@ class TorChorDocumentController extends Controller
         ]);
     }
 
-    /** PDF ตช. ทั้ง 6 ฉบับ (ฉบับละ 1 หน้า) */
+    /** PDF ตช. ทั้ง 6 ฉบับ (ฉบับละ 1 หน้า) — เปิดดูในเบราว์เซอร์เป็นค่าเริ่มต้น */
     public function pdfAll(Request $request, int $transaction): Response
     {
         $tx = $this->resolvePrintableTransaction($transaction);
 
-        if ($request->boolean('inline')) {
-            return $this->documents->streamAllPdf($tx);
+        if (ReportPdfDisposition::wantsDownload($request)) {
+            return $this->documents->downloadAllPdf($tx);
         }
 
-        return $this->documents->downloadAllPdf($tx);
+        return $this->documents->streamAllPdf($tx);
     }
 
     public function pdf(Request $request, int $transaction, string $doc): Response
@@ -105,18 +106,22 @@ class TorChorDocumentController extends Controller
 
         $tx = $this->resolvePrintableTransaction($transaction);
 
-        if ($request->boolean('inline')) {
-            return $this->documents->streamPdf($tx, $doc);
+        if (ReportPdfDisposition::wantsDownload($request)) {
+            return $this->documents->downloadPdf($tx, $doc);
         }
 
-        return $this->documents->downloadPdf($tx, $doc);
+        return $this->documents->streamPdf($tx, $doc);
     }
 
     public function weightReceipt(Request $request, int $transaction): Response
     {
         $tx = $this->resolvePrintableTransaction($transaction);
 
-        return $this->documents->downloadWeightReceiptPdf($tx);
+        if (ReportPdfDisposition::wantsDownload($request)) {
+            return $this->documents->downloadWeightReceiptPdf($tx);
+        }
+
+        return $this->documents->streamWeightReceiptPdf($tx);
     }
 
     /** หน้าพรีวิวสลิป thermal 58mm (รูปแบบเดียวกับแอปมือถือ) */

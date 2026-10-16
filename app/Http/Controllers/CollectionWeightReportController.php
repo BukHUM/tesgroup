@@ -6,6 +6,8 @@ use App\Services\Reports\CollectionWeightReportService;
 use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TankCountByLocationReportService;
+use App\Support\ReportPdfDisposition;
+use App\Support\ReportPdfFont;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -152,8 +154,7 @@ class CollectionWeightReportController extends Controller
             'printed_at' => now()->format('d/m/Y H:i'),
             'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด'),
             'logoSrc' => $this->logoDataUri(),
-            'fontRegular' => $this->fontPathRegular(),
-            'fontBold' => $this->fontPathBold(),
+            ...ReportPdfFont::viewData(),
         ];
 
         $filename = sprintf(
@@ -164,18 +165,18 @@ class CollectionWeightReportController extends Controller
 
         $pdf = Pdf::loadView('reports.collection-weights.inspection-pdf', $payload)
             ->setPaper('a4', 'portrait')
-            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('defaultFont', ReportPdfFont::FAMILY)
             ->setOption('convert_entities', false)
             ->setOption('isRemoteEnabled', false)
             ->setOption('isHtml5ParserEnabled', true);
 
         $this->decoratePdfPages($pdf, $payload['printed_at']);
 
-        if ($request->boolean('inline')) {
-            return $pdf->stream($filename);
+        if (ReportPdfDisposition::wantsDownload($request)) {
+            return $pdf->download($filename);
         }
 
-        return $pdf->download($filename);
+        return $pdf->stream($filename);
     }
 
     private function decoratePdfPages(\Barryvdh\DomPDF\PDF $pdf, string $printedAt): void
@@ -184,8 +185,8 @@ class CollectionWeightReportController extends Controller
         $dompdf = $pdf->getDomPDF();
         $canvas = $dompdf->getCanvas();
         $fontMetrics = $dompdf->getFontMetrics();
-        $font = $fontMetrics->getFont('thsarabun', 'bold')
-            ?: $fontMetrics->getFont('thsarabun')
+        $font = $fontMetrics->getFont(ReportPdfFont::FAMILY, 'bold')
+            ?: $fontMetrics->getFont(ReportPdfFont::FAMILY)
             ?: $fontMetrics->getFont('DejaVu Sans');
 
         $printText = 'พิมพ์ '.$printedAt;
@@ -223,37 +224,6 @@ class CollectionWeightReportController extends Controller
         $name = trim((string) ($user->full_name ?: $user->uname ?: ''));
 
         return $name !== '' ? $name : '—';
-    }
-
-    private function fontPathRegular(): string
-    {
-        $th = resource_path('fonts/THSarabunNew.ttf');
-        if (is_readable($th)) {
-            return str_replace('\\', '/', $th);
-        }
-
-        $stored = storage_path('fonts/thsarabun_normal_e915168e5127c79a8b21488eb9cb2609.ttf');
-        if (is_readable($stored)) {
-            return str_replace('\\', '/', $stored);
-        }
-
-        return str_replace('\\', '/', storage_path('fonts/Sarabun-Regular.ttf'));
-    }
-
-    private function fontPathBold(): string
-    {
-        $candidates = [
-            storage_path('fonts/thsarabun_bold_e915168e5127c79a8b21488eb9cb2609.ttf'),
-            storage_path('fonts/thsarabun_bold_f9af00e177af68edeafc5aa5e2af8db0.ttf'),
-            storage_path('fonts/Sarabun-Bold.ttf'),
-        ];
-        foreach ($candidates as $path) {
-            if (is_readable($path)) {
-                return str_replace('\\', '/', $path);
-            }
-        }
-
-        return $this->fontPathRegular();
     }
 
     private function logoDataUri(): ?string

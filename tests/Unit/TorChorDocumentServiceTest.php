@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\Reports\TorChorDocumentService;
+use App\Support\ReportPdfFont;
 use App\Support\SchemaCache;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Schema\Blueprint;
@@ -62,6 +63,10 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertEqualsWithDelta(64.0, (float) $payload['total_weight'], 0.01);
         $this->assertNotEmpty($payload['fontRegular']);
         $this->assertFileExists($payload['fontRegular']);
+        $this->assertNotEmpty($payload['fontBold']);
+        $this->assertFileExists($payload['fontBold']);
+        $this->assertSame(ReportPdfFont::FAMILY, $payload['fontFamily']);
+        $this->assertStringContainsString('THSarabunNew', $payload['fontRegular']);
         $this->assertSame($payload['fontRegular'], $payload['fontBold'], 'Bold ต้องเป็น TH Sarabun New ชุดเดียวกับ regular');
         $this->assertArrayHasKey('hos_sign_src', $payload);
         $this->assertArrayHasKey('tes_sign_src', $payload);
@@ -100,10 +105,15 @@ class TorChorDocumentServiceTest extends TestCase
         $response = $service->downloadWeightReceiptPdf($tx);
         $this->assertSame(200, $response->getStatusCode());
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
+        $this->assertStringContainsString('attachment', strtolower((string) $response->headers->get('content-disposition')));
+
+        $preview = $service->streamWeightReceiptPdf($tx);
+        $this->assertSame(200, $preview->getStatusCode());
+        $this->assertStringContainsString('inline', strtolower((string) $preview->headers->get('content-disposition')));
 
         $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
             ->setPaper('a4', 'portrait')
-            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('defaultFont', ReportPdfFont::FAMILY)
             ->setOption('isPhpEnabled', true);
         $pdf->output();
         $dom = $pdf->getDomPDF();

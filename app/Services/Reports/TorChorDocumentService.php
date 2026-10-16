@@ -11,6 +11,7 @@ use App\Models\TransactionSign;
 use App\Models\User;
 use App\Services\Mobile\MobileSignModeService;
 use App\Services\TransactionPersonnelService;
+use App\Support\ReportPdfFont;
 use App\Support\SchemaCache;
 use App\Support\TransactionSignatureImage;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -250,8 +251,7 @@ class TorChorDocumentService
             'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเต็มส์ จำกัด'),
             'company_phone' => config('app.company_phone', '02-817-5950-2'),
             'company_address' => $companyAddress,
-            'fontRegular' => $this->fontPathRegular(),
-            'fontBold' => $this->fontPathBold(),
+            ...ReportPdfFont::viewData(),
         ];
     }
 
@@ -300,17 +300,31 @@ class TorChorDocumentService
     public function downloadWeightReceiptPdf(Transaction $tx): Response
     {
         $payload = $this->buildPayload($tx, 'doc011');
-        $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
+        $filename = sprintf('weight-receipt-%s.pdf', $payload['doc_no']);
+
+        return $this->makeWeightReceiptPdf($payload)->download($filename);
+    }
+
+    public function streamWeightReceiptPdf(Transaction $tx): Response
+    {
+        $payload = $this->buildPayload($tx, 'doc011');
+        $filename = sprintf('weight-receipt-%s.pdf', $payload['doc_no']);
+
+        return $this->makeWeightReceiptPdf($payload)->stream($filename);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function makeWeightReceiptPdf(array $payload): DomPdfWrapper
+    {
+        return Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
             ->setPaper('a4', 'portrait')
-            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('defaultFont', ReportPdfFont::FAMILY)
             ->setOption('convert_entities', false)
             ->setOption('isPhpEnabled', true)
             ->setOption('isRemoteEnabled', false)
             ->setOption('isHtml5ParserEnabled', true);
-
-        $filename = sprintf('weight-receipt-%s.pdf', $payload['doc_no']);
-
-        return $pdf->download($filename);
     }
 
     /**
@@ -331,7 +345,7 @@ class TorChorDocumentService
     {
         return Pdf::loadView('reports.tor-chor.document', $payload)
             ->setPaper('a5', 'landscape')
-            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('defaultFont', ReportPdfFont::FAMILY)
             ->setOption('convert_entities', false)
             ->setOption('isRemoteEnabled', false)
             ->setOption('isHtml5ParserEnabled', true);
@@ -421,28 +435,6 @@ class TorChorDocumentService
             $via !== '' => 'ยืนยันในระบบ ('.$via.')',
             default => 'ยืนยันด้วย PIN / ระบบลูกค้า',
         };
-    }
-
-    /** ใช้ TH Sarabun New เท่านั้น — ไม่ผสม Sarabun (Google) เพราะสระซ้อน */
-    private function fontPathRegular(): string
-    {
-        $th = resource_path('fonts/THSarabunNew.ttf');
-        if (is_readable($th)) {
-            return str_replace('\\', '/', $th);
-        }
-
-        $stored = storage_path('fonts/thsarabun_normal_e915168e5127c79a8b21488eb9cb2609.ttf');
-        if (is_readable($stored)) {
-            return str_replace('\\', '/', $stored);
-        }
-
-        return str_replace('\\', '/', storage_path('fonts/Sarabun-Regular.ttf'));
-    }
-
-    /** Bold ใช้ไฟล์เดียวกัน (THSarabunNew ไม่มี Bold ในโปรเจกต์) — เลี่ยงสระซ้อนจากฟอนต์คนละชุด */
-    private function fontPathBold(): string
-    {
-        return $this->fontPathRegular();
     }
 
     private function findFactoryVisit(Transaction $tx): ?FactoryVisit

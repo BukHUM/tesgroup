@@ -4,15 +4,14 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>เอกสาร ตช. — {{ $doc_no }}</title>
     <style>
-        /* TH Sarabun New only — อย่าผสม Google Sarabun (สระซ้อน) */
         @font-face {
-            font-family: 'thsarabun';
+            font-family: '{{ $fontFamily }}';
             font-style: normal;
             font-weight: normal;
             src: url('{{ $fontRegular }}') format('truetype');
         }
         @font-face {
-            font-family: 'thsarabun';
+            font-family: '{{ $fontFamily }}';
             font-style: normal;
             font-weight: bold;
             src: url('{{ $fontBold }}') format('truetype');
@@ -26,7 +25,7 @@
         * { box-sizing: border-box; }
 
         body {
-            font-family: thsarabun, DejaVu Sans, sans-serif;
+            font-family: '{{ $fontFamily }}', DejaVu Sans, sans-serif;
             font-size: 11pt;
             color: #111;
             margin: 0;
@@ -34,7 +33,7 @@
             line-height: 1.15;
         }
 
-        /* ความสูงเนื้อหา A5 landscape หลังหักขอบ — ดันท้ายเอกสารลงล่าง ลดช่องว่างแดง */
+        /* ความสูงเนื้อหา A5 landscape หลังหักขอบ — ดันท้ายเอกสารลงล่าง */
         .sheet {
             position: relative;
             width: 100%;
@@ -90,12 +89,22 @@
             font-weight: bold;
         }
 
+        /*
+         * TH Sarabun: DomPDF วาง baseline ค่อนลง — ช่องว่างบนมากกว่าล่าง
+         * บีบ line-height + padding-bottom มากกว่าบน (ไม่ต่ำจนตัดสระ)
+         */
         table.grid { width: 100%; border-collapse: collapse; margin: 0 0 3px; font-size: 10.5pt; }
-        table.grid th, table.grid td { border: 1px solid #333; padding: 2px 3px; vertical-align: middle; }
+        table.grid th, table.grid td {
+            border: 1px solid #333;
+            padding: 0 3px 2px;
+            vertical-align: middle;
+            line-height: 1.05;
+        }
         table.grid th {
             text-align: center;
             font-size: 10pt;
-            line-height: 1.1;
+            line-height: 1.05;
+            padding: 0 3px 3px;
         }
         table.grid td { font-weight: normal; }
         .right { text-align: right; }
@@ -220,7 +229,7 @@
                             <th style="width:9%">เวลาออก</th>
                             <th style="width:11%">ปริมาณมูลฝอย (กก.)</th>
                             <th style="width:18%">ชื่อจนพ.รพ. ผู้ส่งมอบมูลฝอย(ตัวบรรจง)</th>
-                            <th style="width:18%">ลายเซ็น</th>
+                            <th style="width:18%">ลายเซ็นต์</th>
                         </tr>
                     </thead>
                     <tbody>

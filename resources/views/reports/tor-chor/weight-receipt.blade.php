@@ -5,13 +5,13 @@
     <title>ใบตรวจรับน้ำหนัก — {{ $doc_no }}</title>
     <style>
         @font-face {
-            font-family: 'thsarabun';
+            font-family: '{{ $fontFamily }}';
             font-style: normal;
             font-weight: normal;
             src: url('{{ $fontRegular }}') format('truetype');
         }
         @font-face {
-            font-family: 'thsarabun';
+            font-family: '{{ $fontFamily }}';
             font-style: normal;
             font-weight: bold;
             src: url('{{ $fontBold }}') format('truetype');
@@ -25,12 +25,12 @@
         * { box-sizing: border-box; }
 
         body {
-            font-family: thsarabun, DejaVu Sans, sans-serif;
+            font-family: '{{ $fontFamily }}', DejaVu Sans, sans-serif;
             font-size: 12pt;
             color: #111;
             margin: 0;
             padding: 0;
-            line-height: 1.25;
+            line-height: 1.2;
         }
 
         .top-row {
@@ -93,15 +93,21 @@
             margin-top: 8px;
             font-size: 11pt;
         }
+        /*
+         * TH Sarabun: DomPDF วาง baseline ค่อนลง ทำให้ช่องว่างบนมากกว่าล่าง
+         * บีบ line-height + ใส่ padding-bottom มากกว่าบน เพื่อให้ตัวอักษรอยู่กลางแถวจริง
+         */
         table.grid th, table.grid td {
             border: 1px solid #333;
-            padding: 4px 5px;
+            padding: 0 5px 3px;
+            line-height: 1.0;
             vertical-align: middle;
         }
         table.grid th {
             font-weight: bold;
             text-align: center;
-            line-height: 1.2;
+            line-height: 1.05;
+            padding: 1px 5px 4px;
         }
         .center { text-align: center; }
         .right { text-align: right; }
@@ -277,7 +283,7 @@
 
     <x-csp-script type="text/php">
         if (isset($pdf) && isset($fontMetrics)) {
-            $font = $fontMetrics->get_font('thsarabun', 'normal');
+            $font = $fontMetrics->get_font('{{ $fontFamily }}', 'normal');
             $size = 9;
             $text = 'หน้า {PAGE_NUM} / {PAGE_COUNT}';
             $sample = 'หน้า 8 / 8';
