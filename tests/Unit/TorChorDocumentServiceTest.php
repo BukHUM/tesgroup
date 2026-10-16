@@ -76,7 +76,7 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
     }
 
-    public function test_weight_receipt_pdf_is_a5_landscape_and_matches_sample_fields(): void
+    public function test_weight_receipt_pdf_is_a4_portrait_and_matches_sample_fields(): void
     {
         $service = new TorChorDocumentService;
         $tx = $service->resolveTransaction(55);
@@ -91,7 +91,7 @@ class TorChorDocumentServiceTest extends TestCase
 
         $blade = file_get_contents(resource_path('views/reports/tor-chor/weight-receipt.blade.php'));
         $this->assertNotFalse($blade);
-        $this->assertStringContainsString('size: A5 landscape', $blade);
+        $this->assertStringContainsString('size: A4 portrait', $blade);
         $this->assertStringContainsString('เจ้าหน้าที่บริษัทฯ ผู้รับผิดชอบ', $blade);
         $this->assertStringContainsString('ตามสัญญาจ้างเลขที่', $blade);
         $this->assertStringContainsString('คงเหลือน้ำหนักมูลฝอยติดเชื้อสุทธิ', $blade);
@@ -102,13 +102,13 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
 
         $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
-            ->setPaper('a5', 'landscape')
+            ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'thsarabun')
             ->setOption('isPhpEnabled', true);
         $pdf->output();
         $dom = $pdf->getDomPDF();
-        $this->assertEqualsWithDelta(595.28, (float) $dom->getCanvas()->get_width(), 2.0); // A5 landscape width pt
-        $this->assertEqualsWithDelta(419.53, (float) $dom->getCanvas()->get_height(), 2.0); // A5 landscape height pt
+        $this->assertEqualsWithDelta(595.28, (float) $dom->getCanvas()->get_width(), 2.0); // A4 portrait width pt
+        $this->assertEqualsWithDelta(841.89, (float) $dom->getCanvas()->get_height(), 2.0); // A4 portrait height pt
     }
 
     public function test_payload_includes_mobile_signature_images(): void

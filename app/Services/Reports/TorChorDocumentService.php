@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * เอกสาร ตช.01–05 (A5 แนวนอน) และใบตรวจรับน้ำหนัก (A5 แนวนอน)
+ * เอกสาร ตช.01–05 (A5 แนวนอน) และใบตรวจรับน้ำหนัก (A4 แนวตั้ง)
  *
  * แสดงลายเซ็นจากมือถือ (tb_transaction_sign) เมื่อมีรูปจริง
  */
@@ -301,7 +301,7 @@ class TorChorDocumentService
     {
         $payload = $this->buildPayload($tx, 'doc011');
         $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
-            ->setPaper('a5', 'landscape')
+            ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'thsarabun')
             ->setOption('convert_entities', false)
             ->setOption('isPhpEnabled', true)

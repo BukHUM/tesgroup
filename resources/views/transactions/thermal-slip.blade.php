@@ -29,7 +29,7 @@
         <a href="{{ $downloadUrl }}"
            class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 transition-colors"
            download>
-            <i class="fas fa-download mr-2"></i>ดาวน์โหลด PNG
+            <i class="fas fa-download mr-2"></i>ดาวน์โหลด
         </a>
         <button type="button"
                 onclick="window.print()"
