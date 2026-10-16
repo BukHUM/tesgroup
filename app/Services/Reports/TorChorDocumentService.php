@@ -10,11 +10,13 @@ use App\Models\TransactionCustomerConfirmation;
 use App\Models\TransactionSign;
 use App\Models\User;
 use App\Services\Mobile\MobileSignModeService;
+use App\Services\TransactionPersonnelService;
 use App\Support\SchemaCache;
 use App\Support\TransactionSignatureImage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdfWrapper;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -24,6 +26,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class TorChorDocumentService
 {
+    public function __construct(
+        private readonly ?TransactionPersonnelService $personnel = null,
+    ) {}
+
     /**
      * @var array<string, array{title: string, copy_note: string, code: string}>
      */
@@ -62,20 +68,7 @@ class TorChorDocumentService
 
     public function resolveTransaction(int|string $idOrRef): ?Transaction
     {
-        $with = [
-            'hospital',
-            'factory',
-            'wasteType',
-            'car',
-            'driver',
-            'worker1',
-            'worker2',
-            'worker3',
-            'worker4',
-            'worker5',
-            'details' => static fn ($q) => $q->where('inactive', 0)->orderBy('seq'),
-            'signatures' => static fn ($q) => $q->where('inactive', 0)->orderBy('seq'),
-        ];
+        $with = $this->transactionEagerLoads();
 
         if (is_numeric($idOrRef)) {
             $tx = Transaction::with($with)->where('inactive', 0)->find((int) $idOrRef);
@@ -94,6 +87,46 @@ class TorChorDocumentService
             ->where('inactive', 0)
             ->where('ref_no', (string) $idOrRef)
             ->first();
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    private function transactionEagerLoads(): array
+    {
+        $with = [
+            'details' => static fn ($q) => $q->where('inactive', 0)->orderBy('seq'),
+            'signatures' => static fn ($q) => $q->where('inactive', 0)->orderBy('seq'),
+        ];
+
+        foreach ([
+            'hospital_id' => 'hospital',
+            'factory_id' => 'factory',
+            'waste_type_id' => 'wasteType',
+            'car_id' => 'car',
+            'driver_id' => 'driver',
+        ] as $column => $relation) {
+            if (SchemaCache::hasColumn('tb_transaction', $column)) {
+                $with[] = $relation;
+            }
+        }
+
+        // Phase 7 dropped worker_id1–5 — prefer junction table under shouldBeStrict.
+        if (SchemaCache::hasTable('tb_transaction_worker')) {
+            $with['transactionWorkers'] = static fn ($q) => $q
+                ->where('inactive', 0)
+                ->orderBy('seq')
+                ->with('user');
+        } elseif (SchemaCache::hasColumn('tb_transaction', 'worker_id1')) {
+            $with = array_merge($with, ['worker1', 'worker2', 'worker3', 'worker4', 'worker5']);
+        }
+
+        return $with;
+    }
+
+    private function personnel(): TransactionPersonnelService
+    {
+        return $this->personnel ?? app(TransactionPersonnelService::class);
     }
 
     /**
@@ -116,16 +149,11 @@ class TorChorDocumentService
             return (float) $d->tank_weight + (float) $d->waste_weight;
         }), 2);
 
-        $workerUsers = collect([
-            $tx->worker1,
-            $tx->worker2,
-            $tx->worker3,
-            $tx->worker4,
-            $tx->worker5,
-        ])->filter();
+        $workerUsers = $this->personnel()->resolveWorkerUsers($tx);
         $workers = $workerUsers->map(fn ($u) => $u->full_name ?: $u->uname)->values()->all();
         $workersPhone = $workerUsers
-            ->map(fn ($u) => trim((string) ($u->phone ?? '')))
+            ->map(fn (User $u) => $this->userAttr($u, 'phone', ''))
+            ->map(fn ($phone) => trim((string) $phone))
             ->filter()
             ->unique()
             ->implode(', ');
@@ -334,13 +362,15 @@ class TorChorDocumentService
             'at_label' => '—',
         ];
 
+        $confirmedAt = $this->txAttr($tx, 'customer_confirmed_at');
+        $confirmedVia = (string) ($this->txAttr($tx, 'customer_confirmed_via', '') ?? '');
+
         if (! SchemaCache::hasTable('tb_transaction_customer_confirmation')) {
-            $via = strtolower((string) ($tx->customer_confirmed_via ?? ''));
-            if ($tx->customer_confirmed_at) {
+            if ($confirmedAt) {
                 return [
                     'name' => null,
-                    'method_label' => $this->viaLabel($via),
-                    'at_label' => Carbon::parse($tx->customer_confirmed_at)->format('d/m/Y H:i'),
+                    'method_label' => $this->viaLabel(strtolower($confirmedVia)),
+                    'at_label' => Carbon::parse($confirmedAt)->format('d/m/Y H:i'),
                 ];
             }
 
@@ -352,11 +382,11 @@ class TorChorDocumentService
             ->first();
 
         if ($confirmation === null || ! $confirmation->isConfirmed()) {
-            if ($tx->customer_confirmed_at) {
+            if ($confirmedAt) {
                 return [
                     'name' => null,
-                    'method_label' => $this->viaLabel((string) ($tx->customer_confirmed_via ?? '')),
-                    'at_label' => Carbon::parse($tx->customer_confirmed_at)->format('d/m/Y H:i'),
+                    'method_label' => $this->viaLabel($confirmedVia),
+                    'at_label' => Carbon::parse($confirmedAt)->format('d/m/Y H:i'),
                 ];
             }
 
@@ -369,7 +399,7 @@ class TorChorDocumentService
             $name = $user?->full_name ?: $user?->uname;
         }
 
-        $via = (string) ($confirmation->confirmed_via ?: $tx->customer_confirmed_via ?: '');
+        $via = (string) ($confirmation->confirmed_via ?: $confirmedVia);
 
         return [
             'name' => $name,
@@ -453,7 +483,8 @@ class TorChorDocumentService
         $empty = ['contract_no' => '', 'contract_date' => ''];
 
         if (! SchemaCache::hasTable('tb_hospital_contract')) {
-            $start = $tx->hospital?->contract_start_date;
+            $hospital = $tx->relationLoaded('hospital') ? $tx->hospital : null;
+            $start = $this->modelAttr($hospital, 'contract_start_date');
             if ($start) {
                 return [
                     'contract_no' => '',
@@ -464,12 +495,13 @@ class TorChorDocumentService
             return $empty;
         }
 
-        $contractId = (int) ($tx->contract_id ?? 0);
+        $contractId = (int) ($this->txAttr($tx, 'contract_id', 0) ?? 0);
         if ($contractId <= 0) {
-            $contractId = (int) ($tx->tn_contract_id ?? 0);
+            $contractId = (int) ($this->txAttr($tx, 'tn_contract_id', 0) ?? 0);
         }
         if ($contractId <= 0) {
-            $contractId = (int) ($tx->hospital?->contract_id ?? 0);
+            $hospital = $tx->relationLoaded('hospital') ? $tx->hospital : null;
+            $contractId = (int) ($this->modelAttr($hospital, 'contract_id', 0) ?? 0);
         }
 
         $contract = null;
@@ -480,9 +512,10 @@ class TorChorDocumentService
                 ->first();
         }
 
-        if (! $contract && $tx->hospital_id) {
+        $hospitalId = (int) ($this->txAttr($tx, 'hospital_id', 0) ?? 0);
+        if (! $contract && $hospitalId > 0) {
             $contract = HospitalContract::query()
-                ->where('hospital_id', $tx->hospital_id)
+                ->where('hospital_id', $hospitalId)
                 ->where('inactive', 0)
                 ->orderByDesc('id')
                 ->first();
@@ -511,5 +544,33 @@ class TorChorDocumentService
     public static function docCodes(): array
     {
         return array_keys(self::DOC_META);
+    }
+
+    private function txAttr(Transaction $tx, string $key, mixed $default = null): mixed
+    {
+        return $this->modelAttr($tx, $key, $default);
+    }
+
+    private function userAttr(User $user, string $key, mixed $default = null): mixed
+    {
+        return $this->modelAttr($user, $key, $default);
+    }
+
+    private function modelAttr(?Model $model, string $key, mixed $default = null): mixed
+    {
+        if ($model === null) {
+            return $default;
+        }
+
+        if (! SchemaCache::hasColumn($model->getTable(), $key)) {
+            return $default;
+        }
+
+        $attrs = $model->getAttributes();
+        if (! array_key_exists($key, $attrs)) {
+            return $default;
+        }
+
+        return $attrs[$key] ?? $default;
     }
 }

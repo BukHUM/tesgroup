@@ -2,9 +2,9 @@
 
 namespace Tests\Unit;
 
-use App\Models\Transaction;
 use App\Services\Reports\TorChorDocumentService;
 use App\Support\SchemaCache;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -37,8 +37,10 @@ class TorChorDocumentServiceTest extends TestCase
 
     protected function tearDown(): void
     {
+        Schema::dropIfExists('tb_transaction_worker');
         Schema::dropIfExists('tb_transaction_sign');
         Schema::dropIfExists('tb_transaction_dtl');
+        Schema::dropIfExists('tb_user');
         Schema::dropIfExists('tb_transaction');
         SchemaCache::reset();
         parent::tearDown();
@@ -99,7 +101,7 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
+        $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
             ->setPaper('a5', 'landscape')
             ->setOption('defaultFont', 'thsarabun')
             ->setOption('isPhpEnabled', true);
@@ -173,26 +175,21 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
     }
 
-    private function createMinimalSchema(): void
+    public function test_resolve_transaction_without_legacy_worker_columns(): void
     {
+        Schema::dropIfExists('tb_transaction_worker');
+        Schema::dropIfExists('tb_user');
         Schema::dropIfExists('tb_transaction_sign');
         Schema::dropIfExists('tb_transaction_dtl');
         Schema::dropIfExists('tb_transaction');
+        SchemaCache::reset();
 
+        // Staging-like schema: worker_id1–5 already dropped.
         Schema::create('tb_transaction', function (Blueprint $table) {
             $table->id();
             $table->string('ref_no')->nullable();
             $table->date('doc_date')->nullable();
-            $table->unsignedBigInteger('hospital_id')->nullable();
-            $table->unsignedBigInteger('factory_id')->nullable();
             $table->unsignedBigInteger('driver_id')->nullable();
-            $table->unsignedBigInteger('car_id')->nullable();
-            $table->unsignedBigInteger('waste_type_id')->nullable();
-            $table->unsignedBigInteger('worker_id1')->nullable();
-            $table->unsignedBigInteger('worker_id2')->nullable();
-            $table->unsignedBigInteger('worker_id3')->nullable();
-            $table->unsignedBigInteger('worker_id4')->nullable();
-            $table->unsignedBigInteger('worker_id5')->nullable();
             $table->string('time_in')->nullable();
             $table->string('time_out')->nullable();
             $table->integer('inactive')->default(0);
@@ -216,6 +213,116 @@ class TorChorDocumentServiceTest extends TestCase
             $table->longText('sign_image')->nullable();
             $table->integer('seq')->default(1);
             $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('tb_user', function (Blueprint $table) {
+            $table->id();
+            $table->string('uname')->nullable();
+            $table->string('full_name')->nullable();
+            $table->string('phone')->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('tb_transaction_worker', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->unsignedBigInteger('user_id');
+            $table->string('role', 20);
+            $table->unsignedTinyInteger('seq')->default(1);
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+        SchemaCache::reset();
+
+        DB::table('tb_user')->insert([
+            'id' => 9,
+            'uname' => 'wrk01',
+            'full_name' => 'คนงาน หนึ่ง',
+            'phone' => '0810000001',
+            'inactive' => 0,
+        ]);
+        DB::table('tb_transaction')->insert([
+            'id' => 77,
+            'ref_no' => 'TN-NO-LEGACY-WORKER',
+            'doc_date' => '2026-10-16',
+            'inactive' => 0,
+            'time_in' => '07:22:00',
+            'time_out' => '11:24:00',
+        ]);
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => 77,
+            'tank_weight' => 10,
+            'waste_weight' => 20,
+            'tank_waste_weight' => 30,
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+        DB::table('tb_transaction_worker')->insert([
+            'transaction_id' => 77,
+            'user_id' => 9,
+            'role' => 'worker',
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+
+        $service = new TorChorDocumentService;
+        $tx = $service->resolveTransaction(77);
+        $this->assertNotNull($tx);
+
+        $payload = $service->buildPayload($tx, 'doc011');
+        $this->assertSame(['คนงาน หนึ่ง'], $payload['workers']);
+        $this->assertSame('0810000001', $payload['workers_phone']);
+    }
+
+    private function createMinimalSchema(): void
+    {
+        Schema::dropIfExists('tb_transaction_worker');
+        Schema::dropIfExists('tb_transaction_sign');
+        Schema::dropIfExists('tb_transaction_dtl');
+        Schema::dropIfExists('tb_transaction');
+
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->string('ref_no')->nullable();
+            $table->date('doc_date')->nullable();
+            $table->unsignedBigInteger('hospital_id')->nullable();
+            $table->unsignedBigInteger('factory_id')->nullable();
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->unsignedBigInteger('car_id')->nullable();
+            $table->unsignedBigInteger('waste_type_id')->nullable();
+            // No worker_id1–5 — matches post phase-7 schema.
+            $table->string('time_in')->nullable();
+            $table->string('time_out')->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('tb_transaction_dtl', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->decimal('tank_weight', 12, 2)->default(0);
+            $table->decimal('waste_weight', 12, 2)->default(0);
+            $table->decimal('tank_waste_weight', 12, 2)->default(0);
+            $table->integer('seq')->default(1);
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('tb_transaction_sign', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->string('sign_type')->nullable();
+            $table->string('sign_name')->nullable();
+            $table->longText('sign_image')->nullable();
+            $table->integer('seq')->default(1);
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('tb_transaction_worker', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->unsignedBigInteger('user_id');
+            $table->string('role', 20);
+            $table->unsignedTinyInteger('seq')->default(1);
+            $table->unsignedTinyInteger('inactive')->default(0);
             $table->timestamps();
         });
     }
