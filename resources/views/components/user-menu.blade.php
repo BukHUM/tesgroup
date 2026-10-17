@@ -19,7 +19,7 @@
             aria-haspopup="menu" aria-expanded="false" x-bind:aria-expanded="open" aria-controls="user-menu">
         <span class="avatar" aria-hidden="true">{{ $initial }}</span>
         <span class="hidden max-w-40 truncate sm:block">{{ $name }}</span>
-        <svg class="chevron hidden rotate-90 sm:block" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="chevron hidden h-4 w-4 shrink-0 rotate-90 sm:block" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="sr-only">เมนูบัญชีผู้ใช้</span>
     </button>
 
