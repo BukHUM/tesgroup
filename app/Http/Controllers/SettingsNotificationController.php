@@ -61,8 +61,8 @@ class SettingsNotificationController extends Controller
         $logHospitals = collect();
         $deliveryLogRetentionDays = 90;
         $dispatcherEnabled = true;
-        $inAppRetentionDays = (int) config('notification.in_app.retention_days_default', 30);
-        $inAppRetentionOptions = [(int) config('notification.in_app.retention_days_default', 30)];
+        $inAppRetentionDays = (int) config('notification.in_app.retention_days_default', 3);
+        $inAppRetentionOptions = [(int) config('notification.in_app.retention_days_default', 3)];
         $inAppRetentionCutoff = now()->subDays($inAppRetentionDays);
 
         $logSource = $tab === 'logs' ? $request->query('log_source', 'email') : 'email';

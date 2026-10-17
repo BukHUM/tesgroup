@@ -125,7 +125,7 @@
         <x-ui.panel
             key="settings.notifications.in-app-retention"
             title="การแจ้งเตือนในกระดิ่ง (เว็บ)"
-            description="เก็บใน tb_notifications — ลบอัตโนมัติทุกวัน 03:15 และเมื่อบันทึกการตั้งค่า (ค่าเริ่มต้น {{ (int) config('notification.in_app.retention_days_default', 30) }} วัน)"
+            description="เก็บใน tb_notifications — ลบอัตโนมัติทุกวัน 03:15 และเมื่อบันทึกการตั้งค่า (ค่าเริ่มต้น {{ (int) config('notification.in_app.retention_days_default', 3) }} วัน)"
         >
             <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4">
                 <div class="w-full sm:w-56">
