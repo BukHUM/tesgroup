@@ -56,19 +56,22 @@
     @include('transactions.partials.hospital-contract-panel')
 
     <div id="tx_round_times_block" class="rounded-lg border border-gray-100 bg-gray-50/50 p-4">
-        <p class="mb-4 flex items-center gap-1.5 text-sm font-medium text-emerald-800">
-            <i class="fas fa-clock text-xs"></i>เวลาทำงาน (รอบนี้)
-        </p>
+        <div class="mb-4">
+            <p class="flex items-center gap-1.5 text-sm font-medium text-emerald-800">
+                <i class="fas fa-clock text-xs" aria-hidden="true"></i>เวลาตามแผน (รอบนี้)
+            </p>
+            <p class="{{ $fh }} mt-1">เวลาเข้า–ออกตามแผนงาน ไม่ใช่เวลาเช็คอินจริงจากหน้างาน (รายงานใช้เวลาที่พนักงานเช็คอินจริง)</p>
+        </div>
         @include('partials.form-time-fields', [
             'fc' => $fc,
             'fl' => 'mb-1.5 block text-sm font-medium text-gray-500',
             'fh' => $fh,
             'fe' => $fe,
             'fg' => 'gap-6',
-            'timeInLabel' => 'เวลาเข้า',
+            'timeInLabel' => 'เวลาเข้าเก็บขน',
             'timeOutLabel' => 'เวลาออก',
-            'timeInRequired' => true,
-            'timeInValue' => old('time_in', '09:00'),
+            'timeInRequired' => (bool) old('collection_schedule_strict'),
+            'timeInValue' => old('time_in'),
             'timeOutValue' => old('time_out'),
         ])
         <p id="hospital_times_source_hint" class="{{ $fh }} mt-2 hidden text-emerald-800"></p>

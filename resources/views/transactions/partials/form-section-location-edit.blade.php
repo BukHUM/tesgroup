@@ -55,9 +55,12 @@
     @include('transactions.partials.hospital-contract-panel', ['showApplyTimesButton' => true])
 
     <div id="tx_round_times_block" class="rounded-lg border border-gray-100 bg-gray-50/50 p-4">
-        <p class="mb-4 flex items-center gap-1.5 text-sm font-medium text-emerald-800">
-            <i class="fas fa-clock text-xs"></i>เวลาตามแผน / เช็คอินจริง (รอบนี้)
-        </p>
+        <div class="mb-4">
+            <p class="flex items-center gap-1.5 text-sm font-medium text-emerald-800">
+                <i class="fas fa-clock text-xs" aria-hidden="true"></i>เวลาตามแผน (รอบนี้)
+            </p>
+            <p class="{{ $fh }} mt-1">เวลาเข้า–ออกตามแผนงาน ไม่ใช่เวลาเช็คอินจริงจากหน้างาน (รายงานใช้เวลาที่พนักงานเช็คอินจริง)</p>
+        </div>
         @include('partials.form-time-fields', [
             'fc' => $fc,
             'fl' => 'mb-1.5 block text-sm font-medium text-gray-500',
@@ -66,7 +69,10 @@
             'fg' => 'gap-6',
             'timeInLabel' => 'เวลาเข้าเก็บขน',
             'timeOutLabel' => 'เวลาออก',
-            'timeInRequired' => true,
+            'timeInRequired' => (bool) old(
+                'collection_schedule_strict',
+                $transaction->hospital->collection_schedule_strict ?? false
+            ),
             'timeInValue' => $txv('time_in'),
             'timeOutValue' => $txv('time_out'),
         ])

@@ -36,9 +36,7 @@
     <div>
         <label for="time_in" class="{{ $fl }}">
             {{ $timeInLabel }}
-            @if($timeInRequired)
-                <span class="text-red-500">*</span>
-            @endif
+            <span id="time_in_required_mark" class="text-red-500{{ $timeInRequired ? '' : ' hidden' }}" aria-hidden="true">*</span>
         </label>
         <input type="text"
                id="time_in"

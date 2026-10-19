@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Transaction;
+use App\Support\TransactionTimeRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class StoreTransactionRequest extends FormRequest
@@ -12,6 +13,11 @@ final class StoreTransactionRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->can('create', Transaction::class) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        TransactionTimeRules::normalizeRequestTimes($this);
     }
 
     /** @return array<string, mixed> */
@@ -25,8 +31,8 @@ final class StoreTransactionRequest extends FormRequest
             'driver_id' => ['required', 'exists:tb_user,id'],
             'waste_type_id' => ['required', 'exists:tb_waste_type,id'],
             'tankcar' => ['required', 'in:N,Y,X'],
-            'time_in' => ['required', 'date_format:H:i'],
-            'time_out' => ['nullable', 'date_format:H:i'],
+            'time_in' => TransactionTimeRules::timeIn($this),
+            'time_out' => TransactionTimeRules::timeOut(),
             'qty' => ['nullable', 'integer', 'min:0'],
             'note' => ['nullable', 'string', 'max:255'],
             'plan_id' => ['nullable', 'integer'],

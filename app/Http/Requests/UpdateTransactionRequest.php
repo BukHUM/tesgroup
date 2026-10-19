@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Transaction;
+use App\Support\TransactionTimeRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class UpdateTransactionRequest extends FormRequest
@@ -23,6 +24,8 @@ final class UpdateTransactionRequest extends FormRequest
         if ($transaction instanceof Transaction) {
             $this->merge(['hospital_id' => $transaction->hospital_id]);
         }
+
+        TransactionTimeRules::normalizeRequestTimes($this);
     }
 
     /** @return array<string, mixed> */
@@ -36,8 +39,8 @@ final class UpdateTransactionRequest extends FormRequest
             'driver_id' => ['required', 'exists:tb_user,id'],
             'waste_type_id' => ['required', 'exists:tb_waste_type,id'],
             'tankcar' => ['required', 'in:N,Y,X'],
-            'time_in' => ['required', 'date_format:H:i'],
-            'time_out' => ['nullable', 'date_format:H:i'],
+            'time_in' => TransactionTimeRules::timeIn($this),
+            'time_out' => TransactionTimeRules::timeOut(),
             'qty' => ['nullable', 'integer', 'min:0'],
             'note' => ['nullable', 'string', 'max:255'],
             'plan_id' => ['nullable', 'integer'],

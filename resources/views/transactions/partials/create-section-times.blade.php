@@ -7,7 +7,7 @@
     'fe' => $fe,
     'timeInLabel' => 'เวลาเข้าเก็บขน',
     'timeOutLabel' => 'เวลาออก',
-    'timeInRequired' => true,
-    'timeInValue' => old('time_in', '09:00'),
+    'timeInRequired' => (bool) old('collection_schedule_strict'),
+    'timeInValue' => old('time_in'),
     'timeOutValue' => old('time_out'),
 ])

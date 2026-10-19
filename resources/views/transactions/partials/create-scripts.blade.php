@@ -414,12 +414,27 @@ document.addEventListener('DOMContentLoaded', function() {
         return null;
     }
 
+    function isCollectionScheduleStrictActive() {
+        if (contractStrictBadge && !contractStrictBadge.classList.contains('hidden')) {
+            return true;
+        }
+        if (contractStrictCheckbox && !contractStrictCheckbox.disabled && contractStrictCheckbox.checked) {
+            return true;
+        }
+        const item = window.__lastPickedHospital;
+        return hospitalStrictDefinedAtHospital(item);
+    }
+
     function syncTimeInRequired() {
         const ti = document.getElementById('time_in');
         if (!ti) return;
         const workflowOn = hospitalWorkflowBlock && !hospitalWorkflowBlock.classList.contains('hidden');
-        const manualBlockOn = txRoundTimesBlock && !txRoundTimesBlock.classList.contains('hidden');
-        ti.required = workflowOn && manualBlockOn;
+        const required = workflowOn && isCollectionScheduleStrictActive();
+        ti.required = required;
+        const mark = document.getElementById('time_in_required_mark');
+        if (mark) {
+            mark.classList.toggle('hidden', !required);
+        }
     }
 
     function ensureTimeInForSubmit() {
@@ -821,6 +836,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (contractStrictHidden) {
             contractStrictHidden.disabled = !showChoice;
         }
+        syncTimeInRequired();
     }
 
     function updateHospitalContractPanel(item) {
@@ -921,6 +937,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     syncRecurrenceFrequencyUi();
+    if (contractStrictCheckbox) {
+        contractStrictCheckbox.addEventListener('change', syncTimeInRequired);
+    }
     syncTimeInRequired();
 
     function txFormEscapeHtml(text) {
@@ -1053,17 +1072,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const ti = document.getElementById('time_in');
         const to = document.getElementById('time_out');
-        if (!ti || !String(ti.value || '').trim()) {
+        const timeInRequired = isCollectionScheduleStrictActive()
+            && hospitalWorkflowBlock
+            && !hospitalWorkflowBlock.classList.contains('hidden');
+        const timeInVal = ti ? String(ti.value || '').trim() : '';
+
+        if (timeInRequired && !timeInVal) {
             addIssue(
                 'เวลาเข้าเก็บขน',
-                'กรุณาระบุเวลาเข้าเก็บขน (รูปแบบ 24 ชม. เช่น 09:00) — หรือเลือกโรงพยาบาลที่มีตารางเวลา',
+                'รายการนี้ต้องเข้าตามเวลาที่กำหนด — กรุณาระบุเวลาเข้าเก็บขน (เช่น 0900 → 09:00)',
                 'time_in'
             );
-        } else if (typeof window.tesNormalizeTimeInput === 'function') {
-            const normalizedIn = window.tesNormalizeTimeInput(String(ti.value).trim());
+        } else if (timeInVal && typeof window.tesNormalizeTimeInput === 'function') {
+            const normalizedIn = window.tesNormalizeTimeInput(timeInVal);
             if (normalizedIn === null) {
                 addIssue('เวลาเข้าเก็บขน', 'รูปแบบเวลาไม่ถูกต้อง — ใช้ HH:MM เช่น 09:00 หรือ 17:30', 'time_in');
-            } else {
+            } else if (ti) {
                 ti.value = normalizedIn;
             }
         }
