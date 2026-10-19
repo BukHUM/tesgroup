@@ -18,7 +18,7 @@
         'settings.index',
         'settings.mobile*',
         'settings.display',
-        'settings.security',
+        'settings.security*',
         'settings.clear-cache',
         'settings.clear-data',
         'settings.export-data'
@@ -376,7 +376,7 @@
             <button type="button"
                     onclick="toggleSettingsMenu()"
                     class="tes-nav-link sidebar-nav-parent {{ $isSettingsSection ? 'tes-nav-link--section' : '' }}"
-                    data-tooltip="การแจ้งเตือน สำรองข้อมูล และแอปมือถือ">
+                    data-tooltip="ความปลอดภัย การแจ้งเตือน สำรองข้อมูล และแอปมือถือ">
                 <i class="fas fa-cog flex-shrink-0 {{ $isSettingsSection ? 'text-purple-600' : 'text-purple-500' }}"></i>
                 <span class="sidebar-text min-w-0 flex-1 text-left">ตั้งค่าระบบ</span>
                 <i id="settingsMenuIcon"
@@ -384,6 +384,12 @@
             </button>
             <div id="settingsSubmenu" class="tes-nav-submenu {{ $isSettingsSection ? '' : 'hidden' }}">
                 @if($navUser->hasWebPermission('settings'))
+                <a href="{{ route('settings.security') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.security*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="สถานะระบบ พักบัญชีเมื่อรหัสผิด และ MFA">
+                    <i class="fas fa-shield-halved {{ request()->routeIs('settings.security*') ? '' : 'text-rose-500' }}"></i>
+                    <span class="sidebar-text">ความปลอดภัยระบบ</span>
+                </a>
                 <a href="{{ route('settings.notifications.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.notifications*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="LINE, อีเมล และกฎเหตุการณ์">

@@ -11,5 +11,5 @@ declare(strict_types=1);
 return [
     ['label' => 'โปรไฟล์', 'icon' => 'user', 'route' => 'profile.edit'],
     ['label' => 'เปลี่ยนรหัสผ่าน', 'icon' => 'key-round', 'route' => 'password.edit'],
-    ['label' => 'ความปลอดภัยบัญชี (2FA)', 'icon' => 'shield-check', 'route' => 'two-factor.show'],
+    ['label' => 'ความปลอดภัยบัญชี', 'icon' => 'shield-check', 'route' => 'two-factor.show'],
 ];

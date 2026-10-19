@@ -19,7 +19,8 @@ final class UpdateSidebarPreferenceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'expanded' => ['present', 'array', 'max:50'],
+            // Accordion sidebar: at most one top-level group expanded.
+            'expanded' => ['present', 'array', 'max:1'],
             'expanded.*' => ['string', 'distinct', Rule::in(Navigation::groupKeys())],
             'collapsed' => ['required', 'boolean'],
         ];

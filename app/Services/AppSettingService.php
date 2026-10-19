@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -61,9 +62,10 @@ class AppSettingService
             return;
         }
 
-        $rows = DB::table('tb_app_settings')
-            ->whereIn('key', $missing)
-            ->pluck('value', 'key');
+        // Prefer defaults when the settings table is not migrated yet (tests / mid-deploy).
+        $rows = SchemaCache::hasTable('tb_app_settings')
+            ? DB::table('tb_app_settings')->whereIn('key', $missing)->pluck('value', 'key')
+            : collect();
 
         foreach ($keyDefaults as $key => $default) {
             if (array_key_exists($key, $this->resolved)) {

@@ -75,7 +75,36 @@ final class Navigation
             }
         }
 
-        return $this->entries = $entries;
+        return $this->entries = $this->enforceAccordion($entries);
+    }
+
+    /**
+     * Only one group may stay open: the active page's group wins; otherwise the first saved group.
+     *
+     * @param  list<Entry>  $entries
+     * @return list<Entry>
+     */
+    private function enforceAccordion(array $entries): array
+    {
+        $hasActiveGroup = in_array(true, array_column($entries, 'active'), true);
+
+        if ($hasActiveGroup) {
+            return array_map(
+                static fn (array $entry): array => [...$entry, 'open' => $entry['active'] && $entry['items'] !== []],
+                $entries,
+            );
+        }
+
+        $opened = false;
+
+        return array_map(static function (array $entry) use (&$opened): array {
+            $open = $entry['open'] && $entry['items'] !== [] && ! $opened;
+            if ($open) {
+                $opened = true;
+            }
+
+            return [...$entry, 'open' => $open];
+        }, $entries);
     }
 
     public function isCollapsed(): bool

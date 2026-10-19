@@ -45,6 +45,8 @@ use App\Services\AppSettingService;
 use App\Services\DeployInfoService;
 use App\Services\Mobile\MobileAppLoggingService;
 use App\Support\PortalSession;
+use App\Support\SchemaCache;
+use App\Support\SecuritySettings;
 use App\View\Composers\PortalHeaderComposer;
 use Carbon\Carbon;
 use Fruitcake\LaravelDebugbar\Facades\Debugbar;
@@ -107,6 +109,16 @@ class AppServiceProvider extends ServiceProvider
 
         // Set timezone for the application
         date_default_timezone_set(config('app.timezone'));
+
+        try {
+            if (SchemaCache::hasTable('tb_app_settings')) {
+                $appSettings = $this->app->make(AppSettingService::class);
+                SecuritySettings::warmUp($appSettings);
+                config(['session.lifetime' => SecuritySettings::sessionTimeoutMinutes($appSettings)]);
+            }
+        } catch (\Throwable) {
+            // migrate / early boot — keep config/session.php lifetime
+        }
 
         // Set timezone for Carbon
         Carbon::setLocale('th');

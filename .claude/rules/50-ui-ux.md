@@ -94,7 +94,9 @@ Applies to settings, profile, system config and any page with several independen
      (e.g. "Channel ID", "Channel secret", "Channel access token").
   4. **Values to copy back** — e.g. the callback/webhook URL of this app, with a copy button.
   - Field-level help goes in the input `hint` (`<x-ui.input hint="…">`), not in the panel hint.
-  - Write hints in plain Thai for non-technical admins; no marketing tone.
+  - **Copy quality is a gate:** hints, panel titles/descriptions, menu labels and tab names must be
+    **native Thai** (short, plain, office-admin readable) — not English translated word-for-word.
+    Anti-patterns and rewrite checklist: `.ai/rules/70-localization.md` → Text.
 - **Secrets** (API keys, channel secrets, tokens): `encrypted` cast, never re-displayed — show `••••  ตั้งค่าแล้ว` +
   "เปลี่ยนค่า"; saving an empty secret field keeps the old value. Provide "ทดสอบการเชื่อมต่อ" where the provider allows it.
 

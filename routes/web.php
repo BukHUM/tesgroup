@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\AuthController as ApiAuthController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\MfaChallengeController;
+use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CarController;
 use App\Http\Controllers\CollectionCancelRequestController;
 use App\Http\Controllers\CollectionSatisfactionController;
@@ -90,11 +92,21 @@ Route::get('/', function () {
 Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+Route::get('/mfa/challenge', [MfaChallengeController::class, 'show'])->name('mfa.challenge');
+Route::post('/mfa/challenge', [MfaChallengeController::class, 'verify'])
+    ->middleware('throttle:login')
+    ->name('mfa.challenge.verify');
 
 require __DIR__.'/preferences.php';
 
 // Protected Routes (require authentication)
 Route::middleware(['auth'])->group(function () {
+    Route::get('/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.show');
+    Route::post('/two-factor/start', [TwoFactorController::class, 'start'])->name('two-factor.start');
+    Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+    Route::post('/two-factor/disable', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
+    Route::post('/two-factor/recovery', [TwoFactorController::class, 'regenerateRecovery'])->name('two-factor.recovery');
+
     Route::get('/api/global-search', [GlobalSearchController::class, 'search'])->name('api.global-search');
     Route::get('/search', [GlobalSearchController::class, 'index'])->name('search.index');
 
@@ -397,7 +409,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/notifications/dispatcher-toggle', [SettingsNotificationController::class, 'updateDispatcherToggle'])->name('settings.notifications.dispatcher-toggle');
         Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications.legacy');
         Route::post('/settings/display', [SettingsController::class, 'updateDisplay'])->name('settings.display');
-        Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security');
+        Route::get('/settings/security', [SettingsController::class, 'security'])->name('settings.security');
+        Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security.update');
         Route::get('/settings/export-data', [SettingsController::class, 'exportData'])->name('settings.export-data');
         Route::post('/settings/clear-data', [SettingsController::class, 'clearData'])->name('settings.clear-data');
         Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');

@@ -28,12 +28,13 @@ alwaysApply: false
 ## Sidebar navigation
 - One menu definition only: `config/navigation.php` (top-level links and groups → items, each item with
   `route`, optional `can` ability and `active` pattern). Built by `App\Support\Navigation`; never hard-code menus in views.
-- **Groups (main menus) expand/collapse on click. Default: every group collapsed.** The group that contains the
-  current page opens automatically so the active item is always visible.
-- **Expanded groups are remembered per user on the server** (`{prefix}user_preferences`, key `sidebar`) —
+- **Groups (main menus) expand/collapse on click. Default: every group collapsed.** Accordion: only one top-level
+  group is open at a time — opening another collapses the previous. The group that contains the current page opens
+  automatically so the active item is always visible (and other groups stay closed).
+- **The open group is remembered per user on the server** (`{prefix}user_preferences`, key `sidebar`) —
   not in localStorage/cookies — so the same user sees the same state after logging in again or on another
   device, and each user only ever sees their own state. Saving: Alpine sends a debounced
-  `PATCH /preferences/sidebar` (CSRF, `auth`, throttled); group keys are validated against the config whitelist.
+  `PATCH /preferences/sidebar` (CSRF, `auth`, throttled); `expanded` is at most one key from the config whitelist.
 - State is rendered server-side on first paint (`aria-expanded`, `style="display:none"` on closed groups,
   `data-sidebar-collapsed` on the shell) — no flash of the wrong state before Alpine starts.
 - Preferences are loaded **once per request** (scoped `UserPreferences` service) — no duplicate queries.

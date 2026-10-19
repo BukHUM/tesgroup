@@ -109,6 +109,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'mfa_secret',
+        'mfa_recovery_codes',
     ];
 
     /**
@@ -129,7 +131,17 @@ class User extends Authenticatable
             'mobile_training_mode' => 'boolean',
             'mobile_allow_outside_factory_checkin' => 'boolean',
             'mobile_show_all_start_work_factories' => 'boolean',
+            'mfa_secret' => 'encrypted',
+            'mfa_confirmed_at' => 'datetime',
+            'mfa_recovery_codes' => 'encrypted:array',
         ];
+    }
+
+    public function hasMfaEnabled(): bool
+    {
+        return $this->mfa_confirmed_at !== null
+            && is_string($this->mfa_secret)
+            && $this->mfa_secret !== '';
     }
 
     /**

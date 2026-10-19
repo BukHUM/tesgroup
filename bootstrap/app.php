@@ -1,8 +1,31 @@
 <?php
 
+use App\Http\Middleware\DatabaseQueryLogging;
+use App\Http\Middleware\DispatchFeedbackNotificationsAfterResponse;
+use App\Http\Middleware\EnsureAnyWebPermission;
+use App\Http\Middleware\EnsureEmailIsVerified;
+use App\Http\Middleware\EnsureMfaSetupComplete;
+use App\Http\Middleware\EnsureMobileMaintenanceMode;
+use App\Http\Middleware\EnsureMobileMenuAccess;
+use App\Http\Middleware\EnsurePortalAuthenticated;
+use App\Http\Middleware\EnsurePortalHospitalSelected;
+use App\Http\Middleware\EnsurePortalPdpaConsented;
+use App\Http\Middleware\EnsureSystemHealthAccess;
+use App\Http\Middleware\EnsureWebPermission;
+use App\Http\Middleware\FinishFastCgiRequest;
+use App\Http\Middleware\HandleApiAuthentication;
+use App\Http\Middleware\LogPortalAccess;
+use App\Http\Middleware\PerformanceLogging;
+use App\Http\Middleware\RecordHttpAudit;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SimpleCorsMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,50 +38,51 @@ return Application::configure(basePath: dirname(__DIR__))
         // Sanctum middleware is handled automatically
 
         $middleware->alias([
-            'verified' => \App\Http\Middleware\EnsureEmailIsVerified::class,
-            'performance.logging' => \App\Http\Middleware\PerformanceLogging::class,
-            'database.logging' => \App\Http\Middleware\DatabaseQueryLogging::class,
-            'web.permission' => \App\Http\Middleware\EnsureWebPermission::class,
-            'web.permission.any' => \App\Http\Middleware\EnsureAnyWebPermission::class,
-            'system.health.access' => \App\Http\Middleware\EnsureSystemHealthAccess::class,
-            'portal.authenticated' => \App\Http\Middleware\EnsurePortalAuthenticated::class,
-            'portal.pdpa' => \App\Http\Middleware\EnsurePortalPdpaConsented::class,
-            'portal.hospital' => \App\Http\Middleware\EnsurePortalHospitalSelected::class,
-            'portal.access.log' => \App\Http\Middleware\LogPortalAccess::class,
-            'mobile.menu' => \App\Http\Middleware\EnsureMobileMenuAccess::class,
-            'mobile.maintenance' => \App\Http\Middleware\EnsureMobileMaintenanceMode::class,
+            'verified' => EnsureEmailIsVerified::class,
+            'performance.logging' => PerformanceLogging::class,
+            'database.logging' => DatabaseQueryLogging::class,
+            'web.permission' => EnsureWebPermission::class,
+            'web.permission.any' => EnsureAnyWebPermission::class,
+            'system.health.access' => EnsureSystemHealthAccess::class,
+            'portal.authenticated' => EnsurePortalAuthenticated::class,
+            'portal.pdpa' => EnsurePortalPdpaConsented::class,
+            'portal.hospital' => EnsurePortalHospitalSelected::class,
+            'portal.access.log' => LogPortalAccess::class,
+            'mobile.menu' => EnsureMobileMenuAccess::class,
+            'mobile.maintenance' => EnsureMobileMaintenanceMode::class,
+            'mfa.setup' => EnsureMfaSetupComplete::class,
         ]);
-
 
         // Add performance monitoring middleware to web routes
         $middleware->web(append: [
-            \App\Http\Middleware\SecurityHeaders::class,
-            \App\Http\Middleware\PerformanceLogging::class,
-            \App\Http\Middleware\DatabaseQueryLogging::class,
-            \App\Http\Middleware\RecordHttpAudit::class,
-            \App\Http\Middleware\DispatchFeedbackNotificationsAfterResponse::class,
-            \App\Http\Middleware\FinishFastCgiRequest::class,
+            SecurityHeaders::class,
+            PerformanceLogging::class,
+            DatabaseQueryLogging::class,
+            RecordHttpAudit::class,
+            EnsureMfaSetupComplete::class,
+            DispatchFeedbackNotificationsAfterResponse::class,
+            FinishFastCgiRequest::class,
         ]);
 
         // Enable CORS for API routes
         $middleware->api(prepend: [
-            \App\Http\Middleware\SimpleCorsMiddleware::class,
-            \App\Http\Middleware\HandleApiAuthentication::class,
-            \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
+            SimpleCorsMiddleware::class,
+            HandleApiAuthentication::class,
+            EnsureFrontendRequestsAreStateful::class,
         ]);
 
         // ปิด FastCGI หลังส่ง JSON แล้ว — งาน afterResponse (เช่น LINE backlog)
         // รันต่อได้โดยไม่ให้มือถือรอจน timeout/502
         $middleware->api(append: [
-            \App\Http\Middleware\FinishFastCgiRequest::class,
+            FinishFastCgiRequest::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // มือถือรายงาน 502 พร้อมข้อความ 405 ("GET ... resolve-backlog") ทั้งที่แอปยิง POST —
         // เก็บ header ของคำขอ 405 ฝั่ง api ไว้ดูว่าใคร/อะไร แปลง method ระหว่างทาง (proxy, redirect)
-        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e, \Illuminate\Http\Request $request) {
+        $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) {
             if ($request->is('api/*')) {
-                \Illuminate\Support\Facades\Log::warning('[HTTP 405] method not allowed on api route', [
+                Log::warning('[HTTP 405] method not allowed on api route', [
                     'method' => $request->method(),
                     'path' => $request->path(),
                     'ip' => $request->ip(),

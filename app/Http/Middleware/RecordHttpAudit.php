@@ -86,6 +86,7 @@ class RecordHttpAudit
         'my.notification-preferences.update' => 'settings_update',
         'settings.display' => 'settings_update',
         'settings.security' => 'settings_update',
+        'settings.security.update' => 'settings_update',
         'settings.maintenance.optimize-clear' => 'optimize_clear',
         'settings.maintenance.clear-logs' => 'clear_logs',
         'settings.maintenance.archive-transactions' => 'archive_transactions',

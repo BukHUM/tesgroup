@@ -13,6 +13,8 @@ use App\Services\DatabaseCacheRetentionService;
 use App\Services\LogAutoFeedbackTicketService;
 use App\Services\NotificationDispatcherService;
 use App\Services\TransactionArchiveService;
+use App\Support\SecuritySettings;
+use App\Support\SecurityStatusReport;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -386,21 +388,50 @@ class SettingsController extends Controller
     }
 
     /**
-     * Update security settings.
+     * Security status + settings (tabs).
      */
-    public function updateSecurity(UpdateSecuritySettingsRequest $request)
+    public function security(SecurityStatusReport $report)
     {
-        $validated = $request->validated();
+        $payload = $report->build();
 
-        session([
-            'settings.security' => [
-                'two_factor_auth' => $request->boolean('two_factor_auth'),
-                'login_notifications' => $request->boolean('login_notifications'),
-                'session_timeout' => (int) $validated['session_timeout'],
-            ],
+        return view('settings.security', [
+            'report' => $payload,
+            'tab' => request('tab'),
+            'openPanel' => request('panel'),
         ]);
+    }
 
-        return redirect()->route('settings.index')->with('success', 'อัปเดตการตั้งค่าความปลอดภัยเรียบร้อยแล้ว');
+    /**
+     * Persist security settings to tb_app_settings.
+     */
+    public function updateSecurity(UpdateSecuritySettingsRequest $request, AppSettingService $appSettings)
+    {
+        $data = $request->securityPayload();
+        SecuritySettings::warmUp($appSettings);
+        $previousMode = (string) $appSettings->get(SecuritySettings::MFA_ENFORCE_MODE, 'off');
+        $payload = [
+            SecuritySettings::MAX_LOGIN_ATTEMPTS => $data['max_login_attempts'],
+            SecuritySettings::LOCKOUT_MINUTES => $data['lockout_minutes'],
+            SecuritySettings::SESSION_TIMEOUT_MINUTES => $data['session_timeout_minutes'],
+            SecuritySettings::LOGIN_NOTIFICATIONS => $data['login_notifications'] ? '1' : '0',
+            SecuritySettings::MFA_ENFORCE_MODE => $data['mfa_enforce_mode'],
+            SecuritySettings::MFA_GRACE_DAYS => $data['mfa_grace_days'],
+        ];
+
+        if ($data['mfa_enforce_mode'] === 'admins' && $previousMode !== 'admins') {
+            $payload[SecuritySettings::MFA_ENFORCE_STARTED_AT] = now()->toIso8601String();
+        }
+        if ($data['mfa_enforce_mode'] === 'off') {
+            $payload[SecuritySettings::MFA_ENFORCE_STARTED_AT] = '';
+        }
+
+        $appSettings->setMany($payload);
+
+        config(['session.lifetime' => $data['session_timeout_minutes']]);
+
+        return redirect()
+            ->route('settings.security', ['tab' => 'settings'])
+            ->with('success', 'บันทึกความปลอดภัยระบบแล้ว');
     }
 
     /**

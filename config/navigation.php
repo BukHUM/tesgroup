@@ -29,6 +29,7 @@ return [
     ]],
 
     ['key' => 'settings', 'icon' => 'cog-6-tooth', 'label' => 'ตั้งค่า', 'items' => [
+        ['label' => 'ความปลอดภัยระบบ', 'icon' => 'shield-check', 'route' => 'settings.security', 'active' => 'settings.security*'],
         ['label' => 'การแจ้งเตือน', 'icon' => 'bell', 'route' => 'settings.notifications.index', 'active' => 'settings.notifications*'],
         ['label' => 'มือถือ', 'icon' => 'device-phone-mobile', 'route' => 'settings.mobile.index', 'active' => 'settings.mobile*'],
     ]],

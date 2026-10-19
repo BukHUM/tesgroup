@@ -78,10 +78,9 @@ export default () => ({
         return this.expanded.includes(key)
     },
 
+    /** Accordion: only one top-level group open at a time. */
     toggleGroup(key) {
-        this.expanded = this.isOpen(key)
-            ? this.expanded.filter((k) => k !== key)
-            : [...this.expanded, key]
+        this.expanded = this.isOpen(key) ? [] : [key]
         this.save()
     },
 

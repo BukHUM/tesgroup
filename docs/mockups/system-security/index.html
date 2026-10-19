@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mockup · ความปลอดภัยระบบ</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/tailwindcss">
+        @theme {
+            --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+            --color-brand-600: #1f6f67;
+            --color-ink-500: #71717a;
+            --color-ink-800: #27272a;
+            --color-line: #e4e4e7;
+            --color-surface: #ffffff;
+            --color-surface-muted: #f7f7f8;
+            --color-success-600: #15803d;
+            --color-warning-600: #b45309;
+            --color-danger-600: #c62a2f;
+        }
+        body { @apply bg-surface-muted font-sans text-[15px] text-ink-800; }
+    </style>
+</head>
+<body class="p-6">
+    <header class="mb-6">
+        <h1 class="text-2xl font-semibold text-ink-800">ความปลอดภัยระบบ</h1>
+        <p class="mt-1 text-sm text-ink-500">ดูสถานะระบบ และตั้งค่าการล็อกอิน — ค่าใน .env แก้ที่เซิร์ฟเวอร์เท่านั้น</p>
+    </header>
+
+    <nav class="mb-6 flex gap-2 border-b border-line pb-2 text-sm">
+        <a class="rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white" href="#status">สถานะ</a>
+        <a class="rounded-md px-3 py-1.5 text-ink-500 hover:bg-white" href="#settings">ตั้งค่า</a>
+    </nav>
+
+    <section id="status" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div class="rounded-lg border border-line bg-surface p-4"><p class="text-xs text-ink-500">ผ่าน</p><p class="text-2xl font-semibold text-success-600">5</p></div>
+            <div class="rounded-lg border border-line bg-surface p-4"><p class="text-xs text-ink-500">ควรตรวจ</p><p class="text-2xl font-semibold text-warning-600">1</p></div>
+            <div class="rounded-lg border border-line bg-surface p-4"><p class="text-xs text-ink-500">ต้องแก้</p><p class="text-2xl font-semibold text-danger-600">0</p></div>
+            <div class="rounded-lg border border-line bg-surface p-4"><p class="text-xs text-ink-500">ล็อกอินผิดใน 24 ชม.</p><p class="text-2xl font-semibold">3</p></div>
+        </div>
+        <div class="rounded-lg border border-line bg-surface p-4">
+            <p class="mb-2 text-sm font-medium">รายการตรวจตัวอย่าง</p>
+            <ul class="space-y-2 text-sm">
+                <li class="flex justify-between gap-2 border-b border-line py-2"><span>CSP</span><span class="text-success-600">รายงานอย่างเดียว</span></li>
+                <li class="flex justify-between gap-2 border-b border-line py-2"><span>พักบัญชีเมื่อรหัสผิด</span><a class="text-brand-600" href="#settings">ไปตั้งค่า →</a></li>
+                <li class="flex justify-between gap-2 py-2"><span>MFA</span><span class="text-ink-500">ยังไม่บังคับ</span></li>
+            </ul>
+        </div>
+    </section>
+
+    <section id="settings" class="mt-10 space-y-4">
+        <h2 class="text-lg font-semibold">ตั้งค่า</h2>
+        <div class="rounded-lg border border-line bg-surface p-4">
+            <h3 class="font-medium">ล็อกอินผิดหลายครั้ง</h3>
+            <p class="mt-1 text-xs text-ink-500">ผิดครบแล้วพักชั่วคราว — กันเดารหัสผ่าน</p>
+            <label class="mt-3 block text-sm">ผิดได้กี่ครั้ง <input class="mt-1 w-24 rounded border border-line px-2 py-1" value="5"></label>
+            <label class="mt-3 block text-sm">พักกี่นาที <input class="mt-1 w-24 rounded border border-line px-2 py-1" value="15"></label>
+        </div>
+        <div class="rounded-lg border border-line bg-surface p-4">
+            <h3 class="font-medium">ค้างอยู่ในระบบ</h3>
+            <label class="mt-3 block text-sm">ค้างได้นาน (นาที) <input class="mt-1 w-24 rounded border border-line px-2 py-1" value="120"></label>
+        </div>
+        <button type="button" class="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white">บันทึก</button>
+    </section>
+</body>
+</html>

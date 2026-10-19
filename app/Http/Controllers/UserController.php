@@ -26,6 +26,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -625,6 +626,10 @@ class UserController extends Controller
             }
 
             $user->update($userData);
+
+            if ($request->filled('password') && auth()->id() === (int) $user->id) {
+                Auth::logoutOtherDevices((string) $request->password);
+            }
 
             $user->roles()->sync([$roleId]);
             $user->departments()->sync($depIds);

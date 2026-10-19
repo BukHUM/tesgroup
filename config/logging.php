@@ -163,6 +163,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => env('LOG_SECURITY_LEVEL', 'info'),
+            'days' => (int) env('LOG_SECURITY_DAYS', env('LOG_DAILY_DAYS', 30)),
+            'replace_placeholders' => true,
+        ],
+
     ],
 
 ];

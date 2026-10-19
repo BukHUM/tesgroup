@@ -62,7 +62,7 @@ final class SidebarPreferenceTest extends TestCase
         $bob = $this->makePreferenceUser();
 
         $this->actingAs($alice)
-            ->patchJson(route('preferences.sidebar.update'), ['expanded' => $this->navGroupKeys(), 'collapsed' => true])
+            ->patchJson(route('preferences.sidebar.update'), ['expanded' => [$this->navGroupKeys()[0]], 'collapsed' => true])
             ->assertNoContent();
 
         $this->app->forgetScopedInstances();
@@ -78,6 +78,17 @@ final class SidebarPreferenceTest extends TestCase
             ->patchJson(route('preferences.sidebar.update'), ['expanded' => ['<script>'], 'collapsed' => false])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('expanded.0');
+    }
+
+    public function test_only_one_expanded_group_is_allowed(): void
+    {
+        $keys = $this->navGroupKeys();
+        $this->assertGreaterThanOrEqual(2, count($keys));
+
+        $this->actingAs($this->makePreferenceUser())
+            ->patchJson(route('preferences.sidebar.update'), ['expanded' => array_slice($keys, 0, 2), 'collapsed' => false])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('expanded');
     }
 
     public function test_preferences_are_loaded_with_a_single_query_per_request(): void

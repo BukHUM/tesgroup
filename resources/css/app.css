@@ -48,6 +48,41 @@
     [aria-expanded="true"] > .chevron {
         @apply rotate-90;
     }
+
+    /* Form controls (from ui-kit) — without these, .form-control is unstyled and looks like plain text. */
+    .form-label {
+        @apply mb-1.5 block text-sm font-medium text-ink-800;
+    }
+
+    .form-hint {
+        @apply text-xs text-ink-500;
+    }
+
+    .form-error {
+        @apply text-xs text-danger-600;
+    }
+
+    /* ONE focus indicator: ring only. Border colour stays the same on focus. */
+    .form-control {
+        @apply block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink-900 outline-none transition-shadow duration-150 placeholder:text-ink-400;
+    }
+
+    .form-control:focus {
+        @apply border-line-strong ring-2 ring-brand-600/30;
+    }
+
+    .form-control:disabled {
+        @apply cursor-not-allowed bg-surface-muted text-ink-500;
+    }
+
+    .form-control-invalid,
+    .form-control-invalid:focus {
+        @apply border-danger-500;
+    }
+
+    .form-control-invalid:focus {
+        @apply ring-danger-600/20;
+    }
 }
 
 /* 

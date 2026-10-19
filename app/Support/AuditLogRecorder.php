@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\AuditLog;
+use App\Models\FeedbackTicketActivity;
+use App\Models\MyUser;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -12,17 +14,19 @@ class AuditLogRecorder
     /** @var list<string> */
     protected static array $excludedModels = [
         AuditLog::class,
-        \App\Models\MyUser::class,
+        MyUser::class,
         // Timeline ของเคสคือ audit อยู่แล้ว — ไม่ต้องเขียน tb_audit_logs ซ้ำทุกแถว
-        \App\Models\FeedbackTicketActivity::class,
+        FeedbackTicketActivity::class,
     ];
 
-  /** @var list<string> */
+    /** @var list<string> */
     protected static array $sensitiveKeys = [
         'password',
         'remember_token',
         'two_factor_secret',
         'two_factor_recovery_codes',
+        'mfa_secret',
+        'mfa_recovery_codes',
     ];
 
     /** @var list<string> */
@@ -123,7 +127,7 @@ class AuditLogRecorder
 
     /**
      * @param  array<string, mixed>  $before  จาก modelSnapshot()
-     * @param  array<string, mixed>  $extra   ค่าเสริมหลังบันทึก (เช่น pivot)
+     * @param  array<string, mixed>  $extra  ค่าเสริมหลังบันทึก (เช่น pivot)
      */
     public static function recordModelUpdate(Model $model, array $before, array $extra = []): void
     {
@@ -173,7 +177,7 @@ class AuditLogRecorder
         ]);
     }
 
-  /** @param  array<string, mixed>  $before */
+    /** @param  array<string, mixed>  $before */
     public static function recordUserUpdate(User $user, array $before): void
     {
         $user->loadMissing(['roles', 'departments', 'workRoutes']);
@@ -341,6 +345,25 @@ class AuditLogRecorder
             [
                 'identifier' => self::sanitizeIdentifier($identifier),
                 'reason' => $reason,
+            ],
+            null,
+            null,
+        ));
+    }
+
+    public static function recordAccountLocked(string $identifier, int $maxAttempts, int $lockoutMinutes): void
+    {
+        if (! self::isEnabled() || app()->runningInConsole()) {
+            return;
+        }
+
+        self::safe(fn () => AuditLog::logActivity(
+            'account_locked',
+            'ล็อกการเข้าสู่ระบบชั่วคราวหลังลองผิดหลายครั้ง',
+            [
+                'identifier' => self::sanitizeIdentifier($identifier),
+                'max_attempts' => $maxAttempts,
+                'lockout_minutes' => $lockoutMinutes,
             ],
             null,
             null,

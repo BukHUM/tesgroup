@@ -37,9 +37,9 @@ Topic rules live in `.ai/rules/` and are synced into each tool's own folder by
 11. **One focus indicator per field:** ring only — the border colour must not change on focus.
 12. **Every list has pagination** — default 20, selector 20/40/50/100, whitelist-validated.
 13. **Dates shown to users are Thai** (`29 ก.ย. 2569`) via `App\Support\ThaiDate` only.
-14. **Sidebar:** groups collapsed by default, expand on click, state saved per user in the DB
-    (restored after re-login, never shared between users); no visible scrollbar but scrollable;
-    hamburger toggles full ↔ icon rail on desktop (icons always visible, never fully hidden). Details in `.ai/rules/55-layout.md`.
+14. **Sidebar:** groups collapsed by default; accordion (only one top-level group open); state saved per user in the DB
+ (restored after re-login, never shared between users); no visible scrollbar but scrollable;
+ hamburger toggles full ↔ icon rail on desktop (icons always visible, never fully hidden). Details in `.ai/rules/55-layout.md`.
 15. **Settings-type pages:** top-level sections = tabs; sub-sections = collapsible panels (collapsed by
     default, state saved per user); every non-obvious setting has a hint (why + official link + steps).
     Details in `.ai/rules/50-ui-ux.md` → Settings & multi-section pages.
@@ -48,6 +48,8 @@ Topic rules live in `.ai/rules/` and are synced into each tool's own folder by
 17. **App shell:** content fills the width beside the sidebar (no centered `max-w-*` on `<main>`),
     header and main share `.page-gutter`; account actions (โปรไฟล์, ออกจากระบบ …) only in the top-right
     user menu, never in the sidebar. Details in `.ai/rules/55-layout.md`.
+18. **Thai UI copy is native Thai** — menus, tabs, panel titles, hints, buttons, flash and errors must read
+    naturally to Thai users (not English word-order translated into Thai). See `.ai/rules/70-localization.md` → Text.
 
 ## 2. Workflow for every task
 
@@ -128,7 +130,7 @@ docs/credentials/       LOCAL ONLY, git-ignored — never read or commit
 | `.ai/rules/50-ui-ux.md` | Blade, CSS, Alpine, mockups, forms, tables, settings pages |
 | `.ai/rules/55-layout.md` | app shell, sidebar, navigation config, user menu |
 | `.ai/rules/60-performance.md` | anything on a hot path, caching, assets |
-| `.ai/rules/70-localization.md` | dates, numbers, Thai text, pagination UI |
+| `.ai/rules/70-localization.md` | dates, numbers, Thai UI copy (native tone), pagination |
 | `.ai/rules/80-testing.md` | tests and verification |
 | `.ai/rules/90-docs.md` | anything in `docs/` |
 
