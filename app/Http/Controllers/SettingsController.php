@@ -14,6 +14,7 @@ use App\Services\LogAutoFeedbackTicketService;
 use App\Services\NotificationDispatcherService;
 use App\Services\TransactionArchiveService;
 use App\Support\ConsoleScriptRegistry;
+use App\Support\PerPage;
 use App\Support\SecuritySettings;
 use App\Support\SecurityStatusReport;
 use App\Support\TabSelection;
@@ -642,8 +643,9 @@ class SettingsController extends Controller
         ApplicationLogAlertReader $logAlerts,
         LogAutoFeedbackTicketService $logAutoFeedback,
     ) {
-        $tab = in_array($request->query('tab'), ['usage', 'app'], true)
-            ? $request->query('tab')
+        $auditTabs = ['usage' => 'ประวัติการใช้งาน', 'app' => 'Log แอปพลิเคชัน'];
+        $tab = $request->has('tab')
+            ? TabSelection::resolve($auditTabs, $request->query('tab'))
             : ($request->filled('log_file') ? 'app' : 'usage');
 
         $applicationLogFiles = [];
@@ -713,8 +715,8 @@ class SettingsController extends Controller
 
             $auditLogs = $this->buildAuditLogQuery($request)
                 ->orderBy('created_at', 'desc')
-                ->paginate(20);
-            $auditLogs->appends(array_merge(['tab' => 'usage'], $request->only(['user_id', 'action', 'date_from', 'date_to'])));
+                ->paginate(PerPage::fromRequest($request));
+            $auditLogs->appends(array_merge(['tab' => 'usage'], $request->only(['user_id', 'action', 'date_from', 'date_to', 'per_page'])));
             $auditLogTotal = $this->auditLogSystemTotalCount($request, $auditLogs);
             $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
             $logSource = ApplicationLogAlertReader::SOURCE_WEB;
@@ -740,6 +742,7 @@ class SettingsController extends Controller
 
         return view('settings.audit-log', compact(
             'tab',
+            'auditTabs',
             'auditLogs',
             'auditLogTotal',
             'users',

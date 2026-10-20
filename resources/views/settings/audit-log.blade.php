@@ -1,85 +1,58 @@
 <x-layouts.app title="Audit Log - TES Group">
-<div class="p-6">
+<div class="p-4 sm:p-6">
     <!-- Page Header -->
     <div class="tes-page-header mb-4">
+        <a href="{{ route('settings.index') }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
+            <i class="fas fa-arrow-left mr-2 text-xs"></i>กลับไปตั้งค่าระบบ
+        </a>
         <h2 class="text-2xl font-bold text-gray-900 mb-2">Audit Log</h2>
         <p class="text-gray-600">ประวัติการใช้งาน (ฐานข้อมูล) และ log แอปพลิเคชัน (ไฟล์ .log)</p>
     </div>
 
     @php
         $auditTab = $tab ?? 'usage';
-        $auditTabs = [
-            'usage' => ['label' => 'ประวัติการใช้งาน', 'icon' => 'fa-clipboard-list', 'icon_color' => 'text-amber-600'],
-            'app' => ['label' => 'Log แอปพลิเคชัน', 'icon' => 'fa-file-code', 'icon_color' => 'text-slate-600'],
-        ];
-        $appAlertCount = isset($recentLogAlerts) && is_object($recentLogAlerts) && method_exists($recentLogAlerts, 'total')
-            ? (int) $recentLogAlerts->total()
-            : count($recentLogAlerts ?? []);
+        $auditTabs = $auditTabs ?? ['usage' => 'ประวัติการใช้งาน', 'app' => 'Log แอปพลิเคชัน'];
     @endphp
 
-    <nav class="mb-6 bg-white rounded-lg shadow-sm border border-gray-200 p-2 overflow-x-auto" aria-label="แท็บ Audit Log">
-        <ul class="flex flex-wrap gap-1 min-w-max" role="tablist">
-            @foreach($auditTabs as $key => $meta)
-                @php
-                    $auditTabHref = array_filter(array_merge(
-                        ['tab' => $key],
-                        $key === 'usage'
-                            ? request()->only(['user_id', 'action', 'date_from', 'date_to', 'page'])
-                            : request()->only(['log_file', 'log_tail_kb', 'log_source', 'alert_page'])
-                    ));
-                    $auditTabActive = $auditTab === $key;
-                @endphp
-                <li role="presentation">
-                    <a href="{{ route('settings.audit-log', $auditTabHref) }}"
-                       role="tab"
-                       aria-selected="{{ $auditTabActive ? 'true' : 'false' }}"
-                       class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ $auditTabActive ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-700 bg-gray-50 border border-gray-200 hover:bg-gray-100' }}">
-                        <i class="fas {{ $meta['icon'] }} {{ $auditTabActive ? 'text-white' : $meta['icon_color'] }}"></i>
-                        {{ $meta['label'] }}
-                        @if($key === 'app' && $appAlertCount > 0)
-                            <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[10px] font-bold {{ $auditTabActive ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800' }}">
-                                {{ $appAlertCount }}
-                            </span>
-                        @endif
-                    </a>
-                </li>
-            @endforeach
-        </ul>
-    </nav>
+    <div class="sticky top-[calc(var(--tes-header-h,4rem)+0.5rem)] z-30 mb-4 rounded-lg border border-gray-200 bg-white px-2 pt-2 shadow-sm">
+        <x-ui.tabs :tabs="$auditTabs" :current="$auditTab" label="แท็บ Audit Log" class="scrollbar-none" />
+    </div>
 
     @if($auditTab === 'usage')
 
     <!-- Audit log retention -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">การเก็บประวัติ Audit Log</h3>
-            <p class="text-sm text-gray-600 mt-1">
-                ระบบจะลบรายการที่เก่ากว่าจำนวนวันที่กำหนดโดยอัตโนมัติ (ทุกวันเวลา 02:00 และเมื่อเปิดหน้านี้)
-                — ค่าเริ่มต้น 7 วัน เพื่อป้องกัน log บวม
-            </p>
-        </div>
-        <div class="p-6 flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4">
-            <div class="w-full sm:w-56">
-                <label for="auditRetentionDays" class="block text-sm font-medium text-gray-700 mb-1">เก็บประวัติ</label>
-                <select id="auditRetentionDays"
-                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    @foreach($auditRetentionOptions as $days)
-                        <option value="{{ $days }}" {{ (int) $auditRetentionDays === (int) $days ? 'selected' : '' }}>
-                            {{ $days }} วัน
-                        </option>
-                    @endforeach
-                </select>
+    <div class="mb-6">
+        <x-ui.panel
+            key="settings.audit-log.retention"
+            title="การเก็บประวัติ Audit Log"
+            description="ระบบลบรายการที่เก่ากว่ากำหนดโดยอัตโนมัติ ทุกวันเวลา 02:00 และเมื่อเปิดหน้านี้"
+        >
+            <x-slot:status><span class="badge badge-muted">เก็บ {{ (int) $auditRetentionDays }} วัน</span></x-slot:status>
+
+            <x-ui.hint>
+                <x-slot:why>ประวัติใช้สืบค้นว่าใครทำอะไรในระบบ ถ้าเก็บนานเกินไปตารางจะโตและค้นหาช้าลง ค่าเริ่มต้น 7 วัน</x-slot:why>
+            </x-ui.hint>
+
+            <div class="mt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4">
+                <div class="w-full sm:w-56">
+                    <label for="auditRetentionDays" class="block text-sm font-medium text-gray-700 mb-1">เก็บประวัติ</label>
+                    <select id="auditRetentionDays" class="form-control">
+                        @foreach($auditRetentionOptions as $days)
+                            <option value="{{ $days }}" {{ (int) $auditRetentionDays === (int) $days ? 'selected' : '' }}>
+                                {{ $days }} วัน
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="button" onclick="saveAuditLogRetention()" class="btn btn-primary">
+                    <i class="fas fa-save"></i>บันทึกการตั้งค่า
+                </button>
+                <p class="text-sm text-gray-500 sm:ml-auto">
+                    เก็บตั้งแต่ <strong>{{ \App\Support\ThaiDate::shortDateTime($auditRetentionCutoff) }}</strong> เป็นต้นไป
+                    (ปัจจุบัน {{ $auditRetentionDays }} วัน)
+                </p>
             </div>
-            <button type="button"
-                    onclick="saveAuditLogRetention()"
-                    class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors">
-                <i class="fas fa-save mr-1"></i>บันทึกการตั้งค่า
-            </button>
-            <p class="text-sm text-gray-500 sm:ml-auto">
-                เก็บตั้งแต่ <strong>{{ $auditRetentionCutoff->format('d/m/Y H:i') }}</strong> เป็นต้นไป
-                (ปัจจุบัน {{ $auditRetentionDays }} วัน)
-            </p>
-        </div>
+        </x-ui.panel>
     </div>
 
     <!-- Filter Section -->
@@ -94,7 +67,7 @@
                         <input type="text" 
                                id="user_search" 
                                placeholder="ค้นหาผู้ใช้..." 
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               class="form-control pr-10"
                                autocomplete="off">
                         <input type="hidden" name="user_id" id="user_id_hidden" value="{{ request('user_id') }}">
                         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -116,7 +89,7 @@
                 <!-- Action Filter -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">การกระทำ</label>
-                    <select name="action" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <select name="action" class="form-control">
                         <option value="">ทุกการกระทำ</option>
                         <option value="login" {{ request('action') == 'login' ? 'selected' : '' }}>เข้าสู่ระบบ</option>
                         <option value="logout" {{ request('action') == 'logout' ? 'selected' : '' }}>ออกจากระบบ</option>
@@ -143,7 +116,7 @@
                         <input type="text" name="date_from_display" id="date_from_display" 
                                value="{{ request('date_from') ? \Carbon\Carbon::parse(request('date_from'))->format('d/m/Y') : '' }}"
                                placeholder="dd/mm/yyyy"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               class="form-control pr-10"
                                readonly>
                         <input type="hidden" name="date_from" id="date_from_hidden" value="{{ request('date_from') }}">
                         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -159,7 +132,7 @@
                         <input type="text" name="date_to_display" id="date_to_display" 
                                value="{{ request('date_to') ? \Carbon\Carbon::parse(request('date_to'))->format('d/m/Y') : '' }}"
                                placeholder="dd/mm/yyyy"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               class="form-control pr-10"
                                readonly>
                         <input type="hidden" name="date_to" id="date_to_hidden" value="{{ request('date_to') }}">
                         <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -170,11 +143,11 @@
             </div>
 
             <div class="flex justify-end space-x-3 mt-4">
-                <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                <button type="submit" class="btn btn-primary">
                     <i class="fas fa-search mr-2"></i>
                     ค้นหา
                 </button>
-                <a href="{{ route('settings.audit-log', ['tab' => 'usage']) }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
+                <a href="{{ route('settings.audit-log', ['tab' => 'usage']) }}" class="btn btn-secondary">
                     <i class="fas fa-times mr-2"></i>
                     ล้างตัวกรอง
                 </a>
@@ -183,13 +156,77 @@
     </div>
 
     <!-- Audit Logs Table -->
+    @php
+        $actionLabels = [
+            'login' => 'เข้าสู่ระบบ',
+            'logout' => 'ออกจากระบบ',
+            'login_failed' => 'เข้าระบบไม่สำเร็จ',
+            'create' => 'สร้าง',
+            'update' => 'แก้ไข',
+            'delete' => 'ลบ',
+            'view' => 'ดูรายละเอียด',
+            'access' => 'เข้าหน้า',
+            'export' => 'ส่งออก',
+            'bulk' => 'จัดการกลุ่ม',
+            'password_change' => 'เปลี่ยนรหัสผ่าน',
+            'backup' => 'สำรองข้อมูล',
+            'archive' => 'จัดเก็บ',
+            'script_run' => 'รันสคริปต์',
+            'clear_cache' => 'ล้างแคช',
+            'toggle_status' => 'สลับสถานะ',
+            'request_edit' => 'ขอแก้ไข',
+            'approve_edit' => 'อนุมัติแก้ไข',
+            'complete_edit' => 'แก้ไขเสร็จ',
+            'settings_update' => 'ตั้งค่าระบบ',
+            'optimize_clear' => 'ล้างแคช/optimize',
+            'clear_logs' => 'ล้าง log',
+            'audit_clear' => 'ล้างประวัติ Audit',
+            'audit_prune' => 'ล้าง log เก่าอัตโนมัติ',
+            'archive_transactions' => 'จัดเก็บรายการ',
+            'document_download' => 'ดาวน์โหลดเอกสาร',
+            'export_data' => 'ส่งออกข้อมูลผู้ใช้',
+            'clear_data' => 'ล้างข้อมูลตั้งค่า',
+            'generate_qr' => 'สร้าง QR',
+            'print_qr' => 'พิมพ์ QR',
+            'feedback_create' => 'ส่งข้อเสนอแนะ',
+            'feedback_update' => 'อัปเดตข้อเสนอแนะ',
+            'feedback_attachment_delete' => 'ลบไฟล์แนบ',
+            'region_create' => 'สร้างภูมิภาค',
+            'route_create' => 'สร้างสายงาน',
+        ];
+        $actionBadge = fn ($action) => match ($action) {
+            'login' => 'bg-green-100 text-green-800',
+            'logout', 'access' => 'bg-gray-100 text-gray-800',
+            'login_failed', 'delete' => 'bg-red-100 text-red-800',
+            'create' => 'bg-blue-100 text-blue-800',
+            'update' => 'bg-yellow-100 text-yellow-800',
+            'view' => 'bg-indigo-100 text-indigo-800',
+            'export' => 'bg-cyan-100 text-cyan-800',
+            'bulk' => 'bg-orange-100 text-orange-800',
+            'backup' => 'bg-purple-100 text-purple-800',
+            'password_change' => 'bg-rose-100 text-rose-800',
+            default => 'bg-gray-100 text-gray-800',
+        };
+        $auditUserName = function ($log) use ($users) {
+            if (! $log->user_id) {
+                return 'ระบบ';
+            }
+            $user = $users->firstWhere('id', $log->user_id);
+            if (! $user) {
+                return 'ไม่พบผู้ใช้';
+            }
+            $name = $user->full_name ?? $user->uname;
+
+            return in_array($name, ['ผู้ใช้งาน', 'user', 'User', 'ผู้ใช้', ''], true) ? 'User #'.$user->id : $name;
+        };
+    @endphp
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
+        <div class="p-4 sm:p-6 border-b border-gray-200">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h3 class="text-lg font-semibold text-gray-900">ประวัติการใช้งาน</h3>
                     <p class="text-sm text-gray-500 mt-1">
-                        หน้านี้ {{ number_format($auditLogs->total()) }} รายการ
+                        ตรงตัวกรอง {{ number_format($auditLogs->total()) }} รายการ
                         @if($auditLogs->total() !== $auditLogTotal)
                             (จากทั้งหมด {{ number_format($auditLogTotal) }} รายการในระบบ)
                         @endif
@@ -198,177 +235,100 @@
                 <div class="flex flex-wrap gap-2">
                     <button type="button"
                             onclick="clearAuditLogs('filtered')"
-                            class="px-3 py-2 text-sm rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="btn btn-secondary"
                             @if(!request()->filled('user_id') && !request()->filled('action') && !request()->filled('date_from') && !request()->filled('date_to') || $auditLogs->total() === 0) disabled title="ใช้ตัวกรองด้านบนก่อน หรือไม่มีรายการที่ตรงเงื่อนไข" @endif>
-                        <i class="fas fa-filter mr-1"></i>ล้างตามตัวกรอง
+                        <i class="fas fa-filter"></i>ล้างตามตัวกรอง
                     </button>
                     <button type="button"
                             onclick="clearAuditLogs('all')"
-                            class="px-3 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="btn btn-danger"
                             @if($auditLogTotal === 0) disabled @endif>
-                        <i class="fas fa-trash-alt mr-1"></i>ล้างทั้งหมด
+                        <i class="fas fa-trash-alt"></i>ล้างทั้งหมด
                     </button>
                 </div>
             </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">วันที่/เวลา</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การกระทำ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โมเดล</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">คำอธิบาย</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP Address</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    @forelse($auditLogs as $log)
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <div>{{ \Carbon\Carbon::parse($log->created_at)->format('d/m/Y') }}</div>
-                            <div class="text-gray-500">{{ \Carbon\Carbon::parse($log->created_at)->format('H:i:s') }}</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            @if($log->user_id)
-                                @php
-                                    $user = $users->firstWhere('id', $log->user_id);
-                                @endphp
-                                @if($user)
-                                    @php
-                                        // ตรวจสอบว่าชื่อที่แสดงเป็นข้อมูลที่มีประโยชน์หรือไม่
-                                        $displayName = $user->full_name ?? $user->uname;
-                                        $isGenericName = in_array($displayName, ['ผู้ใช้งาน', 'user', 'User', 'ผู้ใช้', '']);
-                                        
-                                        if ($isGenericName) {
-                                            // ถ้าเป็นชื่อทั่วไป ให้แสดง User ID แทน
-                                            $displayName = 'User #' . $user->id;
-                                        }
-                                    @endphp
-                                    <a href="{{ route('users.show', $user->id) }}" class="group flex items-center hover:bg-blue-50 rounded-lg p-2 -m-2 transition-colors">
-                                        <div class="w-8 h-8 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center mr-3 shadow-sm group-hover:shadow-md transition-shadow">
-                                            <i class="fas fa-user text-blue-600 text-xs"></i>
-                                        </div>
-                                        <div>
-                                            <div class="font-medium text-gray-800 group-hover:text-blue-600 transition-colors">{{ $displayName }}</div>
-                                            <div class="text-gray-500 text-xs">ID: {{ $user->id }}</div>
-                                        </div>
-                                        <div class="ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <i class="fas fa-external-link-alt text-blue-500 text-xs"></i>
-                                        </div>
-                                    </a>
-                                @else
-                                    <div class="text-gray-500">ไม่พบผู้ใช้</div>
-                                @endif
-                            @else
-                                <div class="text-gray-500">ระบบ</div>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 py-1 text-xs font-semibold rounded-full 
-                                @if($log->action == 'login') bg-green-100 text-green-800
-                                @elseif($log->action == 'logout') bg-gray-100 text-gray-800
-                                @elseif($log->action == 'login_failed') bg-red-100 text-red-800
-                                @elseif($log->action == 'create') bg-blue-100 text-blue-800
-                                @elseif($log->action == 'update') bg-yellow-100 text-yellow-800
-                                @elseif($log->action == 'delete') bg-red-100 text-red-800
-                                @elseif($log->action == 'view') bg-indigo-100 text-indigo-800
-                                @elseif($log->action == 'access') bg-slate-100 text-slate-800
-                                @elseif($log->action == 'export') bg-cyan-100 text-cyan-800
-                                @elseif($log->action == 'bulk') bg-orange-100 text-orange-800
-                                @elseif($log->action == 'backup') bg-purple-100 text-purple-800
-                                @elseif($log->action == 'password_change') bg-rose-100 text-rose-800
-                                @else bg-gray-100 text-gray-800 @endif">
-                                @php
-                                    $actionLabels = [
-                                        'login' => 'เข้าสู่ระบบ',
-                                        'logout' => 'ออกจากระบบ',
-                                        'login_failed' => 'เข้าระบบไม่สำเร็จ',
-                                        'create' => 'สร้าง',
-                                        'update' => 'แก้ไข',
-                                        'delete' => 'ลบ',
-                                        'view' => 'ดูรายละเอียด',
-                                        'access' => 'เข้าหน้า',
-                                        'export' => 'ส่งออก',
-                                        'bulk' => 'จัดการกลุ่ม',
-                                        'password_change' => 'เปลี่ยนรหัสผ่าน',
-                                        'backup' => 'สำรองข้อมูล',
-                                        'archive' => 'จัดเก็บ',
-                                        'script_run' => 'รันสคริปต์',
-                                        'clear_cache' => 'ล้างแคช',
-                                        'toggle_status' => 'สลับสถานะ',
-                                        'request_edit' => 'ขอแก้ไข',
-                                        'approve_edit' => 'อนุมัติแก้ไข',
-                                        'complete_edit' => 'แก้ไขเสร็จ',
-                                        'settings_update' => 'ตั้งค่าระบบ',
-                                        'optimize_clear' => 'ล้างแคช/optimize',
-                                        'clear_logs' => 'ล้าง log',
-                                        'audit_clear' => 'ล้างประวัติ Audit',
-                                        'audit_prune' => 'ล้าง log เก่าอัตโนมัติ',
-                                        'archive_transactions' => 'จัดเก็บรายการ',
-                                        'document_download' => 'ดาวน์โหลดเอกสาร',
-                                        'export_data' => 'ส่งออกข้อมูลผู้ใช้',
-                                        'clear_data' => 'ล้างข้อมูลตั้งค่า',
-                                        'generate_qr' => 'สร้าง QR',
-                                        'print_qr' => 'พิมพ์ QR',
-                                        'feedback_create' => 'ส่งข้อเสนอแนะ',
-                                        'feedback_update' => 'อัปเดตข้อเสนอแนะ',
-                                        'feedback_attachment_delete' => 'ลบไฟล์แนบ',
-                                        'region_create' => 'สร้างภูมิภาค',
-                                        'route_create' => 'สร้างสายงาน',
-                                    ];
-                                @endphp
+        <x-ui.table :empty="$auditLogs->isEmpty()" emptyText="ไม่มีข้อมูล Audit Log — ยังไม่มีประวัติการใช้งานในระบบ">
+            <x-slot:head>
+                <x-ui.th>วันที่/เวลา</x-ui.th>
+                <x-ui.th>ผู้ใช้</x-ui.th>
+                <x-ui.th>การกระทำ</x-ui.th>
+                <x-ui.th priority="secondary">โมเดล</x-ui.th>
+                <x-ui.th priority="secondary">คำอธิบาย</x-ui.th>
+                <x-ui.th priority="tertiary">IP Address</x-ui.th>
+            </x-slot:head>
+
+            @foreach($auditLogs as $log)
+                <tr class="hover:bg-gray-50">
+                    <x-ui.td class="whitespace-nowrap">
+                        <div class="font-medium text-ink-900">{{ \App\Support\ThaiDate::short($log->created_at) }}</div>
+                        <div class="text-ink-500 tabular-nums">{{ \App\Support\ThaiDate::time($log->created_at) }}</div>
+                    </x-ui.td>
+                    <x-ui.td class="whitespace-nowrap">
+                        @if($log->user_id && ($auditUser = $users->firstWhere('id', $log->user_id)))
+                            <a href="{{ route('users.show', $auditUser->id) }}" class="flex items-center gap-2.5 hover:underline">
+                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+                                    <i class="fas fa-user text-xs"></i>
+                                </span>
+                                <span>
+                                    <span class="block font-medium text-ink-900">{{ $auditUserName($log) }}</span>
+                                    <span class="block text-xs text-ink-500">ID: {{ $auditUser->id }}</span>
+                                </span>
+                            </a>
+                        @else
+                            <span class="text-ink-500">{{ $auditUserName($log) }}</span>
+                        @endif
+                    </x-ui.td>
+                    <x-ui.td class="whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $actionBadge($log->action) }}">
+                            {{ $actionLabels[$log->action] ?? $log->action }}
+                        </span>
+                    </x-ui.td>
+                    <x-ui.td priority="secondary" class="whitespace-nowrap">
+                        @if($log->model_type && $log->model_id)
+                            <div>{{ class_basename($log->model_type) }}</div>
+                            <div class="text-ink-500">ID: {{ $log->model_id }}</div>
+                        @else
+                            <span class="text-ink-500">-</span>
+                        @endif
+                    </x-ui.td>
+                    <x-ui.td priority="secondary">
+                        <div class="max-w-xs truncate">{{ $log->description ?? '-' }}</div>
+                    </x-ui.td>
+                    <x-ui.td priority="tertiary" class="whitespace-nowrap text-ink-500">
+                        {{ $log->ip_address ?? '-' }}
+                    </x-ui.td>
+                </tr>
+            @endforeach
+
+            <x-slot:mobile>
+                @foreach($auditLogs as $log)
+                    <li class="px-4 py-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-ink-900">{{ $auditUserName($log) }}</p>
+                                <p class="text-xs text-ink-500">{{ \App\Support\ThaiDate::short($log->created_at) }} · <span class="tabular-nums">{{ \App\Support\ThaiDate::time($log->created_at) }}</span></p>
+                            </div>
+                            <span class="shrink-0 px-2 py-1 text-xs font-semibold rounded-full {{ $actionBadge($log->action) }}">
                                 {{ $actionLabels[$log->action] ?? $log->action }}
                             </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            @if($log->model_type && $log->model_id)
-                                <div>{{ class_basename($log->model_type) }}</div>
-                                <div class="text-gray-500">ID: {{ $log->model_id }}</div>
-                            @else
-                                <div class="text-gray-500">-</div>
-                            @endif
-                        </td>
-                        <td class="px-6 py-4 text-sm text-gray-900">
-                            <div class="max-w-xs truncate">{{ $log->description ?? '-' }}</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {{ $log->ip_address ?? '-' }}
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
-                            <div class="py-8">
-                                <i class="fas fa-clipboard-list text-4xl text-gray-300 mb-4"></i>
-                                <div class="text-lg font-medium text-gray-500 mb-2">ไม่มีข้อมูล Audit Log</div>
-                                <div class="text-sm text-gray-400">ยังไม่มีประวัติการใช้งานในระบบ</div>
-                            </div>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                        </div>
+                        @if($log->description)
+                            <p class="mt-1.5 text-sm text-ink-600">{{ $log->description }}</p>
+                        @endif
+                        <p class="mt-1 text-xs text-ink-400">
+                            @if($log->model_type && $log->model_id){{ class_basename($log->model_type) }} #{{ $log->model_id }} · @endif{{ $log->ip_address ?? '' }}
+                        </p>
+                    </li>
+                @endforeach
+            </x-slot:mobile>
 
-        <!-- Pagination -->
-        @if($auditLogs->hasPages())
-        <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">{{ $auditLogs->firstItem() }}</span> ถึง <span class="font-medium">{{ $auditLogs->lastItem() }}</span> 
-                    จากทั้งหมด <span class="font-medium">{{ $auditLogs->total() }}</span> รายการ
-                </div>
-                <div class="flex items-center space-x-2">
-                    {{ $auditLogs->appends(request()->query())->links() }}
-                </div>
-            </div>
-        </div>
-        @endif
+            <x-slot:footer>
+                <x-ui.pagination :paginator="$auditLogs" />
+            </x-slot:footer>
+        </x-ui.table>
     </div>
-
     @else
 
     @include('settings.partials.audit-log-auto-feedback')
@@ -393,7 +353,7 @@
                 <form id="appLogFileViewForm" class="flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-4">
                     <div class="flex-1 min-w-[200px]">
                         <label for="appLogFileSelect" class="block text-sm font-medium text-gray-700 mb-1">ไฟล์ log</label>
-                        <select id="appLogFileSelect" name="log_file" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <select id="appLogFileSelect" name="log_file" class="form-control">
                             <option value="">— เลือกไฟล์ —</option>
                             @foreach($applicationLogFiles as $lf)
                                 <option value="{{ $lf['name'] }}" {{ request('log_file') === $lf['name'] ? 'selected' : '' }}>
@@ -404,18 +364,17 @@
                     </div>
                     <div class="w-full sm:w-40">
                         <label for="appLogTailKb" class="block text-sm font-medium text-gray-700 mb-1">โหลดท้ายไฟล์ (KB)</label>
-                        <select id="appLogTailKb" name="log_tail_kb" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <select id="appLogTailKb" name="log_tail_kb" class="form-control">
                             @foreach([256, 512, 1024, 2048] as $kb)
                                 <option value="{{ $kb }}" {{ (int) request('log_tail_kb', 512) === $kb ? 'selected' : '' }}>{{ $kb }} KB</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="flex gap-2">
-                        <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm">
-                            <i class="fas fa-file-alt mr-2"></i>แสดง log
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-file-alt"></i>แสดง log
                         </button>
-                        <button type="button" id="appLogFileViewReset"
-                                class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors text-sm inline-flex items-center">
+                        <button type="button" id="appLogFileViewReset" class="btn btn-secondary">
                             ล้างการเลือก
                         </button>
                     </div>
@@ -738,8 +697,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 suggestionDiv.innerHTML = `
                     <div class="flex items-center">
-                        <div class="w-9 h-9 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center mr-3 shadow-sm">
-                            <i class="fas fa-user text-blue-600 text-sm"></i>
+                        <div class="w-9 h-9 bg-brand-50 rounded-full flex items-center justify-center mr-3">
+                            <i class="fas fa-user text-brand-700 text-sm"></i>
                         </div>
                         <div>
                             <div class="font-medium text-gray-800">${user.display_name}</div>

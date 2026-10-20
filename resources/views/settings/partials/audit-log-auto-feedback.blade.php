@@ -1,19 +1,20 @@
-<div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-    <div class="p-6 border-b border-gray-200">
-        <h3 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
-            <i class="fas fa-ticket text-violet-600"></i>
-            เปิดเคส Feedback อัตโนมัติจาก Log
-        </h3>
-        <p class="text-sm text-gray-600 mt-1">
-            เมื่อพบ log ระดับ <strong>Error, Critical, Alert, Emergency</strong>
-            (ไม่รวม Warning) ระบบจะสร้างคำขอ Feedback (เคส) และแจ้งทีม —
-            error ชนิดเดียวกันจะถูกจัดกลุ่มด้วย fingerprint ที่ normalize แล้ว
-            · ไม่สร้างซ้ำภายใน <strong>{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}</strong> ชั่วโมง
-            · ถ้าเคสยังเปิดอยู่จะบันทึก「เกิดซ้ำ」ใน timeline แทนการเปิดเคสใหม่
-            · ตรวจทุก <strong>10 นาที</strong> (cron)
-        </p>
-    </div>
-    <div class="p-6">
+<div class="mb-6">
+    <x-ui.panel
+        key="settings.audit-log.auto-feedback"
+        title="เปิดเคส Feedback อัตโนมัติจาก Log"
+        description="เมื่อพบ log ระดับ Error ขึ้นไป ระบบสร้างคำขอ Feedback และแจ้งทีมให้อัตโนมัติ ตรวจทุก 10 นาที"
+    >
+        <x-slot:status>
+            @if(!empty($logAutoFeedbackEnabled))
+                <span class="badge badge-success">เปิดใช้งาน</span>
+            @else
+                <span class="badge badge-muted">ปิดอยู่</span>
+            @endif
+        </x-slot:status>
+
+        <x-ui.hint>
+            <x-slot:why>ทีมจะรู้ทันทีเมื่อระบบเกิด error โดยไม่ต้องมีคนแจ้ง — error ชนิดเดียวกันถูกจัดกลุ่มด้วย fingerprint ไม่สร้างซ้ำภายใน {{ (int) ($logAutoFeedbackDedupeHours ?? 24) }} ชั่วโมง และถ้าเคสยังเปิดอยู่จะบันทึก "เกิดซ้ำ" ใน timeline แทนการเปิดเคสใหม่ (ครอบคลุมระดับ Error, Critical, Alert, Emergency ไม่รวม Warning)</x-slot:why>
+        </x-ui.hint>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
             <div class="min-w-0">
                 <span class="block text-sm font-medium text-gray-700 mb-1">สถานะ</span>
@@ -31,7 +32,7 @@
                 <label for="logAutoFeedbackDedupeHours" class="block text-sm font-medium text-gray-700 mb-1">Dedupe (ชม.)</label>
                 <input type="number" id="logAutoFeedbackDedupeHours" min="1" max="168"
                        value="{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}"
-                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:ring-primary-500">
+                       class="form-control">
                 <p class="text-xs text-gray-500 mt-1.5 leading-snug">ไม่เปิดเคสใหม่ถ้า error เดิมเพิ่งแจ้งไป</p>
             </div>
 
@@ -39,14 +40,13 @@
                 <label for="logAutoFeedbackMinOccurrences" class="block text-sm font-medium text-gray-700 mb-1">ขั้นต่ำ (ครั้ง)</label>
                 <input type="number" id="logAutoFeedbackMinOccurrences" min="1" max="20"
                        value="{{ (int) ($logAutoFeedbackMinOccurrences ?? 1) }}"
-                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:ring-primary-500">
+                       class="form-control">
                 <p class="text-xs text-gray-500 mt-1.5 leading-snug">เกิดกี่ครั้งก่อนเปิดเคสครั้งแรก</p>
             </div>
 
             <div class="min-w-0 sm:col-span-2 xl:col-span-1">
                 <span class="block text-sm font-medium text-gray-700 mb-1">&nbsp;</span>
-                <button type="button" id="logAutoFeedbackSaveBtn"
-                        class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
+                <button type="button" id="logAutoFeedbackSaveBtn" class="btn btn-primary w-full">
                     <i class="fas fa-save" aria-hidden="true"></i>
                     บันทึก
                 </button>
@@ -54,7 +54,7 @@
             </div>
         </div>
         <p id="logAutoFeedbackResult" class="mt-3 text-sm hidden"></p>
-    </div>
+    </x-ui.panel>
 </div>
 
 @push('scripts')
