@@ -1,0 +1,279 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
+use App\Http\Controllers\Controller;
+use App\Models\Car;
+use App\Models\Factory;
+use App\Models\Transaction;
+use App\Models\TransferLoad;
+use App\Models\TransferShipment;
+use App\Services\Mobile\MobileAuthUserResolver;
+use App\Services\Transfer\TransferHubService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class MobileTransferHubController extends Controller
+{
+    use RespondsWithMobileJson;
+
+    public function __construct(
+        private readonly TransferHubService $hub,
+    ) {}
+
+    private function actorId(Request $request): int
+    {
+        return (int) (MobileAuthUserResolver::toUser($request->user())?->id ?? $request->user()?->id ?? 0);
+    }
+
+    public function yardQueue(Request $request): JsonResponse
+    {
+        $hubId = (int) $request->input('transfer_factory_id', 0);
+
+        $transactions = Transaction::query()
+            ->with(['hospital:id,hospital_name', 'car:id,car_no', 'driver:id,full_name,uname'])
+            ->where('inactive', 0)
+            ->where('delivery_mode', 'via_transfer')
+            ->whereNotNull('hub_received_at')
+            ->whereNull('completed_at')
+            ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
+            ->orderByDesc('hub_received_at')
+            ->limit(100)
+            ->get()
+            ->map(fn (Transaction $tx) => [
+                'transaction_id' => $tx->id,
+                'ref_no' => $tx->ref_no,
+                'hospital_name' => $tx->hospital?->hospital_name,
+                'car_no' => $tx->car?->car_no,
+                'driver_name' => $tx->driver?->full_name ?: $tx->driver?->uname,
+                'hub_received_at' => optional($tx->hub_received_at)?->toIso8601String(),
+                'manifest_kg' => $this->hub->manifestWeightKg($tx),
+                'loaded_kg' => $this->hub->loadedWeightKg($tx),
+                'remaining_kg' => $this->hub->remainingManifestKg($tx),
+                'transfer_factory_id' => $tx->transfer_factory_id,
+            ]);
+
+        $loads = TransferLoad::query()
+            ->active()
+            ->unassigned()
+            ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
+            ->with(['loadedOntoCar:id,car_no,vehicle_kind', 'transaction:id,ref_no'])
+            ->orderByDesc('loaded_at')
+            ->limit(100)
+            ->get()
+            ->map(fn (TransferLoad $load) => [
+                'load_id' => $load->id,
+                'transaction_id' => $load->transaction_id,
+                'ref_no' => $load->transaction?->ref_no,
+                'loaded_onto_car_id' => $load->loaded_onto_car_id,
+                'car_no' => $load->loadedOntoCar?->car_no,
+                'vehicle_kind' => $load->loadedOntoCar?->vehicle_kind,
+                'weight_kg' => (float) $load->weight_kg,
+                'transfer_factory_id' => $load->transfer_factory_id,
+                'loaded_at' => optional($load->loaded_at)?->toIso8601String(),
+            ]);
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => [
+                'yard' => $transactions,
+                'unassigned_loads' => $loads,
+                'hubs' => Factory::query()->active()
+                    ->get(['id', 'shot_name', 'full_name']),
+                'cars' => Car::query()->active()->excludingSentinel()
+                    ->get(['id', 'car_no', 'vehicle_kind']),
+            ],
+            'message' => '',
+        ]);
+    }
+
+    public function receive(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'transaction_id' => ['required', 'integer', 'exists:tb_transaction,id'],
+            'transfer_factory_id' => ['nullable', 'integer', 'exists:tb_factory,id'],
+        ]);
+
+        $tx = Transaction::query()->findOrFail((int) $data['transaction_id']);
+        $result = $this->hub->receiveAtHub(
+            $tx,
+            $this->actorId($request),
+            isset($data['transfer_factory_id']) ? (int) $data['transfer_factory_id'] : null,
+        );
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => $result['ok'] ? 'true' : 'false',
+            'message' => $result['message'],
+            'data' => $result['ok'] ? [
+                'transaction_id' => $tx->id,
+                'hub_received_at' => optional($result['transaction']->hub_received_at)?->toIso8601String(),
+            ] : null,
+        ], $result['ok'] ? 200 : 422);
+    }
+
+    public function storeLoad(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'transaction_id' => ['required', 'integer', 'exists:tb_transaction,id'],
+            'loaded_onto_car_id' => ['required', 'integer', 'exists:tb_car,id'],
+            'weight_kg' => ['required', 'numeric', 'min:0.01'],
+            'photo' => ['nullable', 'image', 'max:5120'],
+        ]);
+
+        $tx = Transaction::query()->findOrFail((int) $data['transaction_id']);
+        $result = $this->hub->createLoad(
+            $tx,
+            (int) $data['loaded_onto_car_id'],
+            (float) $data['weight_kg'],
+            $this->actorId($request),
+            $request->file('photo'),
+        );
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => $result['ok'] ? 'true' : 'false',
+            'message' => $result['message'],
+            'data' => $result['ok'] ? [
+                'load_id' => $result['load']->id,
+                'weight_kg' => (float) $result['load']->weight_kg,
+            ] : null,
+        ], $result['ok'] ? 200 : 422);
+    }
+
+    public function storeShipment(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'transfer_factory_id' => ['required', 'integer', 'exists:tb_factory,id'],
+            'destination_factory_id' => ['nullable', 'integer', 'exists:tb_factory,id'],
+            'head_car_id' => ['nullable', 'integer', 'exists:tb_car,id'],
+            'trailer_car_id' => ['nullable', 'integer', 'exists:tb_car,id'],
+            'driver_id' => ['nullable', 'integer', 'exists:tb_user,id'],
+            'route_parent_zone_id' => ['nullable', 'integer'],
+            'trip_label' => ['nullable', 'string', 'max:32'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'load_ids' => ['required', 'array', 'min:1'],
+            'load_ids.*' => ['integer', 'exists:tb_transfer_load,id'],
+        ]);
+
+        $result = $this->hub->createShipment(
+            array_map('intval', $data['load_ids']),
+            (int) $data['transfer_factory_id'],
+            isset($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
+            isset($data['head_car_id']) ? (int) $data['head_car_id'] : null,
+            isset($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : null,
+            isset($data['driver_id']) ? (int) $data['driver_id'] : null,
+            isset($data['route_parent_zone_id']) ? (int) $data['route_parent_zone_id'] : null,
+            $this->actorId($request),
+            $data['trip_label'] ?? null,
+            $data['note'] ?? null,
+        );
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => $result['ok'] ? 'true' : 'false',
+            'message' => $result['message'],
+            'data' => $result['ok'] ? [
+                'shipment_id' => $result['shipment']->id,
+                'trip_label' => $result['shipment']->trip_label,
+                'status' => $result['shipment']->status->value,
+            ] : null,
+        ], $result['ok'] ? 200 : 422);
+    }
+
+    public function shipments(Request $request): JsonResponse
+    {
+        $hubId = (int) $request->input('transfer_factory_id', 0);
+        $status = $request->input('status');
+
+        $rows = TransferShipment::query()
+            ->active()
+            ->with(['headCar:id,car_no', 'trailerCar:id,car_no', 'destinationFactory:id,shot_name,full_name', 'driver:id,full_name,uname'])
+            ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByDesc('shipment_date')
+            ->limit(50)
+            ->get()
+            ->map(fn (TransferShipment $s) => [
+                'shipment_id' => $s->id,
+                'trip_label' => $s->trip_label,
+                'shipment_date' => optional($s->shipment_date)?->toDateString(),
+                'status' => $s->status->value,
+                'status_label' => $s->status->label(),
+                'head_car_no' => $s->headCar?->car_no,
+                'trailer_car_no' => $s->trailerCar?->car_no,
+                'driver_id' => $s->driver_id,
+                'driver_name' => $s->driver?->full_name ?: $s->driver?->uname,
+                'destination' => $s->destinationFactory?->shot_name ?: $s->destinationFactory?->full_name,
+                'manifest_total_kg' => $s->manifest_total_kg !== null ? (float) $s->manifest_total_kg : null,
+                'non_total_kg' => $s->non_total_kg !== null ? (float) $s->non_total_kg : null,
+            ]);
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => $rows,
+            'message' => '',
+        ]);
+    }
+
+    public function updateShipment(Request $request, int $id): JsonResponse
+    {
+        $shipment = TransferShipment::query()->findOrFail($id);
+        $data = $request->validate([
+            'action' => ['required', 'in:save,depart,arrive,complete'],
+            'destination_factory_id' => ['nullable', 'integer', 'exists:tb_factory,id'],
+            'head_car_id' => ['nullable', 'integer', 'exists:tb_car,id'],
+            'trailer_car_id' => ['nullable', 'integer', 'exists:tb_car,id'],
+            'driver_id' => ['nullable', 'integer', 'exists:tb_user,id'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'non_head_kg' => ['nullable', 'numeric', 'min:0'],
+            'non_trailer_kg' => ['nullable', 'numeric', 'min:0'],
+            'disposed_date' => ['nullable', 'date'],
+        ]);
+
+        $actorId = $this->actorId($request);
+        $action = $data['action'];
+
+        if ($action === 'complete') {
+            $result = $this->hub->completeWithNonWeights(
+                $shipment,
+                (float) ($data['non_head_kg'] ?? 0),
+                (float) ($data['non_trailer_kg'] ?? 0),
+                $actorId,
+                $data['disposed_date'] ?? null,
+            );
+        } elseif ($action === 'depart') {
+            $this->hub->updateShipmentMeta(
+                $shipment,
+                $actorId,
+                isset($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
+                isset($data['head_car_id']) ? (int) $data['head_car_id'] : null,
+                isset($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : null,
+                isset($data['driver_id']) ? (int) $data['driver_id'] : null,
+                $data['note'] ?? null,
+            );
+            $result = $this->hub->markDeparted($shipment->fresh(), $actorId);
+        } elseif ($action === 'arrive') {
+            $result = $this->hub->markArrived($shipment, $actorId);
+        } else {
+            $result = $this->hub->updateShipmentMeta(
+                $shipment,
+                $actorId,
+                isset($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
+                isset($data['head_car_id']) ? (int) $data['head_car_id'] : null,
+                isset($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : null,
+                isset($data['driver_id']) ? (int) $data['driver_id'] : null,
+                $data['note'] ?? null,
+            );
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => $result['ok'] ? 'true' : 'false',
+            'message' => $result['message'],
+            'data' => $result['ok'] ? [
+                'shipment_id' => $result['shipment']->id,
+                'status' => $result['shipment']->status->value,
+            ] : null,
+        ], $result['ok'] ? 200 : 422);
+    }
+}

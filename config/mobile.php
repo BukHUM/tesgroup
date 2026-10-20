@@ -72,6 +72,8 @@ return [
         'mobile_menu_tank_change_enabled' => '1',
         'mobile_menu_first_weight_enabled' => '1',
         'mobile_menu_factory_visit_enabled' => '1',
+        'mobile_menu_transfer_hub_enabled' => '1',
+        'mobile_menu_transfer_haul_enabled' => '1',
         'mobile_menu_end_of_day_enabled' => '1',
         'mobile_home_employee_profile_enabled' => '1',
 
@@ -181,6 +183,8 @@ return [
             'collection' => 'รวมรายการเก็บขนมูลฝอย',
             'factory' => 'รายการส่งมูลฝอยโรงงานเผา',
             'factory_visit' => 'รายการที่โรงกำจัด',
+            'transfer_hub' => 'คิวศูนย์พัก / ถ่ายขึ้นทบ.',
+            'transfer_haul' => 'เที่ยวส่งต่อ (ทีมลาก)',
             'checkin_prepare' => 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
             'tank_change' => 'ร้องขอเปลี่ยนข้อมูลถัง',
             'first_weight' => 'เก็บน้ำหนักถังครั้งแรก',
@@ -226,6 +230,16 @@ return [
             'api/mobile/factory-visit/*',
             'api/mobile/collection-cancel-requests',
             'api/mobile/collection-cancel-requests/*',
+        ],
+        'transfer_hub' => [
+            'api/mobile/transfer-hub/yard-queue',
+            'api/mobile/transfer-hub/receive',
+            'api/mobile/transfer-hub/loads',
+            'api/mobile/transfer-hub/shipments',
+        ],
+        'transfer_haul' => [
+            'api/mobile/transfer-hub/shipments',
+            'api/mobile/transfer-hub/shipments/*',
         ],
         'first_weight' => [
             'api/firstweight/*',

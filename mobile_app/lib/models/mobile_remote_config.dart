@@ -348,6 +348,8 @@ class MobileRemoteConfigFeatures {
     required this.menuCollection,
     required this.menuFactory,
     required this.menuFactoryVisit,
+    required this.menuTransferHub,
+    required this.menuTransferHaul,
     required this.menuCheckinPrepare,
     required this.menuTankChange,
     required this.menuFirstWeight,
@@ -358,6 +360,8 @@ class MobileRemoteConfigFeatures {
   final bool menuCollection;
   final bool menuFactory;
   final bool menuFactoryVisit;
+  final bool menuTransferHub;
+  final bool menuTransferHaul;
   final bool menuCheckinPrepare;
   final bool menuTankChange;
   final bool menuFirstWeight;
@@ -369,6 +373,8 @@ class MobileRemoteConfigFeatures {
       menuCollection: true,
       menuFactory: true,
       menuFactoryVisit: true,
+      menuTransferHub: true,
+      menuTransferHaul: true,
       menuCheckinPrepare: true,
       menuTankChange: true,
       menuFirstWeight: true,
@@ -383,6 +389,10 @@ class MobileRemoteConfigFeatures {
       menuFactory: _parseBool(json['menu_factory'], defaultValue: true),
       menuFactoryVisit:
           _parseBool(json['menu_factory_visit'], defaultValue: true),
+      menuTransferHub:
+          _parseBool(json['menu_transfer_hub'], defaultValue: true),
+      menuTransferHaul:
+          _parseBool(json['menu_transfer_haul'], defaultValue: true),
       menuCheckinPrepare:
           _parseBool(json['menu_checkin_prepare'], defaultValue: true),
       menuTankChange: _parseBool(json['menu_tank_change'], defaultValue: true),
@@ -398,6 +408,8 @@ class MobileRemoteConfigFeatures {
         'menu_collection': menuCollection,
         'menu_factory': menuFactory,
         'menu_factory_visit': menuFactoryVisit,
+        'menu_transfer_hub': menuTransferHub,
+        'menu_transfer_haul': menuTransferHaul,
         'menu_checkin_prepare': menuCheckinPrepare,
         'menu_tank_change': menuTankChange,
         'menu_first_weight': menuFirstWeight,
@@ -433,6 +445,8 @@ class MobileHomeLayout {
         'collection': true,
         'factory': true,
         'factory_visit': true,
+        'transfer_hub': true,
+        'transfer_haul': true,
         'checkin_prepare': true,
         'tank_change': true,
         'first_weight': true,

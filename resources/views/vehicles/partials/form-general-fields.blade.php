@@ -17,6 +17,20 @@
         @enderror
     </div>
 
+    @if(\App\Support\SchemaCache::hasColumn('tb_car', 'vehicle_kind'))
+    <div>
+        <label for="vehicle_kind" class="{{ $fl }}">ชนิดรถ</label>
+        <select id="vehicle_kind" name="vehicle_kind" class="{{ $fc }} @error('vehicle_kind') border-red-500 @enderror">
+            @foreach(\App\Enums\VehicleKind::cases() as $kind)
+                <option value="{{ $kind->value }}" @selected(old('vehicle_kind', $car->vehicle_kind ?? 'truck') === $kind->value)>{{ $kind->label() }}</option>
+            @endforeach
+        </select>
+        @error('vehicle_kind')
+            <p class="{{ $fe }}">{{ $message }}</p>
+        @enderror
+    </div>
+    @endif
+
     <div>
         <label for="brand" class="{{ $fl }}">ยี่ห้อรถ</label>
         <input type="text" id="brand" name="brand"

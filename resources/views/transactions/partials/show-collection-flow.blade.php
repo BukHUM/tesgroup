@@ -6,10 +6,12 @@
     $canCheckIn = TransactionListStatus::canCheckIn($transaction, $isArchived);
     $canCheckOutHospital = TransactionListStatus::canCheckOutHospital($transaction, $isArchived);
     $canFinishFactory = TransactionListStatus::canFinishAtFactory($transaction, $isArchived);
+    $canReceiveAtHub = TransactionListStatus::canReceiveAtTransferHub($transaction, $isArchived);
     $canOverrideCollectionStatus = auth()->user() && TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user());
     $canFactoryWeb = auth()->user() && TransactionCollectionWebPolicy::canPerformFactoryActions(auth()->user(), $transaction);
     $hasFlowActions = ($canStartDeparture || $canCheckIn || $canCheckOutHospital) && $canOverrideCollectionStatus
-        || ($canFinishFactory && $canFactoryWeb);
+        || ($canFinishFactory && $canFactoryWeb)
+        || ($canReceiveAtHub && $canOverrideCollectionStatus);
     $factoryTruckUrl = ($transaction->car_id && $transaction->factory_id && TransactionListStatus::docDateYmd($transaction))
         ? route('factory-visits.truck', [
             'car' => $transaction->car_id,
@@ -82,6 +84,22 @@
                 <i class="fas fa-sign-out-alt"></i>เช็คเอาท์ รพ.
             </button>
             <p class="{{ $stepHintClass }}">ขั้นที่ 3 — ออกจากหน้างาน + บันทึกน้ำหนัก + ส่ง LINE แจ้งลูกค้าและลิงก์ประเมิน</p>
+        @endif
+
+        @if($canReceiveAtHub && $canOverrideCollectionStatus && ! $isHeader)
+            <form method="POST"
+                  action="{{ route('transfer-hub.receive', $transaction) }}"
+                  onsubmit="return confirm('ยืนยันจบขาเก็บที่ศูนย์พัก?\n\nรายการจะหายจากลิสต์เก็บมือถือ และเข้าคิวรอถ่ายขึ้นทบ. (ยังไม่เสร็จสิ้นกำจัด)')">
+                @csrf
+                <button type="submit" class="{{ $btnClass }} bg-violet-600 hover:bg-violet-700">
+                    <i class="fas fa-warehouse"></i>จบขาเก็บที่ศูนย์พัก
+                </button>
+            </form>
+            <p class="{{ $stepHintClass }}">โหมดพักศูนย์ — ไม่ชั่งที่นี่ · ไม่ตั้ง completed_at · ไปคิวถ่ายขึ้นทบ. ต่อ</p>
+            <a href="{{ route('transfer-hub.yard', ['transfer_factory_id' => $transaction->transfer_factory_id]) }}"
+               class="inline-flex items-center text-xs font-semibold text-violet-800 hover:underline">
+                <i class="fas fa-truck mr-1"></i>ไปคิวศูนย์พัก/ขนถ่าย
+            </a>
         @endif
 
         @if($canFinishFactory && $canFactoryWeb && ! $isHeader)

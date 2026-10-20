@@ -13,6 +13,7 @@ use App\Services\CarQrPdfExporter;
 use App\Services\CarWorkRouteTransferService;
 use App\Services\Vehicle\VehicleCurrentUsageService;
 use App\Support\ParentZoneRouteLookup;
+use App\Support\SchemaCache;
 use App\Support\TransactionTables;
 use App\Support\VehicleMobileScanDisplay;
 use Illuminate\Http\JsonResponse;
@@ -403,6 +404,7 @@ class CarController extends Controller
 
         $request->validate([
             'car_no' => 'required|string|max:20|unique:tb_car,car_no',
+            'vehicle_kind' => 'nullable|string|in:truck,head_10w,trailer,truck_6w,truck_4w',
             'brand' => 'nullable|string|max:100',
             'model' => 'nullable|string|max:100',
             'note' => 'nullable|string|max:255',
@@ -426,7 +428,7 @@ class CarController extends Controller
 
         $routeZoneIds = $this->validatedRouteZoneIds($request);
 
-        $car = Car::create([
+        $carPayload = [
             'car_no' => $request->car_no,
             'brand' => $request->brand,
             'model' => $request->model,
@@ -436,7 +438,12 @@ class CarController extends Controller
             'gen_lot' => $request->gen_lot,
             'inactive' => $request->inactive ?? 0,
             'update_by' => auth()->id(),
-        ]);
+        ];
+        if (SchemaCache::hasColumn('tb_car', 'vehicle_kind')) {
+            $carPayload['vehicle_kind'] = $request->input('vehicle_kind', 'truck');
+        }
+
+        $car = Car::create($carPayload);
 
         $car->parentZones()->sync($routeZoneIds);
 
@@ -490,6 +497,7 @@ class CarController extends Controller
 
         $request->validate([
             'car_no' => 'required|string|max:20|unique:tb_car,car_no,'.$car->id,
+            'vehicle_kind' => 'nullable|string|in:truck,head_10w,trailer,truck_6w,truck_4w',
             'brand' => 'nullable|string|max:100',
             'model' => 'nullable|string|max:100',
             'note' => 'nullable|string|max:255',
@@ -519,7 +527,7 @@ class CarController extends Controller
                 'route_zone_ids' => $car->parentZones->pluck('id')->sort()->values()->all(),
             ]);
 
-            $car->update([
+            $updatePayload = [
                 'car_no' => $request->car_no,
                 'brand' => $request->brand,
                 'model' => $request->model,
@@ -529,7 +537,11 @@ class CarController extends Controller
                 'gen_lot' => $request->gen_lot,
                 'inactive' => $request->inactive ?? 0,
                 'update_by' => auth()->id(),
-            ]);
+            ];
+            if (SchemaCache::hasColumn('tb_car', 'vehicle_kind')) {
+                $updatePayload['vehicle_kind'] = $request->input('vehicle_kind', $car->vehicle_kind ?? 'truck');
+            }
+            $car->update($updatePayload);
 
             $car->parentZones()->sync($routeZoneIds);
 

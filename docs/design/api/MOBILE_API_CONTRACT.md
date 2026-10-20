@@ -60,8 +60,23 @@
 | `mobile/documents/a5` | `MobileDocumentController` |
 | `mobile/documents/receipt` | `MobileDocumentController` |
 | `mobile/logs` | `MobileAppLogController` |
+| `mobile/transfer-hub/*` | `MobileTransferHubController` |
 
 **หมายเหตุ `getdatetime`:** แอปใช้ `api/getdatetime` — Laravel ประกาศ `GET /getdatetime`
+
+### 2.x Transfer hub (ศูนย์พัก / ขนถ่าย) — ต.ค. 2026
+
+| Method | Path | Auth | หมายเหตุ |
+|--------|------|------|----------|
+| `GET` | `/api/mobile/transfer-hub/yard-queue` | Sanctum | คิวตกค้างหน้าลาน + loads รอรวมเที่ยว (+ hubs/cars) |
+| `POST` | `/api/mobile/transfer-hub/receive` | Sanctum | จบขาเก็บที่ศูนย์ (`hub_received_at`) — ไม่ตั้ง `completed_at` |
+| `POST` | `/api/mobile/transfer-hub/loads` | Sanctum | ถ่ายขึ้นทบ. (`loaded_onto_car_id`, `weight_kg`, optional `photo`) |
+| `GET` | `/api/mobile/transfer-hub/shipments` | Sanctum | รายการเที่ยวส่งต่อ |
+| `POST` | `/api/mobile/transfer-hub/shipments` | Sanctum | สร้างเที่ยวจาก `load_ids` |
+| `PATCH`/`POST` | `/api/mobile/transfer-hub/shipments/{id}` | Sanctum | `action`: `save` \| `depart` \| `arrive` \| `complete` (+ NON หัว/พ่วง) |
+
+Remote config menus: `menu_transfer_hub`, `menu_transfer_haul`
+ลิสต์เก็บเปิดงานคนขับ: exclude TX ที่ `hub_received_at` แล้ว (`MobileOpenTransactionListQuery`)
 
 | # | Path ที่ Flutter เรียกอยู่ (`apiUrl`) | Method (แอป) | Laravel path (canonical) | Auth | หมายเหตุ |
 |---|----------------------------------------|----------------|---------------------------|------|-----------|

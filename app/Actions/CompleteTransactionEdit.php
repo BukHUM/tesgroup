@@ -32,7 +32,8 @@ final class CompleteTransactionEdit
         $this->writeGuard->assertRouteHospitalAndFactory(
             (int) $request->route_parent_zone_id,
             (int) $request->hospital_id,
-            (int) $request->factory_id
+            (int) $request->factory_id,
+            (string) $request->input('delivery_mode', $transaction->delivery_mode) === 'via_transfer'
         );
         $this->writeGuard->assertDailyCrewConsistency($request, (int) $transaction->id);
 

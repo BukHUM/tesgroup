@@ -1,3 +1,21 @@
+@php
+    $txModel = $transaction ?? null;
+    $deliveryMode = old('delivery_mode', $txModel->delivery_mode ?? 'direct');
+    $transferFactoryId = old('transfer_factory_id', $txModel->transfer_factory_id ?? '');
+@endphp
+@if (\App\Support\SchemaCache::hasColumn('tb_transaction', 'delivery_mode'))
+<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+    <x-transaction-form-field label="วิธีส่งของ" icon="fa-route" :required="true" for="delivery_mode">
+        <select id="delivery_mode" name="delivery_mode" class="{{ $fc }}">
+            <option value="direct" @selected($deliveryMode === 'direct')>ส่งตรงโรงกำจัด</option>
+            <option value="via_transfer" @selected($deliveryMode === 'via_transfer')>พักที่ศูนย์ขนถ่าย</option>
+        </select>
+        <p class="{{ $fh }} mt-1.5">พักศูนย์ = ลงของที่ศูนย์โดยไม่ชั่ง แล้วรวมขึ้นพ่วงส่งโรงอื่น (มักคนละวัน) · ทีมงานถัดไป (ทีมลาก) ไม่ได้เลือกในหน้านี้ — เลือกตอนสร้างเที่ยวส่งต่อที่เมนู "คิวศูนย์พัก/ขนถ่าย"</p>
+    </x-transaction-form-field>
+    @include('transactions.partials.transfer-factory-picker')
+</div>
+@endif
+
 <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
     <x-transaction-form-field label="โรงพยาบาล" icon="fa-hospital" :required="true" for="hospital_search">
         <div class="relative">
@@ -45,6 +63,9 @@
         </div>
         <p id="factory_route_hint" class="{{ $fh }} mt-1.5 hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
             <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกโรงพยาบาลก่อน
+        </p>
+        <p id="factory_all_hint" class="{{ $fh }} mt-1.5 hidden rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sky-950">
+            <i class="fas fa-info-circle mr-1"></i>โหมดพักศูนย์ขนถ่าย — เลือกโรงกำจัดปลายทางได้ทุกแห่ง ไม่จำกัดสายงาน/ภูมิภาค (เว้นว่างไว้ก่อนได้ ระบุตอนสร้างเที่ยวส่งต่อ)
         </p>
         @error('factory_id')
             <p class="{{ $fe }}">{{ $message }}</p>

@@ -10,10 +10,11 @@ declare(strict_types=1);
 return [
     ['key' => 'dashboard', 'label' => 'แดชบอร์ด', 'icon' => 'home', 'route' => 'dashboard'],
 
-    ['key' => 'transactions', 'icon' => 'clipboard-document-list', 'label' => 'รายการเก็บขน', 'items' => [
-        ['label' => 'รายการทั้งหมด', 'icon' => 'list-bullet', 'route' => 'transactions.index', 'active' => 'transactions.*'],
+    ['key' => 'transactions', 'icon' => 'clipboard-document-list', 'label' => 'งานเก็บขน', 'items' => [
+        ['label' => 'รายการเก็บขน', 'icon' => 'list-bullet', 'route' => 'transactions.index', 'active' => 'transactions.*'],
         ['label' => 'รายการที่โรงกำจัด', 'icon' => 'scale', 'route' => 'factory-visits.index', 'active' => 'factory-visits.*'],
-        ['label' => 'ขอยกเลิกเก็บขน', 'icon' => 'no-symbol', 'route' => 'collection-cancel-requests.index', 'active' => 'collection-cancel-requests.*'],
+        ['label' => 'รายการส่งต่อ', 'icon' => 'truck', 'route' => 'transfer-hub.yard', 'active' => 'transfer-hub.*'],
+        ['label' => 'รายการขอยกเลิก', 'icon' => 'no-symbol', 'route' => 'collection-cancel-requests.index', 'active' => 'collection-cancel-requests.*'],
     ]],
 
     ['key' => 'organization', 'icon' => 'building-office-2', 'label' => 'องค์กร', 'items' => [

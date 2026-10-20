@@ -24,6 +24,8 @@ class Transaction extends Model
         'hospital_id',
         'route_parent_zone_id',
         'factory_id',
+        'delivery_mode',
+        'transfer_factory_id',
         'driver_id',
         'car_id',
         'waste_type_id',
@@ -47,6 +49,7 @@ class Transaction extends Model
         'allow_portal_defer_by',
         'allow_portal_defer_at',
         'factory_checked_in_at',
+        'hub_received_at',
         'completed_at',
         'backlog_resolved_at',
         'merged_into_transaction_id',
@@ -86,6 +89,8 @@ class Transaction extends Model
         'hospital_id' => 'integer',
         'route_parent_zone_id' => 'integer',
         'factory_id' => 'integer',
+        'delivery_mode' => 'string',
+        'transfer_factory_id' => 'integer',
         'driver_id' => 'integer',
         'car_id' => 'integer',
         'waste_type_id' => 'integer',
@@ -104,6 +109,7 @@ class Transaction extends Model
         'allow_portal_defer_by' => 'integer',
         'allow_portal_defer_at' => 'datetime',
         'factory_checked_in_at' => 'datetime',
+        'hub_received_at' => 'datetime',
         'completed_at' => 'datetime',
         'backlog_resolved_at' => 'datetime',
         'merged_into_transaction_id' => 'integer',
@@ -186,6 +192,21 @@ class Transaction extends Model
     public function factory()
     {
         return $this->belongsTo(Factory::class, 'factory_id');
+    }
+
+    public function transferFactory()
+    {
+        return $this->belongsTo(Factory::class, 'transfer_factory_id');
+    }
+
+    public function transferLoads()
+    {
+        return $this->hasMany(TransferLoad::class, 'transaction_id');
+    }
+
+    public function isViaTransfer(): bool
+    {
+        return ($this->delivery_mode ?? 'direct') === 'via_transfer';
     }
 
     public function wasteType()

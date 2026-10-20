@@ -236,6 +236,8 @@ class MobileAppPolicy {
       'collection' => features.menuCollection,
       'factory' => features.menuFactory,
       'factory_visit' => features.menuFactoryVisit,
+      'transfer_hub' => features.menuTransferHub,
+      'transfer_haul' => features.menuTransferHaul,
       'checkin_prepare' => features.menuCheckinPrepare,
       'tank_change' => features.menuTankChange,
       'first_weight' => features.menuFirstWeight,

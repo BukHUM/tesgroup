@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Factory;
 use App\Models\HospitalContract;
 use App\Models\ParentZone;
+use App\Support\SchemaCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -335,11 +336,13 @@ class FactoryController extends Controller
             'latitude' => 'nullable|string|max:50',
             'longitude' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
+            'can_receive_transfer' => 'nullable|boolean',
+            'can_dispose' => 'nullable|boolean',
         ]);
 
         $regionIds = $this->validatedFactoryRegionIds($request);
 
-        $factory = Factory::create([
+        $payload = [
             'inactive' => 0,
             'shot_name' => $request->input('shot_name') ?: $request->full_name,
             'full_name' => $request->full_name,
@@ -352,7 +355,13 @@ class FactoryController extends Controller
             'note' => $request->note,
             'parent_zone_id' => $regionIds[0] ?? null,
             'update_by' => auth()->id(),
-        ]);
+        ];
+        if (SchemaCache::hasColumn('tb_factory', 'can_receive_transfer')) {
+            $payload['can_receive_transfer'] = $request->boolean('can_receive_transfer');
+            $payload['can_dispose'] = $request->has('can_dispose') ? $request->boolean('can_dispose') : true;
+        }
+
+        $factory = Factory::create($payload);
 
         $this->syncFactoryRegions($factory, $regionIds);
 
@@ -411,11 +420,13 @@ class FactoryController extends Controller
             'longitude' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
             'inactive' => 'required|integer|in:0,1',
+            'can_receive_transfer' => 'nullable|boolean',
+            'can_dispose' => 'nullable|boolean',
         ]);
 
         $regionIds = $this->validatedFactoryRegionIds($request);
 
-        $factory->update([
+        $payload = [
             'inactive' => $request->inactive,
             'shot_name' => $request->input('shot_name') ?: $request->full_name,
             'full_name' => $request->full_name,
@@ -427,7 +438,13 @@ class FactoryController extends Controller
             'longitude' => $request->longitude,
             'note' => $request->note,
             'update_by' => auth()->id(),
-        ]);
+        ];
+        if (SchemaCache::hasColumn('tb_factory', 'can_receive_transfer')) {
+            $payload['can_receive_transfer'] = $request->boolean('can_receive_transfer');
+            $payload['can_dispose'] = $request->has('can_dispose') ? $request->boolean('can_dispose') : true;
+        }
+
+        $factory->update($payload);
 
         $this->syncFactoryRegions($factory, $regionIds);
 

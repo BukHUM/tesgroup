@@ -38,7 +38,7 @@ final class TransactionWriteGuard
             'ref_no' => null,
             'hospital_id' => $request->hospital_id,
             'route_parent_zone_id' => $request->route_parent_zone_id,
-            'factory_id' => $request->factory_id,
+            'factory_id' => $request->filled('factory_id') ? $request->factory_id : null,
             'driver_id' => $request->driver_id,
             'car_id' => Car::resolveTransactionCarId($request->input('car_id')),
             'waste_type_id' => $request->waste_type_id,
@@ -63,6 +63,17 @@ final class TransactionWriteGuard
             } else {
                 $payload['allow_portal_defer_by'] = null;
                 $payload['allow_portal_defer_at'] = null;
+            }
+        }
+
+        if (SchemaCache::hasColumn('tb_transaction', 'delivery_mode')) {
+            $mode = (string) $request->input('delivery_mode', 'direct');
+            $payload['delivery_mode'] = $mode === 'via_transfer' ? 'via_transfer' : 'direct';
+            $payload['transfer_factory_id'] = $mode === 'via_transfer' && $request->filled('transfer_factory_id')
+                ? (int) $request->transfer_factory_id
+                : null;
+            if ($mode === 'via_transfer' && ! $request->filled('factory_id')) {
+                $payload['factory_id'] = null;
             }
         }
 
@@ -99,8 +110,11 @@ final class TransactionWriteGuard
 
     /**
      * โหลดสายงาน + รพ. ครั้งเดียว แล้วตรวจโรงกำจัด (ข้ามข้อที่ id = 0)
+     *
+     * $allowAnyFactory = โหมดพักศูนย์ขนถ่าย (via_transfer): โรงกำจัดปลายทางเลือกได้ทุกโรง
+     * ไม่จำกัดสายงาน/ภูมิภาค เพราะเจ้าหน้าที่ส่งต่อหลายที่หลายภาค (ศูนย์พักยังตรวจตามสายงานตามเดิม)
      */
-    public function assertRouteHospitalAndFactory(int $routeParentZoneId, int $hospitalId, int $factoryId): void
+    public function assertRouteHospitalAndFactory(int $routeParentZoneId, int $hospitalId, int $factoryId, bool $allowAnyFactory = false): void
     {
         $route = ParentZone::query()->active()->with('hospitalTypes')->find($routeParentZoneId);
         if (! $route || ! $route->isRoute()) {
@@ -130,6 +144,10 @@ final class TransactionWriteGuard
         }
 
         if (! Factory::query()->active()->whereKey($factoryId)->exists()) {
+            return;
+        }
+
+        if ($allowAnyFactory) {
             return;
         }
 

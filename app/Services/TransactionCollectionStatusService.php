@@ -7,6 +7,7 @@ use App\Models\Transaction;
 use App\Models\TransactionDtl;
 use App\Services\Mobile\MobileHospitalBuiltListCache;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
+use App\Services\Transfer\TransferHubService;
 use App\Support\TankQr;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -195,10 +196,22 @@ class TransactionCollectionStatusService
         ?int $updateBy = null,
         ?array $detailRows = null,
         bool $dispatchNotification = true,
+        bool $fromTransferShipment = false,
     ): array {
         $transaction->loadMissing(['hospital', 'factory', 'driver', 'details']);
         if ($transaction->inactive) {
             return $this->fail('รายการไม่พร้อมใช้งาน', lineSent: false);
+        }
+
+        if (! $fromTransferShipment
+            && ($transaction->delivery_mode ?? 'direct') === 'via_transfer'
+            && $transaction->hub_received_at
+            && ! app(TransferHubService::class)->transactionHasCompletedShipment($transaction)
+        ) {
+            return $this->fail(
+                'รายการโหมดพักศูนย์ต้องปิดผ่านเที่ยวส่งต่อที่ปลายทาง ไม่ใช่รับมอบที่ศูนย์พัก',
+                lineSent: false,
+            );
         }
 
         if ($transaction->completed_at) {

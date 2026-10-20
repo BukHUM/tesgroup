@@ -1,0 +1,693 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Transfer;
+
+use App\Enums\TransferShipmentStatus;
+use App\Enums\VehicleKind;
+use App\Models\Car;
+use App\Models\Factory;
+use App\Models\Transaction;
+use App\Models\TransferLoad;
+use App\Models\TransferShipment;
+use App\Models\TransferShipmentItem;
+use App\Services\TransactionCollectionStatusService;
+use App\Support\TransferShipmentRefNo;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+
+final class TransferHubService
+{
+    public function __construct(
+        private readonly TransactionCollectionStatusService $collectionStatus,
+    ) {}
+
+    /**
+     * Manifest kg จากรายละเอียดถัง (ถ้าไม่มีใช้ 0)
+     */
+    public function manifestWeightKg(Transaction $transaction): float
+    {
+        $transaction->loadMissing('details');
+
+        return round((float) $transaction->details->where('inactive', 0)->sum('waste_weight'), 2);
+    }
+
+    public function loadedWeightKg(Transaction $transaction): float
+    {
+        return round((float) TransferLoad::query()
+            ->active()
+            ->where('transaction_id', $transaction->id)
+            ->sum('weight_kg'), 2);
+    }
+
+    public function remainingManifestKg(Transaction $transaction): float
+    {
+        return round(max(0, $this->manifestWeightKg($transaction) - $this->loadedWeightKg($transaction)), 2);
+    }
+
+    /**
+     * @return array{ok: bool, message: string, transaction?: Transaction}
+     */
+    public function receiveAtHub(Transaction $transaction, int $actorId, ?int $transferFactoryId = null): array
+    {
+        if ($transaction->inactive) {
+            return ['ok' => false, 'message' => 'รายการไม่พร้อมใช้งาน'];
+        }
+
+        if (! $transaction->isViaTransfer()) {
+            return ['ok' => false, 'message' => 'รายการนี้ไม่ได้ตั้งโหมดพักที่ศูนย์ขนถ่าย'];
+        }
+
+        if ($transaction->completed_at) {
+            return ['ok' => false, 'message' => 'รายการรับมอบที่ปลายทางแล้ว'];
+        }
+
+        if ($transaction->hub_received_at) {
+            return [
+                'ok' => true,
+                'message' => 'จบขาเก็บที่ศูนย์พักแล้วก่อนหน้า',
+                'transaction' => $transaction,
+            ];
+        }
+
+        if (! $transaction->hospital_checked_out_at) {
+            return ['ok' => false, 'message' => 'กรุณาเช็คเอาท์จากโรงพยาบาลก่อนจบขาเก็บที่ศูนย์พัก'];
+        }
+
+        $hubId = $transferFactoryId ?: (int) $transaction->transfer_factory_id;
+        if ($hubId < 1) {
+            return ['ok' => false, 'message' => 'ไม่พบศูนย์พักของรายการ'];
+        }
+
+        // ศูนย์พัก = โรงกำจัดในลิสต์เดียวกัน (เลือกจากฟอร์มตามสายงาน/ภูมิภาค) — ไม่บังคับธงเฉพาะศูนย์พัก
+        $hub = Factory::query()->active()->find($hubId);
+        if (! $hub) {
+            return ['ok' => false, 'message' => 'ไม่พบศูนย์พักที่เลือก'];
+        }
+
+        $transaction->transfer_factory_id = $hubId;
+        $transaction->hub_received_at = now();
+        $transaction->update_by = $actorId;
+        $transaction->save();
+
+        return [
+            'ok' => true,
+            'message' => 'จบขาเก็บที่ศูนย์พักแล้ว — รายการเข้าคิวรอส่งต่อ',
+            'transaction' => $transaction->fresh(),
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, message: string, load?: TransferLoad}
+     */
+    public function createLoad(
+        Transaction $transaction,
+        int $loadedOntoCarId,
+        float $weightKg,
+        int $actorId,
+        ?UploadedFile $photo = null,
+    ): array {
+        if (! $transaction->isViaTransfer() || ! $transaction->hub_received_at) {
+            return ['ok' => false, 'message' => 'รายการยังไม่จบขาเก็บที่ศูนย์พัก'];
+        }
+
+        if ($transaction->completed_at) {
+            return ['ok' => false, 'message' => 'รายการเสร็จสิ้นแล้ว'];
+        }
+
+        if ($weightKg <= 0) {
+            return ['ok' => false, 'message' => 'น้ำหนักต้องมากกว่า 0'];
+        }
+
+        $remaining = $this->remainingManifestKg($transaction);
+        $manifest = $this->manifestWeightKg($transaction);
+        if ($manifest <= 0) {
+            // ยังไม่มี dtl — อนุญาตบันทึก แต่ไม่ให้เกินถ้ามีแล้ว
+            $remaining = $weightKg;
+        } elseif ($weightKg - $remaining > 0.009) {
+            return ['ok' => false, 'message' => 'น้ำหนักเกิน Manifest ที่เหลือ (เหลือ '.$remaining.' กก.)'];
+        }
+
+        $car = Car::query()->active()->find($loadedOntoCarId);
+        if (! $car) {
+            return ['ok' => false, 'message' => 'ไม่พบทะเบียนรถที่รับของ'];
+        }
+
+        $photoPath = null;
+        if ($photo !== null) {
+            $photoPath = $photo->store('transfer-loads', 'local');
+        }
+
+        $load = TransferLoad::query()->create([
+            'transaction_id' => $transaction->id,
+            'loaded_onto_car_id' => $car->id,
+            'weight_kg' => round($weightKg, 2),
+            'loaded_at' => now(),
+            'loaded_by' => $actorId,
+            'transfer_factory_id' => (int) $transaction->transfer_factory_id,
+            'photo_path' => $photoPath,
+            'inactive' => 0,
+        ]);
+
+        return ['ok' => true, 'message' => 'บันทึกถ่ายขึ้นทบ. แล้ว', 'load' => $load];
+    }
+
+    /**
+     * ส่งต่อจบในครั้งเดียวจากหน้า "รอขึ้นรถ": ถ่ายขึ้นพ่วง/หัว + เข้าเที่ยวส่งต่อทันที
+     * - ถ้าเปลี่ยนศูนย์พักในฟอร์ม ให้แก้ในรายการเก็บขน (transaction) ให้ตรงกัน
+     * - ถ้ามีเที่ยวร่างของพ่วงคันเดียวกันที่ศูนย์เดียวกันอยู่แล้ว ให้รวมเข้าเที่ยวนั้น
+     *   ไม่งั้นสร้างเที่ยวใหม่ (สร้างเที่ยวจะตั้งโรงกำจัดปลายทางให้รายการถ้ายังว่าง)
+     *
+     * @param  array{transfer_factory_id: int, head_car_id: int|null, trailer_car_id: int|null, driver_id: int|null, destination_factory_id: int|null, weight_kg: float}  $data
+     * @return array{ok: bool, message: string, shipment?: TransferShipment, load?: TransferLoad, joined_existing?: bool}
+     */
+    public function forwardTransaction(
+        Transaction $transaction,
+        array $data,
+        int $actorId,
+        ?UploadedFile $photo = null,
+    ): array {
+        if (! $transaction->isViaTransfer() || ! $transaction->hub_received_at) {
+            return ['ok' => false, 'message' => 'รายการยังไม่จบขาเก็บที่ศูนย์พัก'];
+        }
+
+        if ($transaction->completed_at) {
+            return ['ok' => false, 'message' => 'รายการเสร็จสิ้นแล้ว'];
+        }
+
+        $hubId = (int) ($data['transfer_factory_id'] ?? 0);
+        $headCarId = ! empty($data['head_car_id']) ? (int) $data['head_car_id'] : null;
+        $trailerCarId = ! empty($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : null;
+        $loadedOntoCarId = $trailerCarId ?: $headCarId;
+
+        if ($hubId <= 0) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกศูนย์พัก'];
+        }
+
+        if (! Factory::query()->active()->whereKey($hubId)->exists()) {
+            return ['ok' => false, 'message' => 'ศูนย์พักไม่ถูกต้อง'];
+        }
+
+        // ศูนย์พักเปลี่ยนจากที่เลือกไว้ตอนสร้างรายการเก็บขน → อัปเดตต้นทางให้ตรงกัน
+        if ((int) $transaction->transfer_factory_id !== $hubId) {
+            $transaction->transfer_factory_id = $hubId;
+            $transaction->update_by = $actorId;
+            $transaction->save();
+        }
+
+        // รายการที่ถ่ายขึ้นแล้วแต่ยังไม่ได้ผูกเที่ยว (ข้อมูลจากขั้นตอนเก่า): ใช้รายการเดิม ไม่สร้างซ้ำ
+        $pendingLoads = $transaction->transferLoads()
+            ->active()
+            ->unassigned()
+            ->with('loadedOntoCar')
+            ->orderBy('id')
+            ->get();
+        if ($pendingLoads->isNotEmpty()) {
+            $trailerCarId = $trailerCarId ?: (int) $pendingLoads->first()->loaded_onto_car_id;
+
+            return $this->attachLoadsToShipment(
+                $pendingLoads->all(),
+                $hubId,
+                ! empty($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
+                $headCarId,
+                $trailerCarId,
+                ! empty($data['driver_id']) ? (int) $data['driver_id'] : null,
+                $actorId,
+            );
+        }
+
+        if (! $loadedOntoCarId) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกพ่วง/หัวรถที่จะถ่ายขึ้น'];
+        }
+
+        $loadResult = $this->createLoad(
+            $transaction,
+            $loadedOntoCarId,
+            (float) ($data['weight_kg'] ?? 0),
+            $actorId,
+            $photo,
+        );
+        if (! ($loadResult['ok'] ?? false)) {
+            return $loadResult;
+        }
+        $load = $loadResult['load'];
+
+        return $this->attachLoadsToShipment(
+            [$load],
+            $hubId,
+            ! empty($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
+            $headCarId,
+            $trailerCarId,
+            ! empty($data['driver_id']) ? (int) $data['driver_id'] : null,
+            $actorId,
+        );
+    }
+
+    /**
+     * ผูกรายการถ่ายขึ้นเข้าเที่ยวส่งต่อ: รวมเข้าเที่ยวร่างของพ่วงคันเดียวกันที่ศูนย์เดียวกันถ้ามี
+     * ไม่งั้นสร้างเที่ยวใหม่จากรายการเหล่านี้
+     *
+     * @param  list<TransferLoad>  $loads
+     * @return array{ok: bool, message: string, shipment?: TransferShipment, load?: TransferLoad, joined_existing?: bool}
+     */
+    private function attachLoadsToShipment(
+        array $loads,
+        int $hubId,
+        ?int $destinationFactoryId,
+        ?int $headCarId,
+        ?int $trailerCarId,
+        ?int $driverId,
+        int $actorId,
+    ): array {
+        $existing = TransferShipment::query()
+            ->where('transfer_factory_id', $hubId)
+            ->where('status', TransferShipmentStatus::Draft->value)
+            ->when(
+                $trailerCarId,
+                fn ($q) => $q->where('trailer_car_id', $trailerCarId),
+                fn ($q) => $q->where('head_car_id', $headCarId)->whereNull('trailer_car_id'),
+            )
+            ->latest('id')
+            ->first();
+
+        if ($existing) {
+            DB::transaction(function () use ($existing, $loads, $destinationFactoryId, $headCarId, $driverId, $actorId) {
+                foreach ($loads as $load) {
+                    TransferShipmentItem::query()->create([
+                        'transfer_shipment_id' => $existing->id,
+                        'transfer_load_id' => $load->id,
+                        'weight_kg_snapshot' => $load->weight_kg,
+                    ]);
+                    $load->transfer_shipment_id = $existing->id;
+                    $load->save();
+                }
+
+                if ($headCarId && ! $existing->head_car_id) {
+                    $existing->head_car_id = $headCarId;
+                }
+                if ($driverId && ! $existing->driver_id) {
+                    $existing->driver_id = $driverId;
+                }
+                if ($destinationFactoryId && ! $existing->destination_factory_id) {
+                    $existing->destination_factory_id = $destinationFactoryId;
+                }
+                $existing->update_by = $actorId;
+                $existing->save();
+                $this->recalcShipmentManifest($existing);
+            });
+
+            return [
+                'ok' => true,
+                'message' => 'ส่งต่อแล้ว — รวมเข้าเที่ยว '.$existing->trip_label.' ที่เปิดอยู่',
+                'shipment' => $existing,
+                'load' => $loads[0] ?? null,
+                'joined_existing' => true,
+            ];
+        }
+
+        $shipmentResult = $this->createShipment(
+            array_map(fn (TransferLoad $load) => (int) $load->id, $loads),
+            $hubId,
+            $destinationFactoryId,
+            $headCarId,
+            $trailerCarId,
+            $driverId,
+            null,
+            $actorId,
+        );
+        if (! ($shipmentResult['ok'] ?? false)) {
+            return $shipmentResult;
+        }
+
+        return [
+            'ok' => true,
+            'message' => 'ส่งต่อแล้ว — สร้างเที่ยว '.$shipmentResult['shipment']->trip_label,
+            'shipment' => $shipmentResult['shipment'],
+            'load' => $loads[0] ?? null,
+            'joined_existing' => false,
+        ];
+    }
+
+    /** คำนวณน้ำหนัก Manifest หัว/พ่วงของเที่ยวใหม่จากรายการที่ถ่ายขึ้นทั้งหมด */
+    private function recalcShipmentManifest(TransferShipment $shipment): void
+    {
+        $loads = $shipment->loads()->with('loadedOntoCar')->get();
+        $head = 0.0;
+        $trailer = 0.0;
+        foreach ($loads as $load) {
+            $kind = (string) ($load->loadedOntoCar?->vehicle_kind ?? VehicleKind::Truck->value);
+            if ($kind === VehicleKind::Head10w->value) {
+                $head += (float) $load->weight_kg;
+            } else {
+                $trailer += (float) $load->weight_kg;
+            }
+        }
+        $shipment->manifest_head_kg = round($head, 2);
+        $shipment->manifest_trailer_kg = round($trailer, 2);
+        $shipment->manifest_total_kg = round($head + $trailer, 2);
+        $shipment->save();
+    }
+
+    /**
+     * @param  list<int>  $loadIds
+     * @return array{ok: bool, message: string, shipment?: TransferShipment}
+     */
+    public function createShipment(
+        array $loadIds,
+        int $transferFactoryId,
+        ?int $destinationFactoryId,
+        ?int $headCarId,
+        ?int $trailerCarId,
+        ?int $driverId,
+        ?int $routeParentZoneId,
+        int $actorId,
+        ?string $tripLabel = null,
+        ?string $note = null,
+    ): array {
+        $loads = TransferLoad::query()
+            ->active()
+            ->unassigned()
+            ->whereIn('id', $loadIds)
+            ->where('transfer_factory_id', $transferFactoryId)
+            ->with(['transaction', 'loadedOntoCar'])
+            ->get();
+
+        if ($loads->count() !== count(array_unique($loadIds)) || $loads->isEmpty()) {
+            return ['ok' => false, 'message' => 'รายการขึ้นทบ. ไม่ครบหรือถูกผูกเที่ยวแล้ว'];
+        }
+
+        $hub = Factory::query()->active()->find($transferFactoryId);
+        if (! $hub) {
+            return ['ok' => false, 'message' => 'ศูนย์พักไม่ถูกต้อง'];
+        }
+
+        if ($destinationFactoryId) {
+            $dest = Factory::query()->active()->find($destinationFactoryId);
+            if (! $dest || $dest->can_dispose === false) {
+                return ['ok' => false, 'message' => 'โรงกำจัดปลายทางไม่ถูกต้อง'];
+            }
+        }
+
+        return DB::transaction(function () use (
+            $loads,
+            $transferFactoryId,
+            $destinationFactoryId,
+            $headCarId,
+            $trailerCarId,
+            $driverId,
+            $routeParentZoneId,
+            $actorId,
+            $tripLabel,
+            $note,
+        ) {
+            $manifestHead = 0.0;
+            $manifestTrailer = 0.0;
+            foreach ($loads as $load) {
+                $kind = (string) ($load->loadedOntoCar?->vehicle_kind ?? VehicleKind::Truck->value);
+                if ($kind === VehicleKind::Head10w->value) {
+                    $manifestHead += (float) $load->weight_kg;
+                } else {
+                    $manifestTrailer += (float) $load->weight_kg;
+                }
+            }
+            $manifestTotal = round($manifestHead + $manifestTrailer, 2);
+
+            $label = $tripLabel ?: $this->nextRefNo();
+
+            $shipment = TransferShipment::query()->create([
+                'trip_label' => $label,
+                'shipment_date' => now()->toDateString(),
+                'transfer_factory_id' => $transferFactoryId,
+                'destination_factory_id' => $destinationFactoryId,
+                'head_car_id' => $headCarId,
+                'trailer_car_id' => $trailerCarId,
+                'driver_id' => $driverId,
+                'route_parent_zone_id' => $routeParentZoneId,
+                'manifest_head_kg' => round($manifestHead, 2),
+                'manifest_trailer_kg' => round($manifestTrailer, 2),
+                'manifest_total_kg' => $manifestTotal,
+                'status' => TransferShipmentStatus::Draft,
+                'note' => $note,
+                'created_by' => $actorId,
+                'update_by' => $actorId,
+                'inactive' => 0,
+            ]);
+
+            foreach ($loads as $load) {
+                TransferShipmentItem::query()->create([
+                    'transfer_shipment_id' => $shipment->id,
+                    'transfer_load_id' => $load->id,
+                    'weight_kg_snapshot' => $load->weight_kg,
+                ]);
+                $load->transfer_shipment_id = $shipment->id;
+                $load->save();
+
+                $tx = $load->transaction;
+                if ($tx && $destinationFactoryId && ! $tx->factory_id) {
+                    $tx->factory_id = $destinationFactoryId;
+                    $tx->save();
+                }
+            }
+
+            return [
+                'ok' => true,
+                'message' => 'สร้างเที่ยวส่งต่อ '.$label.' แล้ว',
+                'shipment' => $shipment->fresh(['loads', 'headCar', 'trailerCar', 'destinationFactory']),
+            ];
+        });
+    }
+
+    /** รหัสรายการเที่ยวถัดไปรูปแบบเดียวกับรายการเก็บขน: TS-yymmddxxxx (ลำดับรายวัน) */
+    public function nextRefNo(): string
+    {
+        $date = now();
+        $prefix = TransferShipmentRefNo::datePrefix($date);
+        $max = 0;
+
+        $labels = TransferShipment::query()
+            ->active()
+            ->where('trip_label', 'like', $prefix.'%')
+            ->pluck('trip_label');
+
+        foreach ($labels as $label) {
+            $max = max($max, TransferShipmentRefNo::parseSequence((string) $label) ?? 0);
+        }
+
+        return TransferShipmentRefNo::build($date, $max + 1);
+    }
+
+    /**
+     * @return array{ok: bool, message: string, shipment?: TransferShipment}
+     */
+    public function updateShipmentMeta(
+        TransferShipment $shipment,
+        int $actorId,
+        ?int $destinationFactoryId = null,
+        ?int $headCarId = null,
+        ?int $trailerCarId = null,
+        ?int $driverId = null,
+        ?string $note = null,
+    ): array {
+        if ($shipment->status === TransferShipmentStatus::Completed
+            || $shipment->status === TransferShipmentStatus::Cancelled) {
+            return ['ok' => false, 'message' => 'เที่ยวนี้ปิดหรือยกเลิกแล้ว'];
+        }
+
+        if ($destinationFactoryId !== null) {
+            if (! $shipment->status->canChangeDestination() && $shipment->destination_factory_id
+                && (int) $shipment->destination_factory_id !== $destinationFactoryId) {
+                // departed ยังแก้ได้ตาม enum; arrived/completed ห้าม — handled above + arrived
+                if ($shipment->status === TransferShipmentStatus::Arrived) {
+                    return ['ok' => false, 'message' => 'เปลี่ยนปลายทางหลังถึงโรงแล้วไม่ได้'];
+                }
+            }
+            $dest = Factory::query()->active()->find($destinationFactoryId);
+            if (! $dest || $dest->can_dispose === false) {
+                return ['ok' => false, 'message' => 'โรงกำจัดปลายทางไม่ถูกต้อง'];
+            }
+            $shipment->destination_factory_id = $destinationFactoryId;
+            $this->syncDestinationOnTransactions($shipment, $destinationFactoryId);
+        }
+
+        if ($headCarId !== null) {
+            $shipment->head_car_id = $headCarId ?: null;
+        }
+        if ($trailerCarId !== null) {
+            $shipment->trailer_car_id = $trailerCarId ?: null;
+        }
+        if ($driverId !== null) {
+            $shipment->driver_id = $driverId ?: null;
+        }
+        if ($note !== null) {
+            $shipment->note = $note;
+        }
+        $shipment->update_by = $actorId;
+        $shipment->save();
+
+        return ['ok' => true, 'message' => 'อัปเดตเที่ยวแล้ว', 'shipment' => $shipment->fresh()];
+    }
+
+    /**
+     * @return array{ok: bool, message: string, shipment?: TransferShipment}
+     */
+    public function markDeparted(TransferShipment $shipment, int $actorId): array
+    {
+        if ($shipment->status !== TransferShipmentStatus::Draft) {
+            return ['ok' => false, 'message' => 'เที่ยวไม่อยู่ในสถานะร่าง'];
+        }
+        if (! $shipment->destination_factory_id) {
+            return ['ok' => false, 'message' => 'ต้องระบุโรงกำจัดปลายทางก่อนออกเดินทาง'];
+        }
+        if (! $shipment->head_car_id || ! $shipment->trailer_car_id) {
+            return ['ok' => false, 'message' => 'ต้องระบุหัวและพ่วงก่อนออกเดินทาง'];
+        }
+        if (! $shipment->driver_id) {
+            return ['ok' => false, 'message' => 'ต้องเลือกคนขับทีมลาก (ทีมงานถัดไป) ก่อนออกเดินทาง'];
+        }
+
+        $shipment->status = TransferShipmentStatus::Departed;
+        $shipment->departed_at = now();
+        $shipment->update_by = $actorId;
+        $shipment->save();
+
+        return ['ok' => true, 'message' => 'บันทึกออกจากศูนย์พักแล้ว', 'shipment' => $shipment->fresh()];
+    }
+
+    /**
+     * @return array{ok: bool, message: string, shipment?: TransferShipment}
+     */
+    public function markArrived(TransferShipment $shipment, int $actorId): array
+    {
+        if ($shipment->status !== TransferShipmentStatus::Departed) {
+            return ['ok' => false, 'message' => 'เที่ยวยังไม่ออกจากศูนย์พัก'];
+        }
+
+        $shipment->status = TransferShipmentStatus::Arrived;
+        $shipment->arrived_at = now();
+        $shipment->update_by = $actorId;
+        $shipment->save();
+
+        return ['ok' => true, 'message' => 'บันทึกถึงปลายทางแล้ว', 'shipment' => $shipment->fresh()];
+    }
+
+    /**
+     * ชั่ง NON แล้วปิดเที่ยว + complete ทุกรายการ
+     *
+     * @return array{ok: bool, message: string, shipment?: TransferShipment}
+     */
+    public function completeWithNonWeights(
+        TransferShipment $shipment,
+        float $nonHeadKg,
+        float $nonTrailerKg,
+        int $actorId,
+        ?string $disposedDate = null,
+    ): array {
+        if (! in_array($shipment->status, [TransferShipmentStatus::Departed, TransferShipmentStatus::Arrived], true)) {
+            return ['ok' => false, 'message' => 'เที่ยวยังไม่พร้อมรับมอบ'];
+        }
+
+        if (! $shipment->destination_factory_id) {
+            return ['ok' => false, 'message' => 'ไม่มีโรงกำจัดปลายทาง'];
+        }
+
+        $nonTotal = round($nonHeadKg + $nonTrailerKg, 2);
+        $manifestTotal = (float) ($shipment->manifest_total_kg ?? 0);
+        $diff = round($nonTotal - $manifestTotal, 2);
+        $pct = $manifestTotal > 0 ? round($diff / $manifestTotal, 6) : null;
+
+        return DB::transaction(function () use (
+            $shipment,
+            $nonHeadKg,
+            $nonTrailerKg,
+            $nonTotal,
+            $diff,
+            $pct,
+            $actorId,
+            $disposedDate,
+        ) {
+            $shipment->non_head_kg = round($nonHeadKg, 2);
+            $shipment->non_trailer_kg = round($nonTrailerKg, 2);
+            $shipment->non_total_kg = $nonTotal;
+            $shipment->diff_kg = $diff;
+            $shipment->diff_pct = $pct;
+            $shipment->disposed_date = $disposedDate ?: now()->toDateString();
+            if ($shipment->status === TransferShipmentStatus::Departed) {
+                $shipment->arrived_at = $shipment->arrived_at ?? now();
+            }
+            $shipment->status = TransferShipmentStatus::Completed;
+            $shipment->completed_at = now();
+            $shipment->update_by = $actorId;
+            $shipment->save();
+
+            $txIds = $shipment->loads()->pluck('transaction_id')->unique()->filter()->all();
+            $transactions = Transaction::query()->whereIn('id', $txIds)->get();
+            foreach ($transactions as $tx) {
+                if (! $tx->factory_id) {
+                    $tx->factory_id = $shipment->destination_factory_id;
+                    $tx->save();
+                }
+                if (! $tx->hospital_checked_out_at) {
+                    $tx->hospital_checked_out_at = $tx->hub_received_at ?? now();
+                    $tx->save();
+                }
+                if (! $tx->completed_at) {
+                    $this->collectionStatus->completeAtFactory($tx, $actorId, null, false, true);
+                }
+            }
+
+            return [
+                'ok' => true,
+                'message' => 'รับมอบที่ปลายทางและปิดเที่ยวแล้ว',
+                'shipment' => $shipment->fresh(),
+            ];
+        });
+    }
+
+    private function syncDestinationOnTransactions(TransferShipment $shipment, int $destinationFactoryId): void
+    {
+        $txIds = TransferLoad::query()
+            ->where('transfer_shipment_id', $shipment->id)
+            ->pluck('transaction_id')
+            ->unique()
+            ->all();
+
+        if ($txIds === []) {
+            return;
+        }
+
+        Transaction::query()
+            ->whereIn('id', $txIds)
+            ->where(function ($q) {
+                $q->whereNull('factory_id')->orWhere('factory_id', 0);
+            })
+            ->update(['factory_id' => $destinationFactoryId]);
+    }
+
+    /**
+     * ป้องกัน completeAtFactory ที่ศูนย์พักโดยตรงเมื่อ via_transfer ยังไม่ผ่าน shipment
+     */
+    public function assertMayCompleteAtFactory(Transaction $transaction): void
+    {
+        if (! $transaction->isViaTransfer()) {
+            return;
+        }
+
+        if ($transaction->hub_received_at && ! $this->transactionHasCompletedShipment($transaction)) {
+            throw ValidationException::withMessages([
+                'factory' => 'รายการโหมดพักศูนย์ต้องปิดผ่านเที่ยวส่งต่อที่ปลายทาง ไม่ใช่รับมอบที่ศูนย์พัก',
+            ]);
+        }
+    }
+
+    public function transactionHasCompletedShipment(Transaction $transaction): bool
+    {
+        return TransferLoad::query()
+            ->active()
+            ->where('transaction_id', $transaction->id)
+            ->whereNotNull('transfer_shipment_id')
+            ->whereHas('shipment', fn ($q) => $q->where('status', TransferShipmentStatus::Completed->value))
+            ->exists();
+    }
+}

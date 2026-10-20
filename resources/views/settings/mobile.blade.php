@@ -15,6 +15,8 @@
         'mobile_menu_tank_change_enabled',
         'mobile_menu_first_weight_enabled',
         'mobile_menu_factory_visit_enabled',
+        'mobile_menu_transfer_hub_enabled',
+        'mobile_menu_transfer_haul_enabled',
         'mobile_menu_end_of_day_enabled',
     ];
     $menuEnabledCount = collect($menuKeys)->filter(fn ($k) => $checked($k))->count();

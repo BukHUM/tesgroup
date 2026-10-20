@@ -43,6 +43,7 @@ use App\Http\Controllers\TankChangeRequestController;
 use App\Http\Controllers\TankController;
 use App\Http\Controllers\TorChorDocumentController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\TransferHubController;
 use App\Http\Controllers\UserAvatarController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WasteTypeController;
@@ -272,6 +273,18 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/{visit}/weigh-gross', [FactoryVisitController::class, 'weighGross'])->whereNumber('visit')->name('weigh-gross');
             Route::post('/{visit}/weigh-tare', [FactoryVisitController::class, 'weighTare'])->whereNumber('visit')->name('weigh-tare');
             Route::post('/{visit}/mark-unloaded', [FactoryVisitController::class, 'markUnloaded'])->whereNumber('visit')->name('mark-unloaded');
+        });
+
+        Route::prefix('transfer-hub')->name('transfer-hub.')->group(function () {
+            Route::get('/yard', [TransferHubController::class, 'yardQueue'])->name('yard');
+            Route::get('/shipments', [TransferHubController::class, 'shipments'])->name('shipments');
+            Route::get('/shipments/{shipment}', [TransferHubController::class, 'showShipment'])->whereNumber('shipment')->name('shipments.show');
+            Route::post('/shipments', [TransferHubController::class, 'storeShipment'])->name('shipments.store');
+            Route::post('/shipments/{shipment}', [TransferHubController::class, 'updateShipment'])->whereNumber('shipment')->name('shipments.update');
+            Route::post('/receive/{transaction}', [TransferHubController::class, 'receive'])->whereNumber('transaction')->name('receive');
+            Route::post('/loads', [TransferHubController::class, 'storeLoad'])->name('loads.store');
+            Route::post('/transactions/{transaction}/forward', [TransferHubController::class, 'forward'])->whereNumber('transaction')->name('forward');
+            Route::get('/report', [TransferHubController::class, 'report'])->name('report');
         });
     });
 

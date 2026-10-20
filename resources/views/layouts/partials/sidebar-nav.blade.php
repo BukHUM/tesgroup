@@ -2,7 +2,7 @@
     $navUser = Auth::user();
     $canStaffAdminMenu = $navUser->hasWebPermission('users') || $navUser->canManageRoles();
     $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
-    $isTransactionsSection = request()->routeIs('transactions.*', 'factory-visits.*', 'collection-cancel-requests.*');
+    $isTransactionsSection = request()->routeIs('transactions.*', 'factory-visits.*', 'transfer-hub.*', 'collection-cancel-requests.*');
     $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*', 'hospitals.billing-rules*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
@@ -82,18 +82,18 @@
             <button type="button"
                     onclick="toggleTransactionsMenu()"
                     class="tes-nav-link sidebar-nav-parent {{ $isTransactionsSection ? 'tes-nav-link--section' : '' }}"
-                    data-tooltip="รายการเก็บขน">
+                    data-tooltip="งานเก็บขน">
                 <i class="fas fa-clipboard-list flex-shrink-0 {{ $isTransactionsSection ? 'text-purple-700' : 'text-purple-500' }}"></i>
-                <span class="sidebar-text min-w-0 flex-1 text-left">รายการเก็บขน</span>
+                <span class="sidebar-text min-w-0 flex-1 text-left">งานเก็บขน</span>
                 <i id="transactionsMenuIcon"
                    class="fas {{ $isTransactionsSection ? 'fa-chevron-up' : 'fa-chevron-down' }} tes-nav-chevron"></i>
             </button>
             <div id="transactionsSubmenu" class="tes-nav-submenu {{ $isTransactionsSection ? '' : 'hidden' }}">
                 <a href="{{ route('transactions.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('transactions.index', 'transactions.show', 'transactions.edit') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="รายการทั้งหมด">
+                   data-tooltip="รายการเก็บขน">
                     <i class="fas fa-list {{ request()->routeIs('transactions.index', 'transactions.show', 'transactions.edit') ? '' : 'text-gray-500' }}"></i>
-                    <span class="sidebar-text">รายการทั้งหมด</span>
+                    <span class="sidebar-text">รายการเก็บขน</span>
                 </a>
                 <a href="{{ route('factory-visits.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('factory-visits.*') ? 'tes-nav-link--active' : '' }}"
@@ -101,11 +101,17 @@
                     <i class="fas fa-weight {{ request()->routeIs('factory-visits.*') ? '' : 'text-indigo-500' }}"></i>
                     <span class="sidebar-text">รายการที่โรงกำจัด</span>
                 </a>
+                <a href="{{ route('transfer-hub.yard') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('transfer-hub.*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="รายการส่งต่อ">
+                    <i class="fas fa-truck {{ request()->routeIs('transfer-hub.*') ? '' : 'text-sky-600' }}"></i>
+                    <span class="sidebar-text">รายการส่งต่อ</span>
+                </a>
                 <a href="{{ route('collection-cancel-requests.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('collection-cancel-requests.*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="ขอยกเลิกเก็บขน">
+                   data-tooltip="รายการขอยกเลิก">
                     <i class="fas fa-ban {{ request()->routeIs('collection-cancel-requests.*') ? '' : 'text-rose-500' }}"></i>
-                    <span class="sidebar-text">ขอยกเลิกเก็บขน</span>
+                    <span class="sidebar-text">รายการขอยกเลิก</span>
                 </a>
             </div>
         </div>

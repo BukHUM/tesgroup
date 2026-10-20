@@ -1,0 +1,681 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\TransferShipmentStatus;
+use App\Enums\VehicleKind;
+use App\Models\Car;
+use App\Models\Factory;
+use App\Models\Hospital;
+use App\Models\ParentZone;
+use App\Models\Role;
+use App\Models\Transaction;
+use App\Models\TransactionDtl;
+use App\Models\TransferLoad;
+use App\Models\TransferShipment;
+use App\Models\User;
+use App\Models\WasteType;
+use App\Services\TransactionCollectionStatusService;
+use App\Services\TransactionWriteGuard;
+use App\Services\Transfer\TransferHubService;
+use App\Support\SchemaCache;
+use App\Support\TransactionDeliveryRules;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Tests\Concerns\SafeRefreshDatabase;
+use Tests\TestCase;
+
+final class TransferHubFlowTest extends TestCase
+{
+    use SafeRefreshDatabase;
+
+    protected function setUp(): void
+    {
+        $connection = $_ENV['DB_CONNECTION'] ?? $_SERVER['DB_CONNECTION'] ?? getenv('DB_CONNECTION');
+        if (! in_array((string) $connection, ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Transfer hub DB tests require MySQL (phpunit.mysql.xml).');
+        }
+
+        parent::setUp();
+        SchemaCache::reset();
+    }
+
+    public function test_receive_at_hub_does_not_set_completed_at(): void
+    {
+        if (! SchemaCache::hasColumn('tb_transaction', 'hub_received_at')) {
+            $this->markTestSkipped('transfer hub columns not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction();
+
+        $result = app(TransferHubService::class)->receiveAtHub($tx, (int) $user->id);
+
+        $this->assertTrue($result['ok'], $result['message']);
+        $tx->refresh();
+        $this->assertNotNull($tx->hub_received_at);
+        $this->assertNull($tx->completed_at);
+        $this->assertSame((int) $hub->id, (int) $tx->transfer_factory_id);
+    }
+
+    public function test_receive_at_hub_accepts_factory_from_disposal_list_without_transfer_flag(): void
+    {
+        if (! SchemaCache::hasColumn('tb_transaction', 'hub_received_at')) {
+            $this->markTestSkipped('transfer hub columns not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction();
+        // ศูนย์พักใช้ลิสต์เดียวกับโรงกำจัด — โรงที่ไม่ได้ติ๊ก can_receive_transfer ต้องรับจบขาเก็บได้
+        $hub->can_receive_transfer = false;
+        $hub->save();
+
+        $result = app(TransferHubService::class)->receiveAtHub($tx, (int) $user->id);
+
+        $this->assertTrue($result['ok'], $result['message']);
+        $this->assertNotNull($tx->fresh()->hub_received_at);
+        $this->assertNull($tx->fresh()->completed_at);
+    }
+
+    public function test_transfer_hub_uses_same_allowed_list_as_disposal_factory(): void
+    {
+        if (! SchemaCache::hasColumn('tb_transaction', 'hub_received_at')) {
+            $this->markTestSkipped('transfer hub columns not migrated');
+        }
+
+        [$route, $hospital, $inside, $outside] = $this->seedRouteHospitalAndFactories();
+
+        $validateHub = function (int $hubId) use ($route, $hospital) {
+            $validator = Validator::make([
+                'delivery_mode' => 'via_transfer',
+                'transfer_factory_id' => $hubId,
+                'route_parent_zone_id' => $route->id,
+                'hospital_id' => $hospital->id,
+            ], []);
+            TransactionDeliveryRules::afterValidation($validator);
+
+            return $validator;
+        };
+
+        $this->assertFalse(
+            $validateHub((int) $inside->id)->errors()->has('transfer_factory_id'),
+            'โรงในสายงานเดียวกัน (ลิสต์เดียวกับโรงกำจัด) ต้องเลือกเป็นศูนย์พักได้แม้ไม่ติ๊กธงศูนย์พัก'
+        );
+        $this->assertTrue(
+            $validateHub((int) $outside->id)->errors()->has('transfer_factory_id'),
+            'โรงนอกสายงาน/ภูมิภาคต้องถูกปฏิเสธเหมือนโรงกำจัด'
+        );
+    }
+
+    public function test_via_transfer_destination_factory_may_be_outside_route_region(): void
+    {
+        [$route, $hospital, $inside, $outside] = $this->seedRouteHospitalAndFactories();
+        $guard = app(TransactionWriteGuard::class);
+
+        // โหมดส่งตรง: ปลายทางนอกสายงาน/ภูมิภาคถูกปฏิเสธเหมือนเดิม
+        try {
+            $guard->assertRouteHospitalAndFactory((int) $route->id, (int) $hospital->id, (int) $outside->id, false);
+            $this->fail('โหมดส่งตรงต้องปฏิเสธโรงกำจัดนอกสายงาน/ภูมิภาค');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('factory_id', $e->errors());
+        }
+
+        // โหมดพักศูนย์: ปลายทางเลือกได้ทุกโรง ไม่จำกัดภาค (ส่งต่อหลายที่)
+        $guard->assertRouteHospitalAndFactory((int) $route->id, (int) $hospital->id, (int) $outside->id, true);
+        $guard->assertRouteHospitalAndFactory((int) $route->id, (int) $hospital->id, (int) $inside->id, true);
+        $this->addToAssertionCount(2);
+    }
+
+    /**
+     * @return array{0: ParentZone, 1: Hospital, 2: Factory, 3: Factory} [route, hospital, factory ในสาย, factory นอกภาค]
+     */
+    private function seedRouteHospitalAndFactories(): array
+    {
+        $suffix = Str::random(4);
+        $region = ParentZone::query()->create([
+            'inactive' => 0,
+            'parent_id' => null,
+            'parent_zone_name' => 'ภาคทดสอบ '.$suffix,
+        ]);
+        $route = ParentZone::query()->create([
+            'inactive' => 0,
+            'parent_id' => $region->id,
+            'parent_zone_name' => 'สายทดสอบ '.$suffix,
+        ]);
+        $otherRegion = ParentZone::query()->create([
+            'inactive' => 0,
+            'parent_id' => null,
+            'parent_zone_name' => 'ภาคอื่น '.$suffix,
+        ]);
+        $hospital = Hospital::query()->create([
+            'inactive' => 0,
+            'hospital_name' => 'รพ.ทดสอบสาย '.$suffix,
+            'parent_zone_id' => $route->id,
+        ]);
+        $inside = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ศูนย์ในสาย '.$suffix,
+            'full_name' => 'ศูนย์ในสาย '.$suffix,
+            'parent_zone_id' => $route->id,
+            'can_receive_transfer' => false,
+        ]);
+        $outside = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ศูนย์นอกภาค '.$suffix,
+            'full_name' => 'ศูนย์นอกภาค '.$suffix,
+            'parent_zone_id' => $otherRegion->id,
+            'can_receive_transfer' => false,
+        ]);
+
+        return [$route, $hospital, $inside, $outside];
+    }
+
+    public function test_complete_at_factory_blocked_after_hub_receive(): void
+    {
+        if (! SchemaCache::hasColumn('tb_transaction', 'hub_received_at')) {
+            $this->markTestSkipped('transfer hub columns not migrated');
+        }
+
+        [$user, $tx] = $this->seedViaTransferTransaction();
+        app(TransferHubService::class)->receiveAtHub($tx, (int) $user->id);
+        $tx->refresh();
+
+        $result = app(TransactionCollectionStatusService::class)
+            ->completeAtFactory($tx, (int) $user->id, null, false);
+
+        $this->assertSame('false', $result['fnsuccess']);
+        $this->assertNull($tx->fresh()->completed_at);
+    }
+
+    public function test_load_split_and_complete_shipment(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 100.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $trailerA = $this->ensureCar('TR-A-'.Str::random(3), VehicleKind::Trailer);
+        $trailerB = $this->ensureCar('TR-B-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-'.Str::random(3), VehicleKind::Head10w);
+
+        $load1 = $service->createLoad($tx->fresh(), (int) $trailerA->id, 40.0, (int) $user->id);
+        $load2 = $service->createLoad($tx->fresh(), (int) $trailerB->id, 60.0, (int) $user->id);
+        $this->assertTrue($load1['ok'], $load1['message']);
+        $this->assertTrue($load2['ok'], $load2['message']);
+
+        $dest = Factory::query()->where('id', '!=', $hub->id)->active()->first()
+            ?? Factory::query()->create([
+                'inactive' => 0,
+                'shot_name' => 'ปลายทางทดสอบ',
+                'full_name' => 'ปลายทางทดสอบ',
+                'can_receive_transfer' => false,
+                'can_dispose' => true,
+            ]);
+        if (SchemaCache::hasColumn('tb_factory', 'can_dispose')) {
+            $dest->can_dispose = true;
+            $dest->save();
+        }
+
+        $shipmentResult = $service->createShipment(
+            [(int) $load1['load']->id, (int) $load2['load']->id],
+            (int) $hub->id,
+            (int) $dest->id,
+            (int) $head->id,
+            (int) $trailerA->id,
+            (int) $user->id,
+            null,
+            (int) $user->id,
+            '99/69',
+        );
+        $this->assertTrue($shipmentResult['ok'], $shipmentResult['message']);
+        $shipment = $shipmentResult['shipment'];
+        $this->assertSame(100.0, (float) $shipment->manifest_total_kg);
+
+        $depart = $service->markDeparted($shipment, (int) $user->id);
+        $this->assertTrue($depart['ok'], $depart['message']);
+
+        $complete = $service->completeWithNonWeights(
+            $shipment->fresh(),
+            48.0,
+            50.0,
+            (int) $user->id,
+            now()->toDateString(),
+        );
+        $this->assertTrue($complete['ok'], $complete['message']);
+        $this->assertSame(TransferShipmentStatus::Completed, $complete['shipment']->status);
+        $this->assertSame(98.0, (float) $complete['shipment']->non_total_kg);
+        $this->assertNotNull($tx->fresh()->completed_at);
+    }
+
+    public function test_shipment_cannot_depart_without_haul_driver(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 50.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $trailer = $this->ensureCar('TR-D-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-D-'.Str::random(3), VehicleKind::Head10w);
+        $load = $service->createLoad($tx->fresh(), (int) $trailer->id, 50.0, (int) $user->id);
+        $this->assertTrue($load['ok'], $load['message']);
+
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางทีมลาก',
+            'full_name' => 'ปลายทางทีมลาก',
+            'can_dispose' => true,
+        ]);
+
+        // สร้างเที่ยวโดยยังไม่ระบุทีมงานถัดไป (คนขับทีมลาก)
+        $created = $service->createShipment(
+            [(int) $load['load']->id],
+            (int) $hub->id,
+            (int) $dest->id,
+            (int) $head->id,
+            (int) $trailer->id,
+            null,
+            null,
+            (int) $user->id,
+            '98/69',
+        );
+        $this->assertTrue($created['ok'], $created['message']);
+        $shipment = $created['shipment'];
+
+        $depart = $service->markDeparted($shipment->fresh(), (int) $user->id);
+        $this->assertFalse($depart['ok']);
+        $this->assertSame(TransferShipmentStatus::Draft, $shipment->fresh()->status);
+
+        $assign = $service->updateShipmentMeta($shipment->fresh(), (int) $user->id, null, null, null, (int) $user->id, null);
+        $this->assertTrue($assign['ok'], $assign['message']);
+
+        $depart2 = $service->markDeparted($shipment->fresh(), (int) $user->id);
+        $this->assertTrue($depart2['ok'], $depart2['message']);
+    }
+
+    public function test_shipments_list_shows_plate_team_destination_weight_and_latest_status(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 50.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $suffix = Str::random(3);
+        $trailer = $this->ensureCar('TR-L-'.$suffix, VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-L-'.$suffix, VehicleKind::Head10w);
+        $load = $service->createLoad($tx->fresh(), (int) $trailer->id, 50.0, (int) $user->id);
+        $this->assertTrue($load['ok'], $load['message']);
+
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางลิสต์',
+            'full_name' => 'โรงกำจัดปลายทางลิสต์ '.$suffix,
+            'can_dispose' => true,
+        ]);
+
+        $created = $service->createShipment(
+            [(int) $load['load']->id],
+            (int) $hub->id,
+            (int) $dest->id,
+            (int) $head->id,
+            (int) $trailer->id,
+            (int) $user->id,
+            null,
+            (int) $user->id,
+            '97/69',
+        );
+        $this->assertTrue($created['ok'], $created['message']);
+
+        // สถานะล่าสุดจากแอปมือถือ (ทีมลากกดออกเดินทาง) เขียนลง shipment เดียวกัน
+        $depart = $service->markDeparted($created['shipment']->fresh(), (int) $user->id);
+        $this->assertTrue($depart['ok'], $depart['message']);
+
+        $role = Role::query()->create([
+            'name' => 'Xfer List '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        $response = $this->actingAs($user)->get(route('transfer-hub.shipments'));
+        $response->assertOk();
+        $response->assertSee('รหัสรายการ');
+        $response->assertSee('ทะเบียนหัว / พ่วง');
+        $response->assertSee('เจ้าหน้าที่ขนส่ง');
+        $response->assertSee('น้ำหนักชั่ง (กก.)');
+        $response->assertSee('สถานะล่าสุด');
+        $response->assertDontSee('NON');
+        $response->assertSee('หัว HD-L-'.$suffix);
+        $response->assertSee('พ่วง TR-L-'.$suffix);
+        $response->assertSee('Transfer Tester');
+        $response->assertSee('โรงกำจัดปลายทางลิสต์ '.$suffix);
+        $response->assertSee('50.00');
+        $response->assertSee('ออกจากศูนย์พักแล้ว');
+    }
+
+    public function test_transfer_overview_page_groups_backlog_and_shipments(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 50.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $role = Role::query()->create([
+            'name' => 'Xfer Overview '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        $response = $this->actingAs($user)->get(route('transfer-hub.yard'));
+        $response->assertOk();
+        // การ์ดสรุปสถานะ + 2 กลุ่มงานในหน้าเดียว
+        $response->assertSee('รายการส่งต่อ');
+        $response->assertSee('รอขึ้นรถ');
+        $response->assertSee('รอส่งไปศูนย์กำจัด');
+        $response->assertDontSee('จัดเที่ยวจากรายการที่ขึ้นรถแล้ว');
+        $response->assertSee('รอออกเดินทาง');
+        $response->assertSee('กำลังส่งต่อ');
+        $response->assertSee('ปิดเที่ยวแล้ว');
+        // รายการที่รับที่ศูนย์แล้วต้องโผล่ในกลุ่มรอขึ้นรถ
+        $response->assertSee((string) $tx->ref_no);
+        // เมนูย่อยเหลือเฉพาะรายการหลัก
+        $response->assertSee('รายการขอยกเลิก');
+        $response->assertDontSee('คิวศูนย์พัก/ขนถ่าย');
+
+        // แท็บรอส่งไปศูนย์กำจัดแสดงตารางพร้อมสถานะล่าสุด
+        $shipmentsTab = $this->actingAs($user)->get(route('transfer-hub.yard', ['tab' => 'shipments']));
+        $shipmentsTab->assertOk();
+        $shipmentsTab->assertSee('สถานะล่าสุด');
+        $shipmentsTab->assertSee('ดูเที่ยวทั้งหมด');
+
+        // การส่งต่อทำจากคอลัมน์ดำเนินการท้ายแถว → modal เลือกพ่วง/หัว ทีมงาน และศูนย์พักในขั้นตอนเดียว
+        $response->assertSee('ดำเนินการ');
+        $response->assertSee('ส่งต่อรายการ');
+        $response->assertSee('บันทึกส่งต่อ');
+        $response->assertDontSee('สร้างเที่ยวส่งต่อ');
+    }
+
+    public function test_forward_from_backlog_syncs_hub_creates_trip_and_joins_existing_draft(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 50.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $role = Role::query()->create([
+            'name' => 'Xfer Forward '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        $newHub = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ศูนย์พักใหม่ทดสอบ',
+            'full_name' => 'ศูนย์พักใหม่ทดสอบ',
+            'can_receive_transfer' => true,
+            'can_dispose' => true,
+        ]);
+        $trailer = $this->ensureCar('TR-F-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-F-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางส่งต่อทดสอบ',
+            'full_name' => 'ปลายทางส่งต่อทดสอบ',
+            'can_dispose' => true,
+        ]);
+
+        // ส่งต่อใบแรก + เปลี่ยนศูนย์พักใน modal → ต้องอัปเดตที่รายการเก็บขนให้ตรงกัน
+        $response = $this->actingAs($user)->post(route('transfer-hub.forward', $tx), [
+            'transfer_factory_id' => $newHub->id,
+            'trailer_car_id' => $trailer->id,
+            'head_car_id' => $head->id,
+            'driver_id' => $user->id,
+            'destination_factory_id' => $dest->id,
+            'weight_kg' => 50,
+        ]);
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        $this->assertSame((int) $newHub->id, (int) $tx->fresh()->transfer_factory_id);
+        $load = TransferLoad::query()->where('transaction_id', $tx->id)->first();
+        $this->assertNotNull($load);
+        $this->assertSame((int) $trailer->id, (int) $load->loaded_onto_car_id);
+        $this->assertSame((int) $newHub->id, (int) $load->transfer_factory_id);
+        $this->assertNotNull($load->transfer_shipment_id);
+
+        $shipment = TransferShipment::query()->find($load->transfer_shipment_id);
+        $this->assertNotNull($shipment);
+        $this->assertSame(TransferShipmentStatus::Draft, $shipment->status);
+        $this->assertMatchesRegularExpression('/^TS-\d{6}0001$/', (string) $shipment->trip_label);
+        $this->assertSame(50.0, (float) $shipment->manifest_total_kg);
+        // createShipment ตั้งปลายทางให้รายการที่ยังไม่รู้โรงกำจัด
+        $this->assertSame((int) $dest->id, (int) $tx->fresh()->factory_id);
+
+        // ส่งต่อใบที่สองเข้าพ่วงคันเดิม → ต้องรวมเข้าเที่ยวร่างเดิม ไม่สร้างเที่ยวใหม่
+        [$user2, $tx2] = $this->seedViaTransferTransaction(manifestKg: 30.0);
+        $service->receiveAtHub($tx2, (int) $user->id);
+
+        $response2 = $this->actingAs($user)->post(route('transfer-hub.forward', $tx2), [
+            'transfer_factory_id' => $newHub->id,
+            'trailer_car_id' => $trailer->id,
+            'weight_kg' => 30,
+        ]);
+        $response2->assertRedirect();
+        $response2->assertSessionHas('success');
+
+        $this->assertSame(1, TransferShipment::query()->count());
+        $load2 = TransferLoad::query()->where('transaction_id', $tx2->id)->first();
+        $this->assertSame((int) $shipment->id, (int) $load2->transfer_shipment_id);
+        $this->assertSame(80.0, (float) $shipment->fresh()->manifest_total_kg);
+
+        // ถ่ายขึ้นครบ Manifest แล้วทั้งสองใบ → ต้องไม่ค้างในแท็บรอขึ้นรถ
+        $yard = $this->actingAs($user)->get(route('transfer-hub.yard'));
+        $yard->assertOk();
+        $yard->assertDontSee((string) $tx->ref_no);
+        $yard->assertDontSee((string) $tx2->ref_no);
+
+        // ปุ่มย้อนกลับในหน้ารายละเอียดต้องพาไปแท็บรอส่งไปศูนย์กำจัดของหน้ารายการส่งต่อ
+        $show = $this->actingAs($user)->get(route('transfer-hub.shipments.show', $shipment));
+        $show->assertOk();
+        $show->assertSee('รายการ '.(string) $shipment->trip_label);
+        $show->assertSee('href="'.route('transfer-hub.yard', ['tab' => 'shipments']).'"', false);
+    }
+
+    public function test_forward_reuses_pending_load_without_creating_new_load(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 40.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $role = Role::query()->create([
+            'name' => 'Xfer Pending '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        // ถ่ายขึ้นรถแบบเดิม (ยังไม่ผูกเที่ยว) — ข้อมูลค้างจากขั้นตอนเก่า
+        $trailer = $this->ensureCar('TR-P-'.Str::random(3), VehicleKind::Trailer);
+        $loadResult = $service->createLoad($tx->fresh(), (int) $trailer->id, 40.0, (int) $user->id);
+        $this->assertTrue($loadResult['ok'], $loadResult['message']);
+
+        // รายการยังต้องโผล่ในแท็บรอขึ้นรถพร้อมป้ายสถานะ
+        $yard = $this->actingAs($user)->get(route('transfer-hub.yard'));
+        $yard->assertOk();
+        $yard->assertSee((string) $tx->ref_no);
+        $yard->assertSee('ขึ้นรถแล้ว รอผูกเที่ยว');
+
+        // กดส่งต่อโดยไม่กรอกน้ำหนัก/พ่วง → ใช้รายการถ่ายขึ้นเดิม ผูกเข้าเที่ยวทันที
+        $response = $this->actingAs($user)->post(route('transfer-hub.forward', $tx), [
+            'transfer_factory_id' => $hub->id,
+            'driver_id' => $user->id,
+        ]);
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        $this->assertSame(1, TransferLoad::query()->where('transaction_id', $tx->id)->count(), 'ต้องไม่สร้างรายการถ่ายขึ้นซ้ำ');
+        $load = TransferLoad::query()->where('transaction_id', $tx->id)->first();
+        $this->assertNotNull($load->transfer_shipment_id);
+        $shipment = TransferShipment::query()->find($load->transfer_shipment_id);
+        $this->assertSame((int) $trailer->id, (int) $shipment->trailer_car_id);
+        $this->assertSame(40.0, (float) $shipment->manifest_total_kg);
+    }
+
+    public function test_transaction_detail_shows_transfer_chain_and_linkage(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 40.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $role = Role::query()->create([
+            'name' => 'Xfer Detail '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        $suffix = Str::random(4);
+        $trailer = $this->ensureCar('TR-X-'.$suffix, VehicleKind::Trailer);
+        $destination = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ศูนย์กำจัดเชื่อมโยง '.$suffix,
+            'full_name' => 'ศูนย์กำจัดเชื่อมโยง '.$suffix,
+            'can_dispose' => true,
+        ]);
+
+        $forward = $service->forwardTransaction($tx->fresh(), [
+            'transfer_factory_id' => $hub->id,
+            'trailer_car_id' => $trailer->id,
+            'head_car_id' => null,
+            'driver_id' => $user->id,
+            'destination_factory_id' => $destination->id,
+            'weight_kg' => 40.0,
+        ], (int) $user->id);
+        $this->assertTrue($forward['ok'], $forward['message']);
+        $shipment = $forward['shipment'];
+
+        $response = $this->actingAs($user)->get(route('transactions.show', $tx));
+        $response->assertOk();
+        $response->assertSee('การส่งต่อไปศูนย์กำจัด');
+        $response->assertSee('ศูนย์พักทดสอบ');
+        $response->assertSee('ศูนย์กำจัดเชื่อมโยง '.$suffix);
+        $response->assertSee((string) $shipment->trip_label);
+        $response->assertSee('href="'.route('transfer-hub.shipments.show', $shipment).'"', false);
+        $response->assertSee($trailer->car_no);
+        $response->assertSee('Transfer Tester');
+        $response->assertSee('ร่าง / รอออก');
+        $response->assertSee('40.00');
+
+        // รายการขนส่งตรงต้องไม่แสดงแผงการส่งต่อ
+        $tx->forceFill(['delivery_mode' => 'direct'])->save();
+        $directResponse = $this->actingAs($user)->get(route('transactions.show', $tx));
+        $directResponse->assertOk();
+        $directResponse->assertDontSee('การส่งต่อไปศูนย์กำจัด');
+    }
+
+    /**
+     * @return array{0: User, 1: Transaction, 2: Factory}
+     */
+    private function seedViaTransferTransaction(float $manifestKg = 10.0): array
+    {
+        $user = User::query()->create([
+            'uname' => 'xfer_'.Str::random(6),
+            'full_name' => 'Transfer Tester',
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+
+        $hospital = Hospital::query()->create([
+            'inactive' => 0,
+            'hospital_name' => 'รพ.ทดสอบพัก '.Str::random(4),
+        ]);
+
+        $hub = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ศูนย์พักทดสอบ',
+            'full_name' => 'ศูนย์พักทดสอบ',
+            'can_receive_transfer' => true,
+            'can_dispose' => true,
+        ]);
+
+        $car = $this->ensureCar('COL-'.Str::random(4), VehicleKind::Truck6w);
+        $wasteTypeId = (int) (WasteType::query()->value('id') ?: WasteType::query()->create([
+            'inactive' => 0,
+            'waste_name' => 'ขยะติดเชื้อทดสอบ',
+        ])->id);
+
+        $tx = Transaction::query()->create([
+            'inactive' => 0,
+            'doc_date' => now()->toDateString(),
+            'hospital_id' => $hospital->id,
+            'factory_id' => null,
+            'delivery_mode' => 'via_transfer',
+            'transfer_factory_id' => $hub->id,
+            'driver_id' => $user->id,
+            'car_id' => $car->id,
+            'waste_type_id' => $wasteTypeId,
+            'created_by' => $user->id,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'time_in' => '080000',
+            'time_out' => '090000',
+            'hospital_checked_out_at' => now(),
+            'checked_in_at' => now()->subHour(),
+        ]);
+
+        TransactionDtl::query()->create([
+            'transaction_id' => $tx->id,
+            'inactive' => 0,
+            'seq' => 1,
+            'waste_type_id' => $wasteTypeId,
+            'qr_id' => 0,
+            'waste_weight' => $manifestKg,
+            'tank_weight' => 0,
+            'tank_waste_weight' => $manifestKg,
+        ]);
+
+        return [$user, $tx->fresh(), $hub->fresh()];
+    }
+
+    private function ensureCar(string $carNo, VehicleKind $kind): Car
+    {
+        $car = Car::query()->create([
+            'inactive' => 0,
+            'car_no' => $carNo,
+            'vehicle_kind' => $kind->value,
+        ]);
+
+        return $car;
+    }
+}

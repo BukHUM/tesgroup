@@ -62,9 +62,6 @@ final class TransactionListStatus
 
     /**
      * กรอง query ให้เหลือเฉพาะรายการที่พิมพ์เอกสารปฏิบัติการได้
-     *
-     * @param  EloquentBuilder|QueryBuilder  $query
-     * @return EloquentBuilder|QueryBuilder
      */
     public static function constrainEligibleForOperationalDocuments(EloquentBuilder|QueryBuilder $query): EloquentBuilder|QueryBuilder
     {
@@ -278,11 +275,33 @@ final class TransactionListStatus
     }
 
     /**
+     * จบขาเก็บที่ศูนย์พัก (via_transfer) — ไม่ตั้ง completed_at
+     */
+    public static function canReceiveAtTransferHub(object $row, bool $isArchived = false): bool
+    {
+        if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
+            return false;
+        }
+        if (($row->delivery_mode ?? 'direct') !== 'via_transfer') {
+            return false;
+        }
+        if (self::hasCompleted($row) || ! empty($row->hub_received_at)) {
+            return false;
+        }
+
+        return self::hasHospitalCheckedOut($row);
+    }
+
+    /**
      * ขั้นที่ 4 — รับมอบที่ศูนย์กำจัด (เสร็จสิ้น + LINE ประเมิน)
      */
     public static function canFinishAtFactory(object $row, bool $isArchived = false): bool
     {
         if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
+            return false;
+        }
+        // โหมดพักศูนย์ปิดผ่านเที่ยวส่งต่อเท่านั้น — ห้าม complete ที่ hub
+        if (($row->delivery_mode ?? 'direct') === 'via_transfer') {
             return false;
         }
         if (self::hasCompleted($row) || ! self::hasFactoryCheckedIn($row)) {

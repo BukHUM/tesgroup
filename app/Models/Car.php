@@ -16,6 +16,7 @@ class Car extends Model
     protected $fillable = [
         'inactive',
         'car_no',
+        'vehicle_kind',
         'brand',
         'model',
         'note',
@@ -31,6 +32,7 @@ class Car extends Model
 
     protected $casts = [
         'inactive' => 'integer',
+        'vehicle_kind' => 'string',
         'buy_id' => 'integer',
         'mile_number' => 'integer',
         'update_by' => 'integer',

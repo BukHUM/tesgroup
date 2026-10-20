@@ -46,7 +46,8 @@ final class CreateTransaction
         $this->writeGuard->assertRouteHospitalAndFactory(
             (int) $request->route_parent_zone_id,
             (int) $request->hospital_id,
-            (int) $request->factory_id
+            (int) $request->factory_id,
+            (string) $request->input('delivery_mode') === 'via_transfer'
         );
         if ($request->filled('car_id') && (int) $request->car_id > 0) {
             $this->writeGuard->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);

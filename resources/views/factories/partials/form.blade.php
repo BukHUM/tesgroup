@@ -66,6 +66,25 @@
                         </x-transaction-form-field>
                     @endif
 
+                    @if(\App\Support\SchemaCache::hasColumn('tb_factory', 'can_receive_transfer'))
+                        <x-transaction-form-field label="บทบาทสถานที่" icon="fa-sitemap" :col-span="true">
+                            <div class="flex flex-col gap-2 text-sm text-ink-800">
+                                <label class="inline-flex items-center gap-2">
+                                    <input type="hidden" name="can_dispose" value="0">
+                                    <input type="checkbox" name="can_dispose" value="1" class="rounded border-zinc-300"
+                                           @checked((string) old('can_dispose', $factory?->can_dispose ?? true) === '1' || old('can_dispose', $factory?->can_dispose ?? true) === true)>
+                                    โรงกำจัดปลายทาง (รับกำจัดได้)
+                                </label>
+                                <label class="inline-flex items-center gap-2">
+                                    <input type="hidden" name="can_receive_transfer" value="0">
+                                    <input type="checkbox" name="can_receive_transfer" value="1" class="rounded border-zinc-300"
+                                           @checked((string) old('can_receive_transfer', $factory?->can_receive_transfer ?? false) === '1' || old('can_receive_transfer', $factory?->can_receive_transfer ?? false) === true)>
+                                    ศูนย์พัก / ขนถ่าย
+                                </label>
+                            </div>
+                        </x-transaction-form-field>
+                    @endif
+
                     <x-transaction-form-field label="เบอร์โทรศัพท์" icon="fa-phone" for="phone">
                         <input type="text"
                                id="phone"

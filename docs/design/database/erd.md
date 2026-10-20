@@ -31,7 +31,35 @@ erDiagram
         bigint id PK
         bigint hospital_id FK
         bigint factory_id FK
+        varchar delivery_mode
+        bigint transfer_factory_id FK
+        timestamp hub_received_at
         date doc_date
         varchar tankcar
+    }
+
+    tb_transaction ||--o{ tb_transfer_load : allocates
+    tb_car ||--o{ tb_transfer_load : receives
+    tb_transfer_load }o--o| tb_transfer_shipment : included_in
+    tb_transfer_shipment ||--o{ tb_transfer_shipment_item : has
+    tb_factory ||--o{ tb_transfer_shipment : hub
+    tb_factory ||--o{ tb_transfer_shipment : destination
+
+    tb_transfer_load {
+        bigint id PK
+        bigint transaction_id FK
+        bigint loaded_onto_car_id FK
+        decimal weight_kg
+        bigint transfer_shipment_id FK
+    }
+    tb_transfer_shipment {
+        bigint id PK
+        varchar trip_label
+        date shipment_date
+        bigint head_car_id FK
+        bigint trailer_car_id FK
+        decimal manifest_total_kg
+        decimal non_total_kg
+        varchar status
     }
 ```

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Factory extends Model
 {
     protected $table = 'tb_factory';
-    
+
     protected $fillable = [
         'inactive',
         'shot_name',
@@ -22,12 +22,16 @@ class Factory extends Model
         'longitude',
         'note',
         'parent_zone_id',
+        'can_receive_transfer',
+        'can_dispose',
         'update_by',
     ];
 
     protected $casts = [
         'inactive' => 'integer',
         'parent_zone_id' => 'integer',
+        'can_receive_transfer' => 'boolean',
+        'can_dispose' => 'boolean',
         'update_by' => 'integer',
     ];
 

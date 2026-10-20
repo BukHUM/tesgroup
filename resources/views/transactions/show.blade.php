@@ -84,6 +84,10 @@
                 </div>
             </x-transaction-show-section>
 
+            @if(empty($isArchived) && $transaction->isViaTransfer())
+                @include('transactions.partials.show-transfer-chain')
+            @endif
+
             <x-transaction-show-section title="ข้อมูลบุคลากร" icon="fa-users" tone="violet">
                 <div class="mb-6">
                     <x-transaction-show-field label="สายงาน" icon="fa-route">

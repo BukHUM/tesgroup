@@ -24,13 +24,14 @@ use App\Http\Controllers\Api\MobileStartWorkController;
 use App\Http\Controllers\Api\MobileTransactionCollectionController;
 use App\Http\Controllers\Api\MobileTransactionDetailController;
 use App\Http\Controllers\Api\MobileTransactionSignatureController;
+use App\Http\Controllers\Api\MobileTransferHubController;
+use App\Http\Controllers\Api\Public\CorporateStatsController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\TankQrcodeController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\WasteTypeController;
 use App\Http\Controllers\LineWebhookController;
-use App\Http\Controllers\Api\Public\CorporateStatsController;
 use App\Http\Controllers\PublicSurveyController;
 use App\Http\Middleware\EnsurePublicStatsToken;
 use Illuminate\Support\Facades\Route;
@@ -278,6 +279,14 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
         ->whereNumber('id')->whereNumber('transaction');
     Route::post('/mobile/factory-visit/{id}/reopen/{transaction}', [MobileFactoryVisitController::class, 'reopen'])
         ->whereNumber('id')->whereNumber('transaction');
+
+    Route::get('/mobile/transfer-hub/yard-queue', [MobileTransferHubController::class, 'yardQueue']);
+    Route::post('/mobile/transfer-hub/receive', [MobileTransferHubController::class, 'receive']);
+    Route::post('/mobile/transfer-hub/loads', [MobileTransferHubController::class, 'storeLoad']);
+    Route::get('/mobile/transfer-hub/shipments', [MobileTransferHubController::class, 'shipments']);
+    Route::post('/mobile/transfer-hub/shipments', [MobileTransferHubController::class, 'storeShipment']);
+    Route::patch('/mobile/transfer-hub/shipments/{id}', [MobileTransferHubController::class, 'updateShipment'])->whereNumber('id');
+    Route::post('/mobile/transfer-hub/shipments/{id}', [MobileTransferHubController::class, 'updateShipment'])->whereNumber('id');
 
     Route::get('/mobile/transaction/{transactionId}/photos', [MobileTransactionCollectionController::class, 'photoList'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/photos', [MobileTransactionCollectionController::class, 'photoSave'])->whereNumber('transactionId');

@@ -19,6 +19,18 @@ use Illuminate\Support\Facades\DB;
 class MobileOpenTransactionListQuery
 {
     /**
+     * รายการที่จบขาเก็บที่ศูนย์พักแล้วต้องหายจากลิสต์เก็บของคนขับ
+     */
+    private function sqlExcludeHubReceived(): string
+    {
+        if (! SchemaCache::hasColumn('tb_transaction', 'hub_received_at')) {
+            return '';
+        }
+
+        return ' AND a.hub_received_at IS NULL';
+    }
+
+    /**
      * พนักงานทั่วไป: กรองตามคนขับ/ลูกทีม — ยกเว้น Admin, โหมดทดสอบ「ทุกสายงาน」, และเจ้าหน้าที่โรงกำจัด
      * (เจ้าหน้าที่โรงดู/จัดการงานค้างตามสายงานที่ผูก — ไม่ใช่รายการที่ตัวเองเป็นคนขับ)
      */
@@ -220,6 +232,7 @@ class MobileOpenTransactionListQuery
             LEFT JOIN '.self::tankAggJoinSql().'
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
+            '.$this->sqlExcludeHubReceived().'
             AND a.hospital_id > 0
             AND DATE(a.doc_date) <= ?
             ORDER BY '.$this->sqlHospitalScheduledDuePriority().' DESC,
@@ -662,6 +675,7 @@ class MobileOpenTransactionListQuery
             LEFT JOIN '.self::tankAggJoinSql().'
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
+            '.$this->sqlExcludeHubReceived().'
             AND a.factory_id > 0
             AND a.hospital_checked_out_at IS NOT NULL
             AND DATE(a.doc_date) <= ?
@@ -864,6 +878,7 @@ class MobileOpenTransactionListQuery
             INNER JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
+            '.$this->sqlExcludeHubReceived().'
             AND a.factory_id > 0
         ');
 
@@ -931,9 +946,10 @@ class MobileOpenTransactionListQuery
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
             LEFT JOIN (".self::DTL_AGG_SUBQUERY.') td_agg ON td_agg.transaction_id = a.id
             LEFT JOIN ('.self::FAC_DROP_AGG_SUBQUERY.') fac_drop ON fac_drop.transaction_id = a.id
-            LEFT JOIN '.self::tankAggJoinSql()."
+            LEFT JOIN '.self::tankAggJoinSql().'
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
+            '.$this->sqlExcludeHubReceived()."
             AND a.factory_id > 0
             ORDER BY a.doc_date DESC
             LIMIT {$limit} OFFSET {$offset}

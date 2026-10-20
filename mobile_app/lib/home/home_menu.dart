@@ -10,6 +10,8 @@ import 'package:flutterapp/home/testshare.dart';
 import 'package:flutterapp/hospitals/hospitals.page.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/transfer_hub/transfer_hub_haul_page.dart';
+import 'package:flutterapp/transfer_hub/transfer_hub_yard_page.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -43,6 +45,12 @@ class HomeMainMenuColumn extends StatelessWidget {
     // แยกจาก factory — ตั้งค่า Home ต่อบทบาทเปิดได้ทีละปุ่ม (อย่าซ่อนเมื่อ factory เปิด)
     if (MobileAppPolicy.isMenuEnabled('factory_visit')) {
       items.add(_factoryVisitTile(context));
+    }
+    if (MobileAppPolicy.isMenuEnabled('transfer_hub')) {
+      items.add(_transferHubTile(context));
+    }
+    if (MobileAppPolicy.isMenuEnabled('transfer_haul')) {
+      items.add(_transferHaulTile(context));
     }
     if (MobileAppPolicy.isMenuEnabled('checkin_prepare')) {
       items.add(_checkInTile(context));
@@ -167,6 +175,34 @@ class HomeMainMenuColumn extends StatelessWidget {
       },
       label: 'รายการที่โรงกำจัด',
       icon: FontAwesomeIcons.weightScale.data,
+    );
+  }
+
+  Widget _transferHubTile(BuildContext context) {
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuFirstWeight,
+      onPressed: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const TransferHubYardPage()),
+        );
+      },
+      label: 'คิวศูนย์พัก / ถ่ายขึ้นทบ.',
+      icon: FontAwesomeIcons.boxesStacked.data,
+    );
+  }
+
+  Widget _transferHaulTile(BuildContext context) {
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuFactory,
+      onPressed: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const TransferHubHaulPage()),
+        );
+      },
+      label: 'เที่ยวส่งต่อ (ทีมลาก)',
+      icon: FontAwesomeIcons.truck.data,
     );
   }
 

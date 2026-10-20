@@ -365,7 +365,7 @@ class TransactionController extends Controller
         // Eager-load signatures so the blade does not lazy-query tb_transaction_sign.
         $relations = [
             'hospital:id,hospital_name,parent_zone_id',
-            'factory:id,full_name',
+            'factory:id,shot_name,full_name',
             'wasteType:id,waste_name',
             'car:id,car_no',
             'transactionWorkers' => fn ($query) => $query
@@ -398,6 +398,25 @@ class TransactionController extends Controller
         }
 
         $isArchived = $model instanceof TransactionArchive;
+
+        if (! $isArchived && $model->isViaTransfer()) {
+            $model->load([
+                'transferFactory:id,shot_name,full_name',
+                'transferLoads' => fn ($query) => $query
+                    ->active()
+                    ->orderBy('loaded_at')
+                    ->orderBy('id')
+                    ->with([
+                        'loadedOntoCar:id,car_no,vehicle_kind',
+                        'shipment' => fn ($shipmentQuery) => $shipmentQuery->with([
+                            'destinationFactory:id,shot_name,full_name',
+                            'headCar:id,car_no,vehicle_kind',
+                            'trailerCar:id,car_no,vehicle_kind',
+                            'driver:id,full_name,uname,user_code',
+                        ]),
+                    ]),
+            ]);
+        }
 
         $seriesContext = $model instanceof Transaction
             ? app(TransactionRecurrenceSeriesService::class)->contextForTransaction($model)
@@ -1200,9 +1219,9 @@ class TransactionController extends Controller
     /**
      * โหลดสายงาน + รพ. ครั้งเดียว แล้วตรวจโรงกำจัด (ข้ามข้อที่ id = 0)
      */
-    private function assertRouteHospitalAndFactory(int $routeParentZoneId, int $hospitalId, int $factoryId): void
+    private function assertRouteHospitalAndFactory(int $routeParentZoneId, int $hospitalId, int $factoryId, bool $allowAnyFactory = false): void
     {
-        $this->writeGuard->assertRouteHospitalAndFactory($routeParentZoneId, $hospitalId, $factoryId);
+        $this->writeGuard->assertRouteHospitalAndFactory($routeParentZoneId, $hospitalId, $factoryId, $allowAnyFactory);
     }
 
     /**

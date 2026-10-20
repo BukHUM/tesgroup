@@ -286,6 +286,8 @@ class MobileRemoteConfigService
             'mobile_menu_tank_change_enabled',
             'mobile_menu_first_weight_enabled',
             'mobile_menu_factory_visit_enabled',
+            'mobile_menu_transfer_hub_enabled',
+            'mobile_menu_transfer_haul_enabled',
             'mobile_menu_end_of_day_enabled',
             'mobile_home_employee_profile_enabled',
         ] as $menuKey) {
@@ -811,6 +813,8 @@ class MobileRemoteConfigService
             'menu_tank_change' => $this->getBool('mobile_menu_tank_change_enabled', true),
             'menu_first_weight' => $this->getBool('mobile_menu_first_weight_enabled', true),
             'menu_factory_visit' => $this->getBool('mobile_menu_factory_visit_enabled', true),
+            'menu_transfer_hub' => $this->getBool('mobile_menu_transfer_hub_enabled', true),
+            'menu_transfer_haul' => $this->getBool('mobile_menu_transfer_haul_enabled', true),
             'menu_end_of_day' => $this->getBool('mobile_menu_end_of_day_enabled', true),
             'home_employee_profile' => $this->getBool('mobile_home_employee_profile_enabled', true),
         ];
