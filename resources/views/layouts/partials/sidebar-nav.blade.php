@@ -2,7 +2,7 @@
     $navUser = Auth::user();
     $canStaffAdminMenu = $navUser->hasWebPermission('users') || $navUser->canManageRoles();
     $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
-    $isTransactionsSection = request()->routeIs('transactions.*', 'collection-satisfaction.*', 'factory-visits.*', 'collection-cancel-requests.*');
+    $isTransactionsSection = request()->routeIs('transactions.*', 'factory-visits.*', 'collection-cancel-requests.*');
     $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*', 'hospitals.billing-rules*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
@@ -94,12 +94,6 @@
                    data-tooltip="รายการทั้งหมด">
                     <i class="fas fa-list {{ request()->routeIs('transactions.index', 'transactions.show', 'transactions.edit') ? '' : 'text-gray-500' }}"></i>
                     <span class="sidebar-text">รายการทั้งหมด</span>
-                </a>
-                <a href="{{ route('collection-satisfaction.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('collection-satisfaction.*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="ความพึงพอใจการเก็บขน">
-                    <i class="fas fa-star {{ request()->routeIs('collection-satisfaction.*') ? '' : 'text-amber-500' }}"></i>
-                    <span class="sidebar-text">ความพึงพอใจ</span>
                 </a>
                 <a href="{{ route('factory-visits.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('factory-visits.*') ? 'tes-nav-link--active' : '' }}"

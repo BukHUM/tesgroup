@@ -12,7 +12,6 @@ return [
 
     ['key' => 'transactions', 'icon' => 'clipboard-document-list', 'label' => 'รายการเก็บขน', 'items' => [
         ['label' => 'รายการทั้งหมด', 'icon' => 'list-bullet', 'route' => 'transactions.index', 'active' => 'transactions.*'],
-        ['label' => 'ความพึงพอใจ', 'icon' => 'star', 'route' => 'collection-satisfaction.index', 'active' => 'collection-satisfaction.*'],
         ['label' => 'รายการที่โรงกำจัด', 'icon' => 'scale', 'route' => 'factory-visits.index', 'active' => 'factory-visits.*'],
         ['label' => 'ขอยกเลิกเก็บขน', 'icon' => 'no-symbol', 'route' => 'collection-cancel-requests.index', 'active' => 'collection-cancel-requests.*'],
     ]],

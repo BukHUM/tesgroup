@@ -35,7 +35,6 @@ function pathIsSystemTools(path) {
 function pathIsTransactions(path) {
     return (
         path.startsWith('/transactions')
-        || path.startsWith('/collection-satisfaction')
         || path.startsWith('/factory-visits')
         || path.startsWith('/collection-cancel-requests')
     );
