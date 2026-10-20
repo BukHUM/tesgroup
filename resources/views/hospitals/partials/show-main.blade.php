@@ -58,6 +58,13 @@
         @endcomponent
         @component('hospitals.partials.show-detail-field', ['label' => 'ประเภทโรงพยาบาล', 'value' => $hospital->resolvedHospitalType(), 'colSpan' => 'sm:col-span-2'])
         @endcomponent
+        @component('hospitals.partials.show-detail-field', [
+            'label' => 'สถานะการขนย้ายถังเริ่มต้น',
+            'value' => filled($hospital->default_tankcar)
+                ? \App\Support\TransactionCollectionMode::tankcarOptions()[$hospital->resolvedDefaultTankcar()]
+                : '1. ขยะโยน (ไม่ได้กำหนด)',
+        ])
+        @endcomponent
     </dl>
 @endcomponent
 

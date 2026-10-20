@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\HospitalBillingRateType;
 use App\Support\HospitalCollectionSchedule;
+use App\Support\TransactionCollectionMode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -42,6 +43,7 @@ class Hospital extends Model
         'contract_end_date',
         'parent_zone_id',
         'default_factory_id',
+        'default_tankcar',
         'old_hospital_id',
         'contract_id',
         'line_notify_enabled',
@@ -92,6 +94,14 @@ class Hospital extends Model
     public function defaultFactory()
     {
         return $this->belongsTo(Factory::class, 'default_factory_id');
+    }
+
+    /** สถานะการขนย้ายถังเริ่มต้นตอนเพิ่มรายการเก็บขน — ไม่ได้ตั้งไว้ให้ใช้ขยะโยน (N) */
+    public function resolvedDefaultTankcar(): string
+    {
+        return TransactionCollectionMode::normalizeTankcar(
+            is_string($this->default_tankcar) ? $this->default_tankcar : null,
+        );
     }
 
     /** ภูมิภาค (ระดับภาค) ที่โรงพยาบาลสังกัด — ถ้าผูกสายงานใช้ parent_id ของสาย */

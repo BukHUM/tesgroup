@@ -20,6 +20,24 @@ final class TransactionCollectionMode
         return strtoupper(trim((string) $tankcar)) === 'N';
     }
 
+    /** ตัวเลือกสถานะการขนย้ายถังแบบมีเลขข้อ (ใช้ทั้งฟอร์มโรงพยาบาลและฟอร์มรายการเก็บขน) */
+    public static function tankcarOptions(): array
+    {
+        return [
+            'N' => '1. ขยะโยน',
+            'Y' => '2. ต้องนำถังขึ้นรถ',
+            'X' => '3. นำถังขึ้นรถ-บางถัง',
+        ];
+    }
+
+    /** ค่า tankcar ที่ใช้ได้ (N/Y/X) — ค่าว่างหรือไม่ถูกต้องให้ใช้ค่าเริ่มต้น (ปกติคือขยะโยน) */
+    public static function normalizeTankcar(?string $tankcar, string $default = 'N'): string
+    {
+        $value = strtoupper(trim((string) $tankcar));
+
+        return array_key_exists($value, self::tankcarOptions()) ? $value : $default;
+    }
+
     /** ป้ายสถานะการขนย้ายถังบนเว็บ (tankcar N/Y/X) */
     public static function webTankcarLabel(?string $tankcar): string
     {

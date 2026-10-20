@@ -1116,7 +1116,7 @@ class TransactionController extends Controller
         $factoryIdsByHospital = $this->factoryIdsLinkedToHospitals();
 
         $hospitalRows = Hospital::active()
-            ->select('id', 'hospital_name', 'hospital_code', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id', 'hospital_type_id', 'contract_start_date', 'contract_end_date')
+            ->select('id', 'hospital_name', 'hospital_code', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id', 'hospital_type_id', 'contract_start_date', 'contract_end_date', 'default_tankcar')
             ->with(['parentZone:id,parent_id,parent_zone_name,parent_zone_code,applies_all_regions', 'parentZone.parentZone:id,parent_zone_name'])
             ->orderBy('hospital_name', 'asc')
             ->get();
@@ -1164,6 +1164,7 @@ class TransactionController extends Controller
                     'region_id' => $hospital->resolvedRegionId(),
                     'contract_start_date' => $hospital->contract_start_date?->format('Y-m-d'),
                     'contract_end_date' => $hospital->contract_end_date?->format('Y-m-d'),
+                    'default_tankcar' => filled($hospital->default_tankcar) ? strtoupper((string) $hospital->default_tankcar) : null,
                     'contract_tankcar' => $contract?->tankcar,
                     'contract_qty' => $contract?->qty !== null ? (int) $contract->qty : null,
                 ];

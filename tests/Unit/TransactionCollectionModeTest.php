@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\Hospital;
 use App\Support\TransactionCollectionMode;
 use PHPUnit\Framework\TestCase;
 
@@ -36,6 +37,28 @@ class TransactionCollectionModeTest extends TestCase
         $this->assertSame('นำถังขึ้นรถ', TransactionCollectionMode::indexListTankcarLabel('Y'));
         $this->assertSame('นำถังขึ้นรถบางถัง', TransactionCollectionMode::indexListTankcarLabel('X'));
         $this->assertSame('ไม่ระบุ', TransactionCollectionMode::indexListTankcarLabel(''));
+    }
+
+    public function test_tankcar_options_and_normalize_default_to_bag_mode(): void
+    {
+        $this->assertSame([
+            'N' => '1. ขยะโยน',
+            'Y' => '2. ต้องนำถังขึ้นรถ',
+            'X' => '3. นำถังขึ้นรถ-บางถัง',
+        ], TransactionCollectionMode::tankcarOptions());
+
+        $this->assertSame('X', TransactionCollectionMode::normalizeTankcar('x'));
+        $this->assertSame('Y', TransactionCollectionMode::normalizeTankcar(' Y '));
+        $this->assertSame('N', TransactionCollectionMode::normalizeTankcar(null));
+        $this->assertSame('N', TransactionCollectionMode::normalizeTankcar(''));
+        $this->assertSame('N', TransactionCollectionMode::normalizeTankcar('Z'));
+    }
+
+    public function test_hospital_resolved_default_tankcar_falls_back_to_bag_mode(): void
+    {
+        $this->assertSame('N', (new Hospital)->resolvedDefaultTankcar());
+        $this->assertSame('Y', (new Hospital(['default_tankcar' => 'y']))->resolvedDefaultTankcar());
+        $this->assertSame('X', (new Hospital(['default_tankcar' => 'X']))->resolvedDefaultTankcar());
     }
 
     public function test_bag_count_from_label(): void

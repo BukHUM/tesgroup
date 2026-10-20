@@ -91,6 +91,25 @@
     </div>
 
     <div>
+        <label for="default_tankcar" class="{{ $fl }}">สถานะการขนย้ายถังเริ่มต้น</label>
+        @php $currentDefaultTankcar = old('default_tankcar', $hospital?->default_tankcar ?? ''); @endphp
+        <select id="default_tankcar"
+                name="default_tankcar"
+                class="{{ $fc }} @error('default_tankcar') border-red-500 @enderror">
+            <option value="" @selected($currentDefaultTankcar === '' || $currentDefaultTankcar === null)>ไม่กำหนด (ใช้ 1. ขยะโยน)</option>
+            @foreach(\App\Support\TransactionCollectionMode::tankcarOptions() as $tankcarValue => $tankcarLabel)
+                <option value="{{ $tankcarValue }}" @selected($currentDefaultTankcar === $tankcarValue)>{{ $tankcarLabel }}</option>
+            @endforeach
+        </select>
+        <p class="mt-1 text-xs text-gray-500">
+            ใช้เป็นค่าเริ่มต้นในช่องสถานะการขนย้ายถัง ตอนเพิ่มรายการเก็บขนของโรงพยาบาลนี้
+        </p>
+        @error('default_tankcar')
+            <p class="{{ $fe }}">{{ $message }}</p>
+        @enderror
+    </div>
+
+    <div>
         <label for="customer_confirm_pin" class="{{ $fl }}">PIN ยืนยันลูกค้า (6 หลัก)</label>
         <input type="password"
                id="customer_confirm_pin"

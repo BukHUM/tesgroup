@@ -763,10 +763,12 @@ class HospitalController extends Controller
             'customer_confirm_pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
             'customer_sign_mode' => ['nullable', 'string', Rule::in(['inherit', 'signature', 'pin', 'none', ''])],
             'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
+            'default_tankcar' => ['nullable', 'string', Rule::in(['N', 'Y', 'X'])],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
             'customer_confirm_pin.regex' => 'PIN ลูกค้าต้องเป็นตัวเลข 6 หลัก',
             'customer_sign_mode.in' => 'วิธียืนยันลูกค้าไม่ถูกต้อง',
+            'default_tankcar.in' => 'สถานะการขนย้ายถังเริ่มต้นไม่ถูกต้อง',
         ]);
 
         try {
@@ -801,6 +803,7 @@ class HospitalController extends Controller
                 'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,
                 'default_factory_id' => $request->filled('default_factory_id') ? (int) $request->default_factory_id : null,
+                'default_tankcar' => $request->filled('default_tankcar') ? strtoupper((string) $request->default_tankcar) : null,
                 'line_notify_enabled' => true,
                 'line_near_distance_km' => $request->filled('line_near_distance_km')
                     ? $request->line_near_distance_km
@@ -1088,10 +1091,12 @@ class HospitalController extends Controller
             'customer_confirm_pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
             'customer_sign_mode' => ['nullable', 'string', Rule::in(['inherit', 'signature', 'pin', 'none', ''])],
             'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
+            'default_tankcar' => ['nullable', 'string', Rule::in(['N', 'Y', 'X'])],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
             'customer_confirm_pin.regex' => 'PIN ลูกค้าต้องเป็นตัวเลข 6 หลัก',
             'customer_sign_mode.in' => 'วิธียืนยันลูกค้าไม่ถูกต้อง',
+            'default_tankcar.in' => 'สถานะการขนย้ายถังเริ่มต้นไม่ถูกต้อง',
         ]);
 
         try {
@@ -1126,6 +1131,7 @@ class HospitalController extends Controller
                 'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,
                 'default_factory_id' => $request->filled('default_factory_id') ? (int) $request->default_factory_id : null,
+                'default_tankcar' => $request->filled('default_tankcar') ? strtoupper((string) $request->default_tankcar) : null,
                 'line_notify_enabled' => true,
                 'line_near_distance_km' => $request->filled('line_near_distance_km')
                     ? $request->line_near_distance_km

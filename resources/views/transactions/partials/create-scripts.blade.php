@@ -141,11 +141,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function applyHospitalCollectionDefaults(item) {
         if (!item || !tankcarSelect) return;
-        const tc = String(item.contract_tankcar || '').trim().toUpperCase();
-        if (tc === 'N' || tc === 'Y' || tc === 'X') {
-            tankcarSelect.value = tc;
-            toggleQtyField();
-        }
+        // ค่าเริ่มต้นจากโรงพยาบาลก่อน → ค่าสัญญา (ถ้ามี) → ขยะโยน
+        const valid = (v) => ['N', 'Y', 'X'].includes(String(v || '').trim().toUpperCase());
+        const tc = valid(item.default_tankcar)
+            ? String(item.default_tankcar).trim().toUpperCase()
+            : (valid(item.contract_tankcar) ? String(item.contract_tankcar).trim().toUpperCase() : 'N');
+        tankcarSelect.value = tc;
+        toggleQtyField();
     }
     
     tankcarSelect.addEventListener('change', toggleQtyField);

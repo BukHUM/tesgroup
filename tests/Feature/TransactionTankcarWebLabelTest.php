@@ -25,6 +25,10 @@ class TransactionTankcarWebLabelTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('1. ขยะโยน', $html);
+        $this->assertStringContainsString('2. ต้องนำถังขึ้นรถ', $html);
+        $this->assertStringContainsString('3. นำถังขึ้นรถ-บางถัง', $html);
+        // ยังไม่เลือกโรงพยาบาล ค่าเริ่มต้นต้องเป็นขยะโยน (N)
+        $this->assertMatchesRegularExpression('/<option value="N"\s+selected>1\. ขยะโยน<\/option>/', $html);
         $this->assertStringContainsString('พนักงานขับรถ (501)', $html);
         $this->assertStringContainsString('พนักงานเก็บขน (101)', $html);
         $this->assertStringNotContainsString('เก็บถุงติดเชื้อ', $html);
