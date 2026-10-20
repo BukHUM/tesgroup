@@ -5,7 +5,7 @@
             <h2 class="text-2xl font-bold text-gray-900 mb-2">{{ $script['title'] }}</h2>
             <p class="text-gray-600">{{ $script['description'] }}</p>
         </div>
-        <a href="{{ route('settings.scripts.index') }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900">
+        <a href="{{ route('settings.maintenance', ['tab' => 'scripts']) }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900">
             <i class="fas fa-arrow-left mr-2"></i>กลับรายการสคริปต์
         </a>
     </div>

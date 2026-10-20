@@ -1,4 +1,3 @@
-<x-layouts.app title="บำรุงรักษาระบบ - TES Group">
 @php
     $cacheStats = $cacheStats ?? [];
     $cacheDriver = $cacheStats['driver'] ?? config('cache.default');
@@ -7,46 +6,32 @@
     $cacheReady = $cacheStats['tables_ready'] ?? false;
     $cacheExpired = (int) ($cacheStats['cache_expired'] ?? 0);
 @endphp
-<div class="p-6">
-    <div class="tes-page-header mb-6">
-        <a href="{{ route('settings.index') }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
-            <i class="fas fa-arrow-left mr-2 text-xs"></i>กลับไปตั้งค่าระบบ
-        </a>
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">บำรุงรักษา</h2>
-                <p class="text-gray-600">
-                    เครื่องมือสำหรับผู้ดูแล — ล้าง cache, restart queue และย้ายธุรกรรมเก่าไปคลัง
-                </p>
-            </div>
-            <p class="text-xs text-amber-900 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 max-w-sm shrink-0">
-                <i class="fas fa-triangle-exclamation mr-1"></i>
-                การล้างข้อมูลบางอย่างย้อนกลับไม่ได้ — ระบบจะถามยืนยันก่อนทำทุกครั้ง
-            </p>
-        </div>
-    </div>
+<p class="mb-5 max-w-xl text-xs text-amber-900 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+    <i class="fas fa-triangle-exclamation mr-1"></i>
+    การล้างข้อมูลบางอย่างย้อนกลับไม่ได้ — ระบบจะถามยืนยันก่อนทำทุกครั้ง
+</p>
 
-    <div class="space-y-5">
+<div class="space-y-5">
         {{-- แถวบน: การดำเนินการด่วน (ความสูงใกล้เคียงกัน) --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <x-settings.maintenance-section
                 title="Cache แอป"
                 description="หลัง deploy หรือ config/route/view ค้าง"
                 icon="fa-bolt"
-                icon-bg="bg-purple-100"
-                icon-color="text-purple-600"
+                icon-bg="bg-gray-100"
+                icon-color="text-gray-600"
                 compact
             >
                 <div class="flex flex-wrap gap-2">
                     <button type="button"
                             onclick="postAction('{{ route('settings.clear-cache') }}', 'ล้าง Cache', 'ล้าง cache, config, route และ view')"
-                            class="maint-btn maint-btn--primary flex-1 min-w-[8rem]">
+                            class="btn btn-primary flex-1 min-w-[8rem]">
                         <i class="fas fa-trash-can"></i>
                         ล้าง cache
                     </button>
                     <button type="button"
                             onclick="postAction('{{ route('settings.maintenance.optimize-clear') }}', 'Optimize: Clear', 'รัน optimize:clear')"
-                            class="maint-btn maint-btn--secondary flex-1 min-w-[8rem]">
+                            class="btn btn-secondary flex-1 min-w-[8rem]">
                         <i class="fas fa-broom"></i>
                         optimize:clear
                     </button>
@@ -57,13 +42,13 @@
                 title="Queue"
                 description="ให้ worker โหลดโค้ดใหม่หลัง deploy"
                 icon="fa-list-check"
-                icon-bg="bg-blue-100"
-                icon-color="text-blue-600"
+                icon-bg="bg-gray-100"
+                icon-color="text-gray-600"
                 compact
             >
                 <button type="button"
                         onclick="postAction('{{ route('settings.maintenance.queue-restart') }}', 'Restart Queue', 'สั่ง queue:restart')"
-                        class="maint-btn maint-btn--secondary w-full">
+                        class="btn btn-secondary w-full">
                     <i class="fas fa-rotate"></i>
                     queue:restart
                 </button>
@@ -116,12 +101,12 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <button type="submit" class="maint-btn maint-btn--dark">
+                            <button type="submit" class="btn btn-primary">
                                 <i class="fas fa-save"></i>
                                 บันทึก
                             </button>
                             <button type="button" onclick="pruneDatabaseCacheStale()"
-                                    class="maint-btn maint-btn--success {{ $cacheExpired === 0 ? 'opacity-60' : '' }}"
+                                    class="btn btn-secondary {{ $cacheExpired === 0 ? 'opacity-60' : '' }}"
                                     @if($cacheExpired === 0) title="ไม่มีแถวหมดอายุ" @endif>
                                 <i class="fas fa-filter-circle-xmark"></i>
                                 ล้างหมดอายุ
@@ -149,18 +134,18 @@
             title="Archive ธุรกรรม"
             description="ย้ายรายการที่เสร็จสิ้นและเก่ากว่าช่วงที่เลือกไปตารางคลัง — รายงานยังรวมข้อมูลได้"
             icon="fa-box-archive"
-            icon-bg="bg-indigo-100"
-            icon-color="text-indigo-600"
+            icon-bg="bg-gray-100"
+            icon-color="text-gray-600"
         >
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 @foreach([
-                    '3_months' => ['label' => '3 เดือน', 'count' => $ac['3_months'] ?? 0, 'tone' => 'indigo'],
-                    '6_months' => ['label' => '6 เดือน', 'count' => $ac['6_months'] ?? 0, 'tone' => 'purple'],
-                    '1_year' => ['label' => '1 ปี', 'count' => $ac['1_year'] ?? 0, 'tone' => 'blue'],
-                    '2_years' => ['label' => '2 ปี', 'count' => $ac['2_years'] ?? 0, 'tone' => 'emerald'],
+                    '3_months' => ['label' => '3 เดือน', 'count' => $ac['3_months'] ?? 0],
+                    '6_months' => ['label' => '6 เดือน', 'count' => $ac['6_months'] ?? 0],
+                    '1_year' => ['label' => '1 ปี', 'count' => $ac['1_year'] ?? 0],
+                    '2_years' => ['label' => '2 ปี', 'count' => $ac['2_years'] ?? 0],
                 ] as $preset => $meta)
                     <button type="button" onclick="archivePreset('{{ $preset }}')"
-                            class="maint-archive-card maint-archive-card--{{ $meta['tone'] }}">
+                            class="maint-archive-card">
                         <span class="maint-archive-card__label">เก่ากว่า {{ $meta['label'] }}</span>
                         <span class="maint-archive-card__count">{{ number_format($meta['count']) }} รายการ</span>
                         <i class="fas fa-chevron-right maint-archive-card__icon"></i>
@@ -168,33 +153,31 @@
                 @endforeach
             </div>
         </x-settings.maintenance-section>
-    </div>
 </div>
 
 @push('styles')
 <style>
-.maint-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    padding: 0.5rem 0.875rem;
+.maint-archive-card__label {
+    display: block;
     font-size: 0.8125rem;
-    font-weight: 500;
-    border-radius: 0.5rem;
-    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-    white-space: nowrap;
+    font-weight: 600;
+    color: rgb(24 33 38);
 }
-.maint-btn--primary { background-color: rgb(124 58 237); color: #fff; }
-.maint-btn--primary:hover { background-color: rgb(109 40 217); }
-.maint-btn--secondary { background: #fff; color: rgb(55 65 81); border: 1px solid rgb(209 213 219); }
-.maint-btn--secondary:hover { background: rgb(249 250 251); }
-.maint-btn--dark { background: rgb(51 65 85); color: #fff; }
-.maint-btn--dark:hover { background: rgb(30 41 59); }
-.maint-btn--success { background: #fff; color: rgb(5 150 105); border: 1px solid rgb(167 243 208); }
-.maint-btn--success:hover { background: rgb(236 253 245); }
-.maint-btn--danger { background: #fff; color: rgb(220 38 38); border: 1px solid rgb(254 202 202); }
-.maint-btn--danger:hover { background: rgb(254 242 242); }
+.maint-archive-card__count {
+    display: block;
+    font-size: 0.6875rem;
+    color: rgb(107 122 130);
+    margin-top: 0.125rem;
+    font-variant-numeric: tabular-nums;
+}
+.maint-archive-card__icon {
+    position: absolute;
+    right: 0.625rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.625rem;
+    color: rgb(148 163 172);
+}
 .maint-stat--inline {
     display: inline-flex;
     align-items: baseline;
@@ -221,38 +204,15 @@
     position: relative;
     text-align: left;
     padding: 0.75rem 2rem 0.75rem 0.875rem;
-    border-radius: 0.625rem;
-    border: 1px solid transparent;
-    transition: transform 0.15s, box-shadow 0.15s;
+    border-radius: 0.5rem;
+    border: 1px solid rgb(228 231 233);
+    background: #fff;
+    transition: border-color 0.15s, background-color 0.15s;
 }
 .maint-archive-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+    border-color: rgb(30 136 229);
+    background: rgb(245 250 253);
 }
-.maint-archive-card__label {
-    display: block;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #fff;
-}
-.maint-archive-card__count {
-    display: block;
-    font-size: 0.6875rem;
-    color: rgb(255 255 255 / 0.85);
-    margin-top: 0.125rem;
-}
-.maint-archive-card__icon {
-    position: absolute;
-    right: 0.625rem;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 0.625rem;
-    color: rgb(255 255 255 / 0.55);
-}
-.maint-archive-card--indigo { background: linear-gradient(135deg, rgb(79 70 229), rgb(99 102 241)); }
-.maint-archive-card--purple { background: linear-gradient(135deg, rgb(126 34 206), rgb(147 51 234)); }
-.maint-archive-card--blue { background: linear-gradient(135deg, rgb(37 99 235), rgb(59 130 246)); }
-.maint-archive-card--emerald { background: linear-gradient(135deg, rgb(5 150 105), rgb(16 185 129)); }
 </style>
 @endpush
 
@@ -284,7 +244,7 @@ function postAction(url, title, text, body) {
         showCancelButton: true,
         confirmButtonText: 'ดำเนินการ',
         cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#7c3aed',
+        confirmButtonColor: '#1e88e5',
         showLoaderOnConfirm: true,
         allowOutsideClick: () => !Swal.isLoading(),
         preConfirm: async () => {
@@ -496,4 +456,3 @@ async function archivePreset(preset) {
 }
 </x-csp-script>
 @endpush
-</x-layouts.app>

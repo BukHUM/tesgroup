@@ -443,20 +443,12 @@
                     <span class="sidebar-text">Audit Log</span>
                 </a>
                 @endif
-                @if($navUser->hasAnyWebPermission(['maintenance', 'settings']))
+                @if($navUser->hasAnyWebPermission(['maintenance', 'scripts', 'settings']))
                 <a href="{{ route('settings.maintenance') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.maintenance*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="ล้าง cache, queue และ archive">
-                    <i class="fas fa-tools {{ request()->routeIs('settings.maintenance*') ? '' : 'text-orange-500' }}"></i>
-                    <span class="sidebar-text">บำรุงรักษา</span>
-                </a>
-                @endif
-                @if($navUser->hasAnyWebPermission(['scripts', 'settings']))
-                <a href="{{ route('settings.scripts.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.scripts*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="รันสคริปต์ CLI (dry-run ก่อนเสมอ)">
-                    <i class="fas fa-terminal {{ request()->routeIs('settings.scripts*') ? '' : 'text-indigo-500' }}"></i>
-                    <span class="sidebar-text">เครื่องมือสคริปต์</span>
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.maintenance', 'settings.scripts*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="ล้าง cache, queue, archive และรันสคริปต์ดูแลระบบ">
+                    <i class="fas fa-tools {{ request()->routeIs('settings.maintenance', 'settings.scripts*') ? '' : 'text-orange-500' }}"></i>
+                    <span class="sidebar-text">บำรุงรักษาและสคริปต์</span>
                 </a>
                 @endif
             </div>

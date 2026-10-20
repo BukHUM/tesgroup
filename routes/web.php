@@ -460,8 +460,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/mobile', [SettingsMobileController::class, 'update'])->name('settings.mobile.update');
     });
 
+    // หน้า "บำรุงรักษาและสคริปต์" — หน้าเดียว 2 แท็บ กรองแท็บตามสิทธิ์ใน controller
+    Route::middleware(['web.permission.any:maintenance,scripts,settings'])->group(function () {
+        Route::get('/settings/maintenance', [SettingsController::class, 'systemTools'])->name('settings.maintenance');
+    });
+
     Route::middleware(['web.permission.any:maintenance,settings'])->group(function () {
-        Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
         Route::post('/settings/clear-cache', [SettingsController::class, 'clearCache'])->name('settings.clear-cache');
         Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
         Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');
@@ -474,7 +478,8 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission.any:scripts,settings'])->group(function () {
-        Route::get('/settings/scripts', [SettingsScriptController::class, 'index'])->name('settings.scripts.index');
+        // URL เก่า — รายการสคริปต์ย้ายไปเป็นแท็บในหน้า "บำรุงรักษาและสคริปต์" แล้ว
+        Route::get('/settings/scripts', fn () => redirect()->route('settings.maintenance', ['tab' => 'scripts']))->name('settings.scripts.index');
         Route::get('/settings/scripts/{slug}', [SettingsScriptController::class, 'show'])->name('settings.scripts.show');
         Route::post('/settings/scripts/{slug}/run', [SettingsScriptController::class, 'run'])->name('settings.scripts.run');
         Route::post('/settings/scripts/fill-hospital-coordinates/init', [SettingsScriptController::class, 'fillHospitalCoordinatesInit'])->name('settings.scripts.fill-hospital-coordinates.init');

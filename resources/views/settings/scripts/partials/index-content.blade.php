@@ -1,53 +1,18 @@
-<x-layouts.app title="เครื่องมือสคริปต์ - TES Group">
 @php
-    $accentMap = [
-        'teal' => [
-            'chip' => 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 data-[active=true]:bg-teal-600 data-[active=true]:border-teal-600 data-[active=true]:text-white',
-            'icon' => 'bg-teal-100 text-teal-700',
-            'bar' => 'bg-teal-500',
-            'btn' => 'bg-teal-600 hover:bg-teal-700',
-        ],
-        'sky' => [
-            'chip' => 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 data-[active=true]:bg-sky-600 data-[active=true]:border-sky-600 data-[active=true]:text-white',
-            'icon' => 'bg-sky-100 text-sky-700',
-            'bar' => 'bg-sky-500',
-            'btn' => 'bg-sky-600 hover:bg-sky-700',
-        ],
-        'indigo' => [
-            'chip' => 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 data-[active=true]:bg-indigo-600 data-[active=true]:border-indigo-600 data-[active=true]:text-white',
-            'icon' => 'bg-indigo-100 text-indigo-700',
-            'bar' => 'bg-indigo-500',
-            'btn' => 'bg-indigo-600 hover:bg-indigo-700',
-        ],
-        'violet' => [
-            'chip' => 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 data-[active=true]:bg-violet-600 data-[active=true]:border-violet-600 data-[active=true]:text-white',
-            'icon' => 'bg-violet-100 text-violet-700',
-            'bar' => 'bg-violet-500',
-            'btn' => 'bg-violet-600 hover:bg-violet-700',
-        ],
-        'rose' => [
-            'chip' => 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 data-[active=true]:bg-rose-600 data-[active=true]:border-rose-600 data-[active=true]:text-white',
-            'icon' => 'bg-rose-100 text-rose-700',
-            'bar' => 'bg-rose-500',
-            'btn' => 'bg-rose-600 hover:bg-rose-700',
-        ],
-        'slate' => [
-            'chip' => 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 data-[active=true]:bg-slate-700 data-[active=true]:border-slate-700 data-[active=true]:text-white',
-            'icon' => 'bg-slate-100 text-slate-700',
-            'bar' => 'bg-slate-500',
-            'btn' => 'bg-slate-700 hover:bg-slate-800',
-        ],
+    $brandAccent = [
+        'chip' => 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 data-[active=true]:bg-brand-600 data-[active=true]:border-brand-600 data-[active=true]:text-white',
+        'icon' => 'bg-brand-50 text-brand-700',
+        'bar' => 'bg-brand-600',
+        'btn' => 'bg-brand-600 hover:bg-brand-700',
     ];
+    $accentMap = array_fill_keys(['teal', 'sky', 'indigo', 'violet', 'rose', 'slate'], $brandAccent);
 
     $visibleGroups = collect($grouped)->filter(fn ($g) => count($g['scripts']) > 0);
     $totalScripts = $visibleGroups->sum(fn ($g) => count($g['scripts']));
 @endphp
 
-<div class="p-6" id="scriptsToolsPage">
-    <div class="tes-page-header mb-4">
-        <h2 class="text-2xl font-bold text-gray-900 mb-2">เครื่องมือสคริปต์</h2>
-        <p class="text-gray-600">แยกตามประเภทงาน — ค้นหาหรือเลือกหมวดด้านล่าง แล้วเปิดเครื่องมือ (แนะนำ Dry run ก่อนทุกครั้ง)</p>
-    </div>
+<div id="scriptsToolsPage">
+    <p class="mb-4 text-sm text-gray-600">แยกตามประเภทงาน — ค้นหาหรือเลือกหมวดด้านล่าง แล้วเปิดเครื่องมือ (แนะนำ Dry run ก่อนทุกครั้ง)</p>
 
     <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
         <div class="flex gap-3">
@@ -60,14 +25,14 @@
     </div>
 
     @if($totalScripts > 0)
-        <div class="mb-6 sticky top-0 z-20 -mx-2 px-2 py-3 bg-gray-50/95 backdrop-blur-sm border-b border-gray-200/80">
+        <div class="mb-6 sticky top-0 z-20 -mx-2 px-2 py-3 bg-white border-b border-gray-200">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="relative flex-1 max-w-xl">
                     <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" aria-hidden="true"></i>
                     <input type="search"
                            id="scriptSearch"
                            placeholder="ค้นหาชื่อสคริปต์ คำสั่ง หรือคำอธิบาย…"
-                           class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:ring-primary-500"
+                           class="form-control pl-9"
                            autocomplete="off">
                 </div>
                 <p id="scriptFilterHint" class="text-xs text-gray-500 shrink-0">ทั้งหมด {{ $totalScripts }} เครื่องมือ</p>
@@ -75,7 +40,7 @@
 
             <div class="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="หมวดสคริปต์">
                 <button type="button"
-                        class="script-cat-chip inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors border-primary-200 bg-primary-50 text-primary-800 data-[active=true]:bg-primary-600 data-[active=true]:border-primary-600 data-[active=true]:text-white"
+                        class="script-cat-chip inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors border-gray-300 bg-white text-gray-700 data-[active=true]:bg-brand-600 data-[active=true]:border-brand-600 data-[active=true]:text-white"
                         data-group="all"
                         data-active="true"
                         aria-pressed="true">
@@ -267,4 +232,3 @@
 })();
 </x-csp-script>
 @endpush
-</x-layouts.app>

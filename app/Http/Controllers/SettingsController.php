@@ -13,8 +13,10 @@ use App\Services\DatabaseCacheRetentionService;
 use App\Services\LogAutoFeedbackTicketService;
 use App\Services\NotificationDispatcherService;
 use App\Services\TransactionArchiveService;
+use App\Support\ConsoleScriptRegistry;
 use App\Support\SecuritySettings;
 use App\Support\SecurityStatusReport;
+use App\Support\TabSelection;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -41,11 +43,41 @@ class SettingsController extends Controller
     }
 
     /**
-     * Display maintenance tools page.
+     * Unified system tools page: บำรุงรักษา + เครื่องมือสคริปต์ as tabs.
+     * Tabs are filtered by the user's permissions; data is loaded only for the open tab.
      */
-    public function maintenance(
+    public function systemTools(
+        Request $request,
         DatabaseCacheRetentionService $databaseCacheRetention,
     ) {
+        $user = $request->user();
+
+        $tabs = [];
+        if ($user->hasAnyWebPermission(['maintenance', 'settings'])) {
+            $tabs['maintenance'] = 'บำรุงรักษา';
+        }
+        if ($user->hasAnyWebPermission(['scripts', 'settings'])) {
+            $tabs['scripts'] = 'เครื่องมือสคริปต์';
+        }
+
+        $tab = TabSelection::resolve($tabs, $request->query('tab'));
+
+        $data = ['tabs' => $tabs, 'tab' => $tab];
+        if ($tab === 'maintenance') {
+            $data += $this->maintenanceViewData($databaseCacheRetention);
+        } elseif ($tab === 'scripts') {
+            $data['grouped'] = ConsoleScriptRegistry::grouped();
+        }
+
+        return view('settings.system-tools', $data);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function maintenanceViewData(
+        DatabaseCacheRetentionService $databaseCacheRetention,
+    ): array {
         $databaseCacheRetention->pruneIfDue();
 
         $archiveCandidates = [
@@ -66,14 +98,14 @@ class SettingsController extends Controller
             // หน้านี้ต้องแสดงปุ่มได้เสมอ แม้นับจำนวนล่วงหน้าจะล้มเหลว
         }
 
-        return view('settings.maintenance', [
+        return [
             'archiveCandidates' => $archiveCandidates,
             'cacheRetention' => $databaseCacheRetention,
             'cacheStats' => $databaseCacheRetention->stats(),
             'cacheAutoPruneEnabled' => $databaseCacheRetention->autoPruneEnabled(),
             'cacheAutoPruneIntervalHours' => $databaseCacheRetention->autoPruneIntervalHours(),
             'cacheAutoPruneIntervalOptions' => $databaseCacheRetention->allowedIntervalHours(),
-        ]);
+        ];
     }
 
     public function pruneDatabaseCache(DatabaseCacheRetentionService $databaseCacheRetention): JsonResponse

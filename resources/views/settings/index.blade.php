@@ -87,7 +87,7 @@
             </div>
             <h3 class="text-lg font-semibold text-gray-900 mb-2">เครื่องมือสคริปต์</h3>
             <p class="text-gray-600 text-sm mb-4">รันสคริปต์ดูแลระบบจากเว็บ (dry-run ก่อนลบจริง)</p>
-            <a href="{{ route('settings.scripts.index') }}" class="inline-flex items-center text-indigo-600 hover:text-indigo-700 font-medium">
+            <a href="{{ route('settings.maintenance', ['tab' => 'scripts']) }}" class="inline-flex items-center text-indigo-600 hover:text-indigo-700 font-medium">
                 เปิดเครื่องมือ
                 <i class="fas fa-arrow-right ml-2"></i>
             </a>

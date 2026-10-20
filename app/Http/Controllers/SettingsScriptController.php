@@ -23,13 +23,6 @@ use Symfony\Component\Console\Output\BufferedOutput;
 
 class SettingsScriptController extends Controller
 {
-    public function index()
-    {
-        return view('settings.scripts.index', [
-            'grouped' => ConsoleScriptRegistry::grouped(),
-        ]);
-    }
-
     public function show(string $slug)
     {
         $script = ConsoleScriptRegistry::findOrFail($slug);
