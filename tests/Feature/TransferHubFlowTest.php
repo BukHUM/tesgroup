@@ -22,6 +22,8 @@ use App\Services\TransactionWriteGuard;
 use App\Services\Transfer\TransferHubService;
 use App\Support\SchemaCache;
 use App\Support\TransactionDeliveryRules;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -355,8 +357,8 @@ final class TransferHubFlowTest extends TestCase
         $response->assertSee('น้ำหนักชั่ง (กก.)');
         $response->assertSee('สถานะล่าสุด');
         $response->assertDontSee('NON');
-        $response->assertSee('หัว HD-L-'.$suffix);
-        $response->assertSee('พ่วง TR-L-'.$suffix);
+        $response->assertSee('HD-L-'.$suffix);
+        $response->assertSee('TR-L-'.$suffix);
         $response->assertSee('Transfer Tester');
         $response->assertSee('โรงกำจัดปลายทางลิสต์ '.$suffix);
         $response->assertSee('50.00');
@@ -397,17 +399,328 @@ final class TransferHubFlowTest extends TestCase
         $response->assertSee('รายการขอยกเลิก');
         $response->assertDontSee('คิวศูนย์พัก/ขนถ่าย');
 
-        // แท็บรอส่งไปศูนย์กำจัดแสดงตารางพร้อมสถานะล่าสุด
+        // ปุ่มเพิ่มรายการส่งต่ออยู่บนหัวหน้าแทนปุ่มรายงานเดิม และลิงก์ไปหน้าเพิ่มแบบเต็มหน้า (ไม่มี modal)
+        $response->assertSee('เพิ่มรายการส่งต่อ');
+        $response->assertSee(route('transfer-hub.shipments.create'), false);
+        $response->assertDontSee('addTransferOpen');
+        $response->assertDontSee('รายงานขนถ่าย');
+
+        // แท็บรอส่งไปศูนย์กำจัดแสดงตารางพร้อมสถานะล่าสุด (ไม่มีปุ่มดูเที่ยวทั้งหมดซ้ำ)
         $shipmentsTab = $this->actingAs($user)->get(route('transfer-hub.yard', ['tab' => 'shipments']));
         $shipmentsTab->assertOk();
         $shipmentsTab->assertSee('สถานะล่าสุด');
-        $shipmentsTab->assertSee('ดูเที่ยวทั้งหมด');
+        $shipmentsTab->assertSee('เพิ่มรายการส่งต่อ');
+        $shipmentsTab->assertDontSee('ดูเที่ยวทั้งหมด');
+        $shipmentsTab->assertSee('รายงานขนถ่าย');
 
         // การส่งต่อทำจากคอลัมน์ดำเนินการท้ายแถว → modal เลือกพ่วง/หัว ทีมงาน และศูนย์พักในขั้นตอนเดียว
         $response->assertSee('ดำเนินการ');
         $response->assertSee('ส่งต่อรายการ');
         $response->assertSee('บันทึกส่งต่อ');
         $response->assertDontSee('สร้างเที่ยวส่งต่อ');
+    }
+
+    public function test_create_transfer_page_builds_shipment_with_destination_crew_and_multiple_items(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 50.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        [, $tx2] = $this->seedViaTransferTransaction(manifestKg: 30.0);
+        $service->receiveAtHub($tx2, (int) $user->id, (int) $hub->id);
+
+        // รายการของศูนย์พักอื่น (ต้องรวมเข้าเที่ยวเดียวกันไม่ได้)
+        [, $txOtherHub, $otherHub] = $this->seedViaTransferTransaction(manifestKg: 20.0);
+        $service->receiveAtHub($txOtherHub, (int) $user->id);
+
+        $role = Role::query()->create([
+            'name' => 'Xfer Add Item '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        // ปลายทางอยู่ภาค A; คนขับ/รถต้องผูกสายงานในภาค A เท่านั้น (ผูกภาค B จะบันทึกไม่ได้)
+        $suffix = Str::random(4);
+        $regionA = ParentZone::query()->create(['inactive' => 0, 'parent_id' => null, 'parent_zone_name' => 'ภาคปลายทาง '.$suffix]);
+        $routeA = ParentZone::query()->create(['inactive' => 0, 'parent_id' => $regionA->id, 'parent_zone_name' => 'สายปลายทาง '.$suffix]);
+        $regionB = ParentZone::query()->create(['inactive' => 0, 'parent_id' => null, 'parent_zone_name' => 'ภาคอื่น '.$suffix]);
+        $routeB = ParentZone::query()->create(['inactive' => 0, 'parent_id' => $regionB->id, 'parent_zone_name' => 'สายอื่น '.$suffix]);
+
+        $destination = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางเพิ่มหลายรายการ',
+            'full_name' => 'ปลายทางเพิ่มหลายรายการ',
+            'can_dispose' => true,
+            'parent_zone_id' => $regionA->id,
+        ]);
+
+        $driverOk = User::query()->create([
+            'uname' => 'xfer_driver_ok_'.Str::random(4),
+            'full_name' => 'คนขับภาคปลายทาง',
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+        $driverOk->workRoutes()->attach($routeA->id);
+        $driverWrong = User::query()->create([
+            'uname' => 'xfer_driver_no_'.Str::random(4),
+            'full_name' => 'คนขับภาคอื่น',
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+        $driverWrong->workRoutes()->attach($routeB->id);
+
+        $trailer = $this->ensureCar('TR-A-'.Str::random(3), VehicleKind::Trailer);
+        $trailer->parentZones()->attach($routeA->id);
+
+        // ปุ่มเพิ่มรายการส่งต่อพาไปหน้าเพิ่มแบบเต็มหน้า (ไม่มี modal และไม่มีช่องเลือกศูนย์พัก)
+        $yard = $this->actingAs($user)->get(route('transfer-hub.yard', ['tab' => 'shipments']));
+        $yard->assertOk();
+        $yard->assertSee('เพิ่มรายการส่งต่อ');
+        $yard->assertSee(route('transfer-hub.shipments.create'), false);
+        $yard->assertDontSee('addTransferOpen');
+
+        $createPage = $this->actingAs($user)->get(route('transfer-hub.shipments.create'));
+        $createPage->assertOk();
+        $createPage->assertSee('เพิ่มรายการส่งต่อ');
+        $createPage->assertSee('โรงกำจัดปลายทาง');
+        $createPage->assertSee('คนขับรถ (เจ้าหน้าที่ขนส่ง)');
+        $createPage->assertSee('ทะเบียนหัวรถ');
+        $createPage->assertSee('รายการที่รอส่งต่อ');
+        // เลือกทีมงานและรถแบบพิมพ์ค้นหาได้เหมือนฟอร์มเก็บขน และทะเบียนรถไม่มีวงเล็บชนิดรถ
+        $createPage->assertSee('ค้นหาชื่อคนขับ');
+        $createPage->assertSee('ค้นหาทะเบียนหัวรถ');
+        $createPage->assertSee('ค้นหาทะเบียนพ่วง');
+        $createPage->assertDontSee('(truck)');
+        $createPage->assertSee((string) $tx->ref_no);
+        $createPage->assertSee((string) $tx2->ref_no);
+        $createPage->assertDontSee('name="transfer_factory_id"', false);
+
+        // คนขับที่ผูกสายงานคนละภาคกับปลายทาง → บันทึกไม่ได้
+        $mismatch = $this->actingAs($user)->post(route('transfer-hub.shipments.create.store'), [
+            'destination_factory_id' => $destination->id,
+            'driver_id' => $driverWrong->id,
+            'trailer_car_id' => $trailer->id,
+            'transaction_ids' => [$tx->id],
+        ]);
+        $mismatch->assertRedirect();
+        $mismatch->assertSessionHas('error');
+        $this->assertSame(0, TransferShipment::query()->count());
+
+        // เลือกรายการคนละศูนย์พัก → บันทึกไม่ได้ (ศูนย์พักดึงจากรายการ ไม่ต้องเลือกเอง)
+        $mixedHubs = $this->actingAs($user)->post(route('transfer-hub.shipments.create.store'), [
+            'destination_factory_id' => $destination->id,
+            'driver_id' => $driverOk->id,
+            'trailer_car_id' => $trailer->id,
+            'transaction_ids' => [$tx->id, $txOtherHub->id],
+        ]);
+        $mixedHubs->assertRedirect();
+        $mixedHubs->assertSessionHas('error');
+        $this->assertSame(0, TransferShipment::query()->count());
+
+        // สร้างรายการส่งต่อหลายรายการในครั้งเดียว → ไปหน้ารายละเอียด TS ทันที
+        $create = $this->actingAs($user)->post(route('transfer-hub.shipments.create.store'), [
+            'destination_factory_id' => $destination->id,
+            'driver_id' => $driverOk->id,
+            'trailer_car_id' => $trailer->id,
+            'transaction_ids' => [$tx->id, $tx2->id],
+        ]);
+        $shipment = TransferShipment::query()->latest('id')->first();
+        $this->assertNotNull($shipment);
+        $create->assertRedirect(route('transfer-hub.shipments.show', $shipment));
+        $create->assertSessionHas('success');
+        $this->assertSame(TransferShipmentStatus::Draft, $shipment->status);
+        $this->assertMatchesRegularExpression('/^TS-\d{10}$/', (string) $shipment->trip_label);
+        // ศูนย์พักมาจากรายการที่เลือก (ศูนย์เดียวกับรายการเก็บขน), ไม่ได้มาจากฟอร์ม
+        $this->assertSame((int) $hub->id, (int) $shipment->transfer_factory_id);
+        $this->assertSame((int) $destination->id, (int) $shipment->destination_factory_id);
+        $this->assertSame((int) $trailer->id, (int) $shipment->trailer_car_id);
+        $this->assertSame((int) $driverOk->id, (int) $shipment->driver_id);
+        $this->assertSame(2, TransferLoad::query()->where('transfer_shipment_id', $shipment->id)->count());
+        $this->assertSame(80.0, (float) $shipment->fresh()->manifest_total_kg);
+        $this->assertSame((int) $destination->id, (int) $tx->fresh()->factory_id);
+        $this->assertSame((int) $destination->id, (int) $tx2->fresh()->factory_id);
+
+        // หน้ารายละเอียดยังแก้ข้อมูลเที่ยวและเพิ่มรายการภายหลังได้
+        $show = $this->actingAs($user)->get(route('transfer-hub.shipments.show', $shipment));
+        $show->assertOk();
+        $show->assertSee('รายการ '.$shipment->trip_label);
+        $show->assertSee('ข้อมูลรายการส่งต่อ');
+        $show->assertSee('เพิ่มรายการในเที่ยว');
+
+        // ถ่ายขึ้นครบแล้วต้องออกจากคิวรอขึ้นรถ
+        $backlog = $this->actingAs($user)->get(route('transfer-hub.yard'));
+        $backlog->assertOk();
+        $backlog->assertDontSee((string) $tx->ref_no);
+        $backlog->assertDontSee((string) $tx2->ref_no);
+
+        // เที่ยวที่ยังไม่เลือกพ่วง/หัวรถ ต้องเพิ่มรายการภายหลังไม่ได้
+        [, $tx3] = $this->seedViaTransferTransaction(manifestKg: 20.0);
+        $service->receiveAtHub($tx3, (int) $user->id, (int) $hub->id);
+        $emptyShipment = TransferShipment::query()->create([
+            'trip_label' => $service->nextRefNo(),
+            'shipment_date' => now()->toDateString(),
+            'transfer_factory_id' => $hub->id,
+            'status' => TransferShipmentStatus::Draft,
+            'created_by' => $user->id,
+            'update_by' => $user->id,
+            'inactive' => 0,
+        ]);
+        $blocked = $this->actingAs($user)->post(route('transfer-hub.shipments.items.store', $emptyShipment), [
+            'transaction_ids' => [$tx3->id],
+        ]);
+        $blocked->assertRedirect();
+        $blocked->assertSessionHas('error');
+        $this->assertSame(0, TransferLoad::query()->where('transaction_id', $tx3->id)->count());
+    }
+
+    public function test_create_transfer_page_scopes_backlog_to_officer_work_routes_except_admin(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        $service = app(TransferHubService::class);
+        $suffix = Str::random(4);
+        $regionA = ParentZone::query()->create(['inactive' => 0, 'parent_id' => null, 'parent_zone_name' => 'ภาคสายงาน '.$suffix]);
+        $routeA = ParentZone::query()->create(['inactive' => 0, 'parent_id' => $regionA->id, 'parent_zone_name' => 'สายงานของฉัน '.$suffix]);
+        $regionB = ParentZone::query()->create(['inactive' => 0, 'parent_id' => null, 'parent_zone_name' => 'ภาคอีกสาย '.$suffix]);
+        $routeB = ParentZone::query()->create(['inactive' => 0, 'parent_id' => $regionB->id, 'parent_zone_name' => 'สายงานคนอื่น '.$suffix]);
+
+        // รายการรอส่งต่อศูนย์พักเดียวกัน แต่คนละสายงาน
+        [$seedUser, $txIn, $hub] = $this->seedViaTransferTransaction(manifestKg: 40.0);
+        $service->receiveAtHub($txIn, (int) $seedUser->id);
+        $txIn->route_parent_zone_id = $routeA->id;
+        $txIn->save();
+
+        [, $txOut] = $this->seedViaTransferTransaction(manifestKg: 25.0);
+        $service->receiveAtHub($txOut, (int) $seedUser->id, (int) $hub->id);
+        $txOut->route_parent_zone_id = $routeB->id;
+        $txOut->save();
+
+        $makeRole = fn (string $name) => Role::query()->create([
+            'name' => $name,
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $makeUser = function (string $uname) {
+            return User::query()->create([
+                'uname' => $uname.'_'.Str::random(4),
+                'full_name' => 'เจ้าหน้าที่ '.$uname,
+                'email' => Str::random(8).'@example.com',
+                'password' => bcrypt('password'),
+                'inactive' => 0,
+            ]);
+        };
+
+        // เจ้าหน้าที่สายงาน A (ไม่ใช่ผู้ดูแลระบบ)
+        $officer = $makeUser('route_officer');
+        $officer->roles()->attach($makeRole('Xfer Route Officer '.Str::random(4))->id);
+        $officer->workRoutes()->attach($routeA->id);
+
+        // เห็นเฉพาะรายการสายงานของตัวเอง พร้อมข้อความบอกขอบเขต
+        $page = $this->actingAs($officer)->get(route('transfer-hub.shipments.create'));
+        $page->assertOk();
+        $page->assertSee((string) $txIn->ref_no);
+        $page->assertDontSee((string) $txOut->ref_no);
+        $page->assertSee('แสดงเฉพาะรายการใน');
+
+        // ปลายทาง/คนขับ/รถผูกสายงาน A เพื่อให้ขั้นต่อไปเหลือเฉพาะกฎสายงานของรายการเป็นตัวตัดสิน
+        $destination = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางสายงาน '.$suffix,
+            'full_name' => 'ปลายทางสายงาน '.$suffix,
+            'can_dispose' => true,
+            'parent_zone_id' => $regionA->id,
+        ]);
+        $driver = $makeUser('route_driver');
+        $driver->workRoutes()->attach($routeA->id);
+        $trailer = $this->ensureCar('TR-S-'.Str::random(3), VehicleKind::Trailer);
+        $trailer->parentZones()->attach($routeA->id);
+
+        // ส่งรายการนอกสายงาน (หรือผสมสายงาน) เข้ามาตรง ๆ ก็บันทึกไม่ได้
+        foreach ([[$txOut->id], [$txIn->id, $txOut->id]] as $ids) {
+            $denied = $this->actingAs($officer)->post(route('transfer-hub.shipments.create.store'), [
+                'destination_factory_id' => $destination->id,
+                'driver_id' => $driver->id,
+                'trailer_car_id' => $trailer->id,
+                'transaction_ids' => $ids,
+            ]);
+            $denied->assertRedirect();
+            $denied->assertSessionHas('error');
+            $this->assertSame(0, TransferShipment::query()->count());
+        }
+
+        // เลือกเฉพาะรายการในสายงานของตัวเอง → สร้างได้ตามปกติ
+        $allowed = $this->actingAs($officer)->post(route('transfer-hub.shipments.create.store'), [
+            'destination_factory_id' => $destination->id,
+            'driver_id' => $driver->id,
+            'trailer_car_id' => $trailer->id,
+            'transaction_ids' => [$txIn->id],
+        ]);
+        $allowed->assertSessionHas('success');
+        $this->assertSame(1, TransferShipment::query()->count());
+
+        // Super Admin (Admin) ผูกสายงาน A เหมือนกัน แต่ยังเห็นทุกรายการตามกฎเดิม
+        $admin = $makeUser('route_admin');
+        $admin->roles()->attach($makeRole('Admin')->id);
+        $admin->workRoutes()->attach($routeA->id);
+
+        $adminPage = $this->actingAs($admin)->get(route('transfer-hub.shipments.create'));
+        $adminPage->assertOk();
+        $adminPage->assertSee((string) $txOut->ref_no);
+        $adminPage->assertDontSee('แสดงเฉพาะรายการใน');
+    }
+
+    public function test_seed_demo_command_spreads_pending_transactions_across_hospitals_and_hubs(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        Storage::fake('local');
+
+        $transactions = collect();
+        for ($i = 0; $i < 4; $i++) {
+            [, $tx] = $this->seedViaTransferTransaction();
+            $tx->delivery_mode = 'direct';
+            $tx->transfer_factory_id = null;
+            $tx->save();
+            $transactions->push($tx->fresh());
+        }
+
+        $exitCode = Artisan::call('transfer-hub:seed-demo', [
+            '--execute' => true,
+            '--count' => 4,
+            '--hub-count' => 2,
+            '--per-hospital' => 1,
+        ]);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('ผลการสุ่ม: 4 รายการ จาก 4 โรงพยาบาล กระจายไป 2 ศูนย์พัก', Artisan::output());
+        Storage::disk('local')->assertExists('transfer-hub-demo-backup.json');
+
+        $seeded = $transactions->map(fn (Transaction $tx) => $tx->fresh());
+        $this->assertTrue($seeded->every(fn (Transaction $tx) => $tx->isViaTransfer() && $tx->hub_received_at !== null));
+        $this->assertSame(4, $seeded->pluck('hospital_id')->unique()->count());
+        $this->assertSame(2, $seeded->pluck('transfer_factory_id')->unique()->count());
+
+        $undoExitCode = Artisan::call('transfer-hub:seed-demo', ['--undo' => true]);
+        $this->assertSame(0, $undoExitCode);
+        $restored = $transactions->map(fn (Transaction $tx) => $tx->fresh());
+        $this->assertTrue($restored->every(
+            fn (Transaction $tx) => $tx->delivery_mode === 'direct'
+                && $tx->transfer_factory_id === null
+                && $tx->hub_received_at === null
+        ));
     }
 
     public function test_forward_from_backlog_syncs_hub_creates_trip_and_joins_existing_draft(): void

@@ -12,7 +12,9 @@ use App\Models\Transaction;
 use App\Models\TransferLoad;
 use App\Models\TransferShipment;
 use App\Models\TransferShipmentItem;
+use App\Models\User;
 use App\Services\TransactionCollectionStatusService;
+use App\Support\FactoryRouteScope;
 use App\Support\TransferShipmentRefNo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -337,8 +339,8 @@ final class TransferHubService
         $head = 0.0;
         $trailer = 0.0;
         foreach ($loads as $load) {
-            $kind = (string) ($load->loadedOntoCar?->vehicle_kind ?? VehicleKind::Truck->value);
-            if ($kind === VehicleKind::Head10w->value) {
+            $kind = VehicleKind::tryFromValue($load->loadedOntoCar?->vehicle_kind) ?? VehicleKind::Truck;
+            if ($kind->countsAsHead()) {
                 $head += (float) $load->weight_kg;
             } else {
                 $trailer += (float) $load->weight_kg;
@@ -405,8 +407,8 @@ final class TransferHubService
             $manifestHead = 0.0;
             $manifestTrailer = 0.0;
             foreach ($loads as $load) {
-                $kind = (string) ($load->loadedOntoCar?->vehicle_kind ?? VehicleKind::Truck->value);
-                if ($kind === VehicleKind::Head10w->value) {
+                $kind = VehicleKind::tryFromValue($load->loadedOntoCar?->vehicle_kind) ?? VehicleKind::Truck;
+                if ($kind->countsAsHead()) {
                     $manifestHead += (float) $load->weight_kg;
                 } else {
                     $manifestTrailer += (float) $load->weight_kg;
@@ -457,6 +459,260 @@ final class TransferHubService
                 'shipment' => $shipment->fresh(['loads', 'headCar', 'trailerCar', 'destinationFactory']),
             ];
         });
+    }
+
+    /**
+     * สร้างรายการส่งต่อจากหน้า "เพิ่มรายการส่งต่อ" ในครั้งเดียว: เลือกโรงกำจัดปลายทาง
+     * คนขับ หัวรถ/พ่วง และรายการที่รอส่งต่อหลายรายการ — ศูนย์พักไม่ต้องเลือก
+     * เพราะรายการที่รอส่งต่ออยู่ที่ศูนย์พักตามที่ตั้งไว้ตั้งแต่รายการเก็บขนแล้ว
+     * (หนึ่งรายการส่งต่อออกเดินทางจากศูนย์พักเดียว รายการที่เลือกจึงต้องอยู่ศูนย์เดียวกัน)
+     *
+     * @param  array{destination_factory_id?: mixed, driver_id?: mixed, head_car_id?: mixed, trailer_car_id?: mixed, shipment_date?: ?string, note?: ?string, transaction_ids?: mixed}  $data
+     * @return array{ok: bool, message: string, shipment?: TransferShipment}
+     */
+    public function createShipmentWithItems(array $data, int $actorId): array
+    {
+        $destinationId = (int) ($data['destination_factory_id'] ?? 0);
+        $driverId = (int) ($data['driver_id'] ?? 0);
+        $headCarId = ! empty($data['head_car_id']) ? (int) $data['head_car_id'] : null;
+        $trailerCarId = ! empty($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : null;
+        $transactionIds = array_values(array_unique(array_map('intval', (array) ($data['transaction_ids'] ?? []))));
+
+        if ($destinationId <= 0) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกโรงกำจัดปลายทาง'];
+        }
+        $destination = Factory::query()->active()->with('regions')->find($destinationId);
+        if (! $destination || $destination->can_dispose === false) {
+            return ['ok' => false, 'message' => 'โรงกำจัดปลายทางไม่ถูกต้อง'];
+        }
+
+        if ($driverId <= 0) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกคนขับรถ (เจ้าหน้าที่ขนส่ง)'];
+        }
+        $driver = User::query()->active()->with('workRoutes:id')->find($driverId);
+        if (! $driver) {
+            return ['ok' => false, 'message' => 'ไม่พบคนขับรถที่เลือก'];
+        }
+
+        if (! $headCarId && ! $trailerCarId) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกทะเบียนหัวรถหรือพ่วงที่จะขนไปปลายทาง'];
+        }
+
+        $cars = [];
+        foreach (['ทะเบียนหัวรถ' => $headCarId, 'พ่วง' => $trailerCarId] as $label => $carId) {
+            if (! $carId) {
+                continue;
+            }
+            $car = Car::query()->active()->excludingSentinel()->with('parentZones:id')->find($carId);
+            if (! $car) {
+                return ['ok' => false, 'message' => 'ไม่พบ'.$label.'ที่เลือก'];
+            }
+            $cars[$label] = $car;
+        }
+
+        // คนขับและรถต้องผูกสายงานในภูมิภาคเดียวกับโรงกำจัดปลายทาง
+        $routeIds = FactoryRouteScope::routeIdsForFactory($destination);
+        if (! FactoryRouteScope::userMatches($routeIds, $driver)) {
+            return ['ok' => false, 'message' => 'คนขับรถที่เลือกไม่ได้ผูกสายงานในภูมิภาคของโรงกำจัดปลายทางนี้'];
+        }
+        foreach ($cars as $label => $car) {
+            if (! FactoryRouteScope::carMatches($routeIds, $car)) {
+                return ['ok' => false, 'message' => $label.'ที่เลือกไม่ได้ผูกสายงานในภูมิภาคของโรงกำจัดปลายทางนี้'];
+            }
+        }
+
+        if ($transactionIds === []) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกรายการที่ต้องการส่งต่อ'];
+        }
+
+        $transactions = Transaction::query()
+            ->whereIn('id', $transactionIds)
+            ->where('inactive', 0)
+            ->where('delivery_mode', 'via_transfer')
+            ->whereNotNull('hub_received_at')
+            ->whereNull('completed_at')
+            ->get(['id', 'transfer_factory_id']);
+        if ($transactions->count() !== count($transactionIds)) {
+            return ['ok' => false, 'message' => 'บางรายการไม่อยู่ในคิวรอส่งต่อแล้ว'];
+        }
+
+        $hubIds = $transactions->pluck('transfer_factory_id')->map(fn ($id) => (int) $id)->unique()->values();
+        if ($hubIds->count() !== 1 || $hubIds->first() <= 0) {
+            return ['ok' => false, 'message' => 'รายการที่เลือกอยู่คนละศูนย์พัก — หนึ่งรายการส่งต่อออกเดินทางจากศูนย์พักเดียว กรุณาเลือกรายการจากศูนย์พักเดียวกัน'];
+        }
+        $hubId = (int) $hubIds->first();
+
+        try {
+            return DB::transaction(function () use ($data, $actorId, $destinationId, $driverId, $headCarId, $trailerCarId, $transactionIds, $hubId) {
+                $label = $this->nextRefNo();
+                $shipment = TransferShipment::query()->create([
+                    'trip_label' => $label,
+                    'shipment_date' => ! empty($data['shipment_date']) ? $data['shipment_date'] : now()->toDateString(),
+                    'transfer_factory_id' => $hubId,
+                    'destination_factory_id' => $destinationId,
+                    'head_car_id' => $headCarId,
+                    'trailer_car_id' => $trailerCarId,
+                    'driver_id' => $driverId,
+                    'manifest_head_kg' => 0,
+                    'manifest_trailer_kg' => 0,
+                    'manifest_total_kg' => 0,
+                    'status' => TransferShipmentStatus::Draft,
+                    'note' => $data['note'] ?? null,
+                    'created_by' => $actorId,
+                    'update_by' => $actorId,
+                    'inactive' => 0,
+                ]);
+
+                $result = $this->attachBacklogTransactions(
+                    $shipment,
+                    $transactionIds,
+                    $actorId,
+                    (int) ($trailerCarId ?: $headCarId),
+                );
+                if (! ($result['ok'] ?? false)) {
+                    throw new \RuntimeException($result['message']);
+                }
+
+                return [
+                    'ok' => true,
+                    'message' => 'สร้างรายการส่งต่อ '.$label.' แล้ว',
+                    'shipment' => $shipment->fresh(),
+                ];
+            });
+        } catch (\RuntimeException $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * เพิ่มรายการเก็บขนจากคิวรอขึ้นรถหลายรายการเข้าเที่ยวร่างในครั้งเดียว
+     * รายการที่ยังไม่มีโหลด จะถ่ายขึ้นพ่วง (หรือหัวรถถ้าไม่เลือกพ่วง) ตามน้ำหนัก Manifest คงเหลือ
+     *
+     * @param  list<int>  $transactionIds
+     * @return array{ok: bool, message: string, shipment?: TransferShipment, added?: int}
+     */
+    public function addBacklogTransactionsToShipment(TransferShipment $shipment, array $transactionIds, int $actorId): array
+    {
+        if ($shipment->status !== TransferShipmentStatus::Draft) {
+            return ['ok' => false, 'message' => 'เพิ่มรายการได้เฉพาะรายการส่งต่อที่ยังเป็นร่าง'];
+        }
+
+        $transactionIds = array_values(array_unique(array_map('intval', $transactionIds)));
+        if ($transactionIds === []) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกรายการที่ต้องการเพิ่ม'];
+        }
+
+        $loadedOntoCarId = (int) ($shipment->trailer_car_id ?: $shipment->head_car_id ?: 0);
+
+        return DB::transaction(fn () => $this->attachBacklogTransactions($shipment, $transactionIds, $actorId, $loadedOntoCarId));
+    }
+
+    /**
+     * ผูกรายการรอขึ้นรถของศูนย์พักเดียวกับเที่ยวเข้าเที่ยว (ผู้เรียกต้องอยู่ใน transaction แล้ว)
+     *
+     * @param  list<int>  $transactionIds
+     * @return array{ok: bool, message: string, shipment?: TransferShipment, added?: int}
+     */
+    private function attachBacklogTransactions(TransferShipment $shipment, array $transactionIds, int $actorId, int $loadedOntoCarId): array
+    {
+        $transactions = Transaction::query()
+            ->whereIn('id', $transactionIds)
+            ->where('inactive', 0)
+            ->where('delivery_mode', 'via_transfer')
+            ->whereNotNull('hub_received_at')
+            ->whereNull('completed_at')
+            ->where('transfer_factory_id', (int) $shipment->transfer_factory_id)
+            ->with(['transferLoads' => fn ($query) => $query->active()->unassigned()->orderBy('id')])
+            ->get();
+
+        if ($transactions->count() !== count($transactionIds)) {
+            return ['ok' => false, 'message' => 'บางรายการไม่อยู่ในคิวรอขึ้นรถของศูนย์พักนี้แล้ว'];
+        }
+
+        // เจ้าหน้าที่เพิ่มรายการได้เฉพาะสายงานของตัวเอง (Super Admin เห็น/ทำได้ทุกสายตามกฎเดิม)
+        $scopeError = $this->actorRouteScopeError($transactions->all(), $actorId);
+        if ($scopeError !== null) {
+            return ['ok' => false, 'message' => $scopeError];
+        }
+
+        $added = 0;
+        foreach ($transactions as $tx) {
+            $pendingLoads = $tx->transferLoads;
+            if ($pendingLoads->isEmpty()) {
+                if ($loadedOntoCarId <= 0) {
+                    return ['ok' => false, 'message' => 'กรุณาเลือกพ่วงหรือหัวรถก่อนเพิ่มรายการ'];
+                }
+
+                $remainingKg = $this->remainingManifestKg($tx);
+                if ($remainingKg <= 0) {
+                    return ['ok' => false, 'message' => 'รายการ '.$tx->ref_no.' ไม่มีน้ำหนัก Manifest คงเหลือให้ถ่ายขึ้นรถ'];
+                }
+
+                $pendingLoads = collect([TransferLoad::query()->create([
+                    'transaction_id' => (int) $tx->id,
+                    'loaded_onto_car_id' => $loadedOntoCarId,
+                    'weight_kg' => $remainingKg,
+                    'loaded_at' => now(),
+                    'loaded_by' => $actorId,
+                    'transfer_factory_id' => (int) $shipment->transfer_factory_id,
+                    'inactive' => 0,
+                ])]);
+            }
+
+            foreach ($pendingLoads as $load) {
+                TransferShipmentItem::query()->create([
+                    'transfer_shipment_id' => $shipment->id,
+                    'transfer_load_id' => $load->id,
+                    'weight_kg_snapshot' => $load->weight_kg,
+                ]);
+                $load->transfer_shipment_id = $shipment->id;
+                $load->save();
+            }
+
+            if ($shipment->destination_factory_id && ! $tx->factory_id) {
+                $tx->factory_id = (int) $shipment->destination_factory_id;
+                $tx->save();
+            }
+            $added++;
+        }
+
+        $shipment->update_by = $actorId;
+        $shipment->save();
+        $this->recalcShipmentManifest($shipment->fresh());
+
+        return [
+            'ok' => true,
+            'message' => 'เพิ่ม '.$added.' รายการเข้า '.$shipment->trip_label.' แล้ว',
+            'shipment' => $shipment->fresh(),
+            'added' => $added,
+        ];
+    }
+
+    /**
+     * กฎการมองเห็นตามสายงานแบบเดียวกับหน้ารายการเก็บขน: Admin / System Admin ทำได้ทุกสาย
+     * ผู้ใช้ที่ยังไม่ถูกผูกสายงานไม่จำกัดเพิ่ม ส่วนผู้ใช้ที่ผูกสายงานแล้วแตะรายการนอกสายไม่ได้
+     *
+     * @param  list<Transaction>  $transactions
+     */
+    private function actorRouteScopeError(array $transactions, int $actorId): ?string
+    {
+        $actor = User::query()->with(['workRoutes:id', 'activeRoles'])->find($actorId);
+        if (! $actor || $actor->isAdmin()) {
+            return null;
+        }
+
+        $routeIds = $actor->workRouteIds();
+        if ($routeIds === []) {
+            return null;
+        }
+
+        foreach ($transactions as $tx) {
+            if (! in_array((int) $tx->route_parent_zone_id, $routeIds, true)) {
+                return 'บางรายการไม่ได้อยู่ในสายงานของคุณ — เลือกได้เฉพาะรายการในสายงานที่ดูแลเท่านั้น';
+            }
+        }
+
+        return null;
     }
 
     /** รหัสรายการเที่ยวถัดไปรูปแบบเดียวกับรายการเก็บขน: TS-yymmddxxxx (ลำดับรายวัน) */

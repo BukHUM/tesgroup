@@ -95,6 +95,17 @@
                 
                 <!-- Filter Options -->
                 <div class="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
+                    <!-- Vehicle Kind Filter -->
+                    <div class="w-full sm:w-auto">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทรถ</label>
+                        <select name="vehicle_kind" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            <option value="">ทุกประเภท</option>
+                            @foreach($vehicleKinds as $kind)
+                                <option value="{{ $kind->value }}" {{ request('vehicle_kind') === $kind->value ? 'selected' : '' }}>{{ $kind->label() }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <!-- Status Filter -->
                     <div class="w-full sm:w-auto">
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
@@ -136,7 +147,7 @@
             </div>
             
             <!-- Filter Status Indicator -->
-            @if(request()->hasAny(['search', 'status', 'factory']))
+            @if(request()->hasAny(['search', 'status', 'factory', 'vehicle_kind']))
                 <div class="mt-4 flex items-center text-sm text-primary-600">
                     <i class="fas fa-filter mr-1"></i>
                     <span>กรองข้อมูลแล้ว</span>
@@ -160,13 +171,15 @@
     @endif
 
     <!-- Vehicles Table -->
+    <form id="vehicle-bulk-kind-form" method="POST" action="{{ route('vehicles.bulk-vehicle-kind') }}">
+        @csrf
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
         <div class="p-6 border-b border-gray-200">
             <div class="flex justify-between items-center gap-3">
                 <h3 class="text-lg font-semibold text-gray-900">รายการรถเก็บขน</h3>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     @php
-                        $vehiclesListExportQuery = request()->only(['search', 'status', 'factory']);
+                        $vehiclesListExportQuery = request()->only(['search', 'status', 'factory', 'vehicle_kind']);
                     @endphp
                     <a href="{{ route('vehicles.export', $vehiclesListExportQuery) }}"
                        class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 inline-flex items-center"
@@ -190,13 +203,40 @@
                 </div>
             </div>
         </div>
+
+        <!-- กำหนดประเภทรถหลายคันพร้อมกัน -->
+        <div class="flex flex-wrap items-center gap-3 border-b border-gray-200 bg-gray-50 px-6 py-3">
+            <span class="text-sm text-gray-700">
+                <i class="fas fa-truck mr-1 text-gray-400"></i>
+                ติ๊กรถที่ต้องการ แล้วกำหนดประเภทพร้อมกัน — <span id="vehicle-kind-selected-count" class="font-medium text-gray-900">เลือกแล้ว 0 คัน</span>
+            </span>
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+                <label class="sr-only" for="bulk_vehicle_kind">ประเภทรถที่จะกำหนด</label>
+                <select id="bulk_vehicle_kind" name="vehicle_kind" class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    <option value="">— เลือกประเภทรถ —</option>
+                    @foreach($vehicleKinds as $kind)
+                        <option value="{{ $kind->value }}">{{ $kind->label() }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" id="vehicle-kind-apply-btn" disabled
+                        class="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    กำหนดประเภทให้ที่เลือก
+                </button>
+            </div>
+        </div>
         <div class="overflow-x-auto table-container">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-6 py-3 text-left">
+                            <span class="tes-list-row-actions inline-flex">
+                                <input type="checkbox" id="vehicle-kind-select-all" class="h-4 w-4 rounded border-gray-300 accent-primary-600 focus:ring-2 focus:ring-primary-600" title="เลือกทั้งหมดในหน้านี้">
+                            </span>
+                        </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ป้ายทะเบียน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงาน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ยี่ห้อ/รุ่นรถ</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ประเภทรถ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ใช้งานวันนี้</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่งสแกนล่าสุด</th>
@@ -207,6 +247,11 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($cars as $car)
                     <x-list-row :href="route('vehicles.show', $car)" class="vehicle-row">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="tes-list-row-actions inline-flex">
+                                <input type="checkbox" name="car_ids[]" value="{{ $car->id }}" class="vehicle-kind-check h-4 w-4 rounded border-gray-300 accent-primary-600 focus:ring-2 focus:ring-primary-600" title="เลือก {{ $car->car_no }}">
+                            </span>
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $car->car_no }}</div>
                             @if($car->note)
@@ -239,6 +284,15 @@
                             @if($car->mile_number)
                                 <div class="text-sm text-gray-500">ไมล์: {{ number_format($car->mile_number) }}</div>
                             @endif
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            @php
+                                $kindEnum = \App\Enums\VehicleKind::tryFromValue($car->vehicle_kind ?? null) ?? \App\Enums\VehicleKind::Truck;
+                                $kindBadge = $kindEnum->countsAsHead()
+                                    ? 'bg-sky-50 text-sky-800 ring-sky-200'
+                                    : ($kindEnum->isTrailer() ? 'bg-violet-50 text-violet-800 ring-violet-200' : 'bg-gray-50 text-gray-700 ring-gray-200');
+                            @endphp
+                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ $kindBadge }}">{{ $kindEnum->label() }}</span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($car->qrcode)
@@ -278,7 +332,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="8" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="10" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลรถ
                         </td>
                     </tr>
@@ -300,6 +354,7 @@
             </div>
         </div>
     </div>
+    </form>
 </div>
 
 <!-- QR Code Modal -->
@@ -480,6 +535,42 @@
 @include('vehicles.partials.print-qr-script', compact('parentZoneRoutes'))
 @include('vehicles.partials.work-routes-import-script')
 <x-csp-script>
+    // กำหนดประเภทรถหลายคัน: เลือกทั้งหมด/นับจำนวนที่เลือก/เปิดปุ่มเมื่อพร้อม
+    (function () {
+        const form = document.getElementById('vehicle-bulk-kind-form');
+        if (!form) return;
+        const checks = Array.from(form.querySelectorAll('.vehicle-kind-check'));
+        const selectAll = document.getElementById('vehicle-kind-select-all');
+        const kindSelect = document.getElementById('bulk_vehicle_kind');
+        const countEl = document.getElementById('vehicle-kind-selected-count');
+        const applyBtn = document.getElementById('vehicle-kind-apply-btn');
+
+        function refreshBulkKindBar() {
+            const selected = checks.filter((c) => c.checked).length;
+            if (countEl) countEl.textContent = 'เลือกแล้ว ' + selected + ' คัน';
+            if (applyBtn) applyBtn.disabled = selected === 0 || !kindSelect || kindSelect.value === '';
+            if (selectAll) {
+                selectAll.checked = checks.length > 0 && selected === checks.length;
+                selectAll.indeterminate = selected > 0 && selected < checks.length;
+            }
+        }
+
+        checks.forEach((c) => c.addEventListener('change', refreshBulkKindBar));
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                checks.forEach((c) => { c.checked = selectAll.checked; });
+                refreshBulkKindBar();
+            });
+        }
+        if (kindSelect) kindSelect.addEventListener('change', refreshBulkKindBar);
+        form.addEventListener('submit', function (e) {
+            if (checks.filter((c) => c.checked).length === 0 || !kindSelect || kindSelect.value === '') {
+                e.preventDefault();
+            }
+        });
+        refreshBulkKindBar();
+    })();
+
     let currentQRCode = '';
     let currentCarNo = '';
 

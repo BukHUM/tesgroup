@@ -5,9 +5,9 @@
  * สุ่มรายการเก็บขนปัจจุบันให้เป็นรายการส่งต่อ เพื่อทดสอบหน้า "คิวศูนย์พัก / ขนถ่าย"
  *
  * ตัวอย่าง:
- *   php scripts/seed-transfer-hub-demo.php                 (dry-run)
+ *   php scripts/seed-transfer-hub-demo.php                 (dry-run: สุ่ม 24 งาน กระจายหลายโรงพยาบาล/ศูนย์พัก)
  *   php scripts/seed-transfer-hub-demo.php --execute        (บันทึกจริง)
- *   php scripts/seed-transfer-hub-demo.php --count=5 --execute
+ *   php scripts/seed-transfer-hub-demo.php --count=40 --hub-count=8 --per-hospital=3 --execute
  *   php scripts/seed-transfer-hub-demo.php --undo           (ย้อนกลับค่าเดิม)
  */
 $root = dirname(__DIR__);

@@ -22,7 +22,19 @@
 
         <x-ui.flash-alerts />
 
-        @include('transfer-hub.partials.shipments-table', ['shipments' => $shipments])
-        <div>{{ $shipments->links() }}</div>
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+            @include('transfer-hub.partials.shipments-table', ['shipments' => $shipments])
+            @if ($shipments->hasPages())
+                <div class="border-t border-gray-200 px-6 py-4">
+                    <div class="flex items-center justify-between">
+                        <div class="text-sm text-gray-700">
+                            แสดง <span class="font-medium">{{ $shipments->firstItem() }}</span> ถึง <span class="font-medium">{{ $shipments->lastItem() }}</span>
+                            จากทั้งหมด <span class="font-medium">{{ $shipments->total() }}</span> รายการ
+                        </div>
+                        <div>{{ $shipments->links() }}</div>
+                    </div>
+                </div>
+            @endif
+        </div>
     </div>
 </x-layouts.app>

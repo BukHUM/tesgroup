@@ -2,8 +2,9 @@
     <div class="p-6 space-y-6">
         <x-page-header title="รายการส่งต่อ" subtitle="รวมงานส่งต่อจากศูนย์พักไว้ในหน้าเดียว — รอขึ้นรถและจัดเที่ยว · ติดตามเที่ยวและสถานะล่าสุดจากแอปมือถือ">
             <x-slot:actions>
-                <a href="{{ route('transfer-hub.report') }}" class="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50">
-                    <i class="fas fa-chart-bar mr-1.5 text-teal-600"></i>รายงานขนถ่าย
+                <a href="{{ route('transfer-hub.shipments.create') }}"
+                   class="inline-flex items-center gap-1.5 rounded-md bg-cyan-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2">
+                    <i class="fas fa-plus"></i>เพิ่มรายการส่งต่อ
                 </a>
             </x-slot:actions>
         </x-page-header>
@@ -78,6 +79,7 @@
                 forwardWeightKg: '',
                 forwardHasPending: false,
                 forwardPendingText: '',
+                autoForward: @js($autoForward),
                 openForward(tx) {
                     this.forwardAction = tx.action;
                     this.forwardRefNo = tx.refNo;
@@ -87,22 +89,25 @@
                     this.forwardPendingText = tx.pendingText;
                     this.forwardOpen = true;
                 }
-            }">
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                <p class="mb-4 text-sm text-gray-600">รายการที่รับเข้าศูนย์พักแล้ว แต่ยังไม่ได้ถ่ายขึ้นรถ — กดปุ่ม <span class="font-medium text-emerald-700">ส่งต่อ</span> ท้ายรายการ เพื่อถ่ายขึ้นพ่วง/หัวและจัดเที่ยวในขั้นตอนเดียว</p>
+            }" x-init="if (autoForward) openForward(autoForward)">
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="border-b border-gray-200 px-6 py-4">
+                    <h3 class="text-lg font-semibold text-gray-900">รายการรอขึ้นรถ</h3>
+                    <p class="mt-1 text-sm text-gray-600">รายการที่รับเข้าศูนย์พักแล้ว แต่ยังไม่ได้ถ่ายขึ้นรถ — กดปุ่ม <span class="font-medium text-emerald-700">ส่งต่อ</span> ท้ายรายการ เพื่อถ่ายขึ้นพ่วง/หัวและจัดเที่ยวในขั้นตอนเดียว</p>
+                </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-zinc-200 text-sm">
-                        <thead class="bg-zinc-50 text-left text-ink-600">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
                             <tr>
-                                <th class="px-3 py-2 font-medium">เลขที่</th>
-                                <th class="px-3 py-2 font-medium">โรงพยาบาล</th>
-                                <th class="px-3 py-2 font-medium">รถเก็บ</th>
-                                <th class="px-3 py-2 font-medium tabular-nums">Manifest คงเหลือ</th>
-                                <th class="px-3 py-2 font-medium">รับศูนย์เมื่อ</th>
-                                <th class="px-3 py-2 font-medium">ดำเนินการ</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">เลขที่</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">โรงพยาบาล</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">รถเก็บ</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">Manifest คงเหลือ (กก.)</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">รับศูนย์เมื่อ</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">ดำเนินการ</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-zinc-100">
+                        <tbody class="divide-y divide-gray-200 bg-white">
                             @forelse ($transactions as $tx)
                                 @php
                                     $hubService = app(\App\Services\Transfer\TransferHubService::class);
@@ -112,34 +117,56 @@
                                         ->map(fn ($l) => ($l->loadedOntoCar?->car_no ?? '—').' '.number_format((float) $l->weight_kg, 2).' กก.')
                                         ->implode(' · ');
                                 @endphp
-                                <tr>
-                                    <td class="px-3 py-2">
-                                        <a href="{{ route('transactions.show', $tx) }}" class="text-brand-700 hover:underline">{{ $tx->ref_no }}</a>
+                                <x-list-row :href="route('transactions.show', $tx)">
+                                    <td class="whitespace-nowrap px-6 py-4">
+                                        <div class="text-sm font-medium text-gray-900">{{ $tx->ref_no }}</div>
                                         @if ($pendingLoads->isNotEmpty())
-                                            <span class="mt-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-medium text-sky-800">ขึ้นรถแล้ว รอผูกเที่ยว</span>
+                                            <div class="mt-1">
+                                                <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-inset ring-sky-200">ขึ้นรถแล้ว รอผูกเที่ยว</span>
+                                            </div>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-2">{{ $tx->hospital?->hospital_name ?? '—' }}</td>
-                                    <td class="px-3 py-2">{{ $tx->car?->car_no ?? '—' }}</td>
-                                    <td class="px-3 py-2 tabular-nums">{{ number_format($remaining, 2) }} กก.</td>
-                                    <td class="px-3 py-2">{{ $tx->hub_received_at ? \App\Support\ThaiDate::shortDateTime($tx->hub_received_at) : '—' }}</td>
-                                    <td class="px-3 py-2">
-                                        <button type="button"
-                                            class="inline-flex items-center rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                                            x-on:click="openForward(@js(['action' => route('transfer-hub.forward', $tx), 'refNo' => $tx->ref_no, 'hubId' => (string) ($tx->transfer_factory_id ?? ''), 'weightKg' => $remaining > 0 ? number_format($remaining, 2, '.', '') : '', 'hasPending' => $pendingLoads->isNotEmpty(), 'pendingText' => $pendingText]))">
-                                            <i class="fas fa-truck-fast mr-1.5"></i>ส่งต่อ
-                                        </button>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm text-gray-900">{{ $tx->hospital?->hospital_name ?? '—' }}</div>
                                     </td>
-                                </tr>
+                                    <td class="whitespace-nowrap px-6 py-4">
+                                        <div class="text-sm text-gray-900">{{ $tx->car?->car_no ?? '—' }}</div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right">
+                                        <div class="text-sm tabular-nums text-gray-900">{{ number_format($remaining, 2) }}</div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-4">
+                                        <div class="text-sm text-gray-900">{{ $tx->hub_received_at ? \App\Support\ThaiDate::shortDateTime($tx->hub_received_at) : '—' }}</div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-4">
+                                        <div class="tes-list-row-actions">
+                                            <button type="button"
+                                                class="inline-flex items-center rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                                                x-on:click="openForward(@js(['action' => route('transfer-hub.forward', $tx), 'refNo' => $tx->ref_no, 'hubId' => (string) ($tx->transfer_factory_id ?? ''), 'weightKg' => $remaining > 0 ? number_format($remaining, 2, '.', '') : '', 'hasPending' => $pendingLoads->isNotEmpty(), 'pendingText' => $pendingText]))">
+                                                <i class="fas fa-truck-fast mr-1.5"></i>ส่งต่อ
+                                            </button>
+                                        </div>
+                                    </td>
+                                </x-list-row>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-3 py-8 text-center text-ink-500">ยังไม่มีรายการรอขึ้นรถ</td>
+                                    <td colspan="6" class="px-6 py-4 text-center text-gray-500">ยังไม่มีรายการรอขึ้นรถ</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-                <div class="mt-4">{{ $transactions->links() }}</div>
+                @if ($transactions->hasPages())
+                    <div class="border-t border-gray-200 px-6 py-4">
+                        <div class="flex items-center justify-between">
+                            <div class="text-sm text-gray-700">
+                                แสดง <span class="font-medium">{{ $transactions->firstItem() }}</span> ถึง <span class="font-medium">{{ $transactions->lastItem() }}</span>
+                                จากทั้งหมด <span class="font-medium">{{ $transactions->total() }}</span> รายการ
+                            </div>
+                            <div>{{ $transactions->links() }}</div>
+                        </div>
+                    </div>
+                @endif
             </div>
 
             {{-- Modal ส่งต่อ: ถ่ายขึ้นพ่วง/หัว + เข้าเที่ยวในขั้นตอนเดียว --}}
@@ -180,7 +207,7 @@
                                 <label class="mb-1 block text-sm font-medium text-gray-700" for="forward_trailer">พ่วงที่ถ่ายขึ้น</label>
                                 <select id="forward_trailer" name="trailer_car_id" class="form-control">
                                     <option value="">— เลือกพ่วง —</option>
-                                    <optgroup label="พ่วง">
+                                    <optgroup label="ตัวพ่วง">
                                         @foreach ($cars->where('vehicle_kind', 'trailer') as $car)
                                             <option value="{{ $car->id }}">{{ $car->car_no }}</option>
                                         @endforeach
@@ -188,7 +215,7 @@
                                     <optgroup label="ทะเบียนอื่น ๆ">
                                         @foreach ($cars as $car)
                                             @if ($car->vehicle_kind !== 'trailer')
-                                                <option value="{{ $car->id }}">{{ $car->car_no }} ({{ $car->vehicle_kind }})</option>
+                                                <option value="{{ $car->id }}">{{ $car->car_no }}</option>
                                             @endif
                                         @endforeach
                                     </optgroup>
@@ -198,15 +225,20 @@
                                 <label class="mb-1 block text-sm font-medium text-gray-700" for="forward_head">หัวรถ</label>
                                 <select id="forward_head" name="head_car_id" class="form-control">
                                     <option value="">— เลือกหัวรถ —</option>
-                                    <optgroup label="หัว 10 ล้อ">
+                                    <optgroup label="หัวพ่วง">
+                                        @foreach ($cars->where('vehicle_kind', 'head') as $car)
+                                            <option value="{{ $car->id }}">{{ $car->car_no }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                    <optgroup label="สิบล้อ">
                                         @foreach ($cars->where('vehicle_kind', 'head_10w') as $car)
                                             <option value="{{ $car->id }}">{{ $car->car_no }}</option>
                                         @endforeach
                                     </optgroup>
                                     <optgroup label="ทะเบียนอื่น ๆ">
                                         @foreach ($cars as $car)
-                                            @if ($car->vehicle_kind !== 'head_10w')
-                                                <option value="{{ $car->id }}">{{ $car->car_no }} ({{ $car->vehicle_kind }})</option>
+                                            @if (! in_array($car->vehicle_kind, ['head', 'head_10w'], true))
+                                                <option value="{{ $car->id }}">{{ $car->car_no }}</option>
                                             @endif
                                         @endforeach
                                     </optgroup>
@@ -249,14 +281,19 @@
         @endif
 
         @if ($tab === 'shipments')
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                <p class="mb-4 text-sm text-gray-600">เที่ยวล่าสุดและสถานะจากแอปมือถือของเจ้าหน้าที่ขนส่ง</p>
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="border-b border-gray-200 px-6 py-4">
+                    <h3 class="text-lg font-semibold text-gray-900">รายการรอส่งไปศูนย์กำจัด</h3>
+                    <p class="mt-1 text-sm text-gray-600">เที่ยวล่าสุดและสถานะจากแอปมือถือของเจ้าหน้าที่ขนส่ง</p>
+                </div>
                 @include('transfer-hub.partials.shipments-table', ['shipments' => $recentShipments])
-                <div class="mt-4 flex flex-wrap gap-2">
-                    <a href="{{ route('transfer-hub.shipments') }}" class="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700">ดูเที่ยวทั้งหมด</a>
-                    <a href="{{ route('transfer-hub.report') }}" class="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50">รายงานขนถ่าย</a>
+                <div class="border-t border-gray-200 px-6 py-4">
+                    <a href="{{ route('transfer-hub.report') }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
+                        <i class="fas fa-file-lines mr-1.5 text-gray-500"></i>รายงานขนถ่าย
+                    </a>
                 </div>
             </div>
         @endif
+
     </div>
 </x-layouts.app>

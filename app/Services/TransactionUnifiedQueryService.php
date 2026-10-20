@@ -9,6 +9,7 @@ use App\Support\SchemaCache;
 use App\Support\TransactionRefNo;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -183,7 +184,7 @@ class TransactionUnifiedQueryService
      * กรองรายการตามสายงานที่ผู้ใช้ดูแล — Super Admin / Admin / System Admin เห็นทุกสาย
      * ผู้ใช้ที่ยังไม่ถูกผูกสายงานไม่จำกัดเพิ่ม (สอดคล้อง TransactionCollectionWebPolicy)
      */
-    public function applyWorkRouteScope(Builder $query, ?User $user, string $alias = 't'): void
+    public function applyWorkRouteScope(Builder|EloquentBuilder $query, ?User $user, string $alias = 't'): void
     {
         if ($user === null || $user->isAdmin()) {
             return;

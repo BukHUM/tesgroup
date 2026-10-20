@@ -278,8 +278,11 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('transfer-hub')->name('transfer-hub.')->group(function () {
             Route::get('/yard', [TransferHubController::class, 'yardQueue'])->name('yard');
             Route::get('/shipments', [TransferHubController::class, 'shipments'])->name('shipments');
+            Route::get('/shipments/create', [TransferHubController::class, 'createShipmentForm'])->name('shipments.create');
+            Route::post('/shipments/create', [TransferHubController::class, 'storeShipmentWithItems'])->name('shipments.create.store');
             Route::get('/shipments/{shipment}', [TransferHubController::class, 'showShipment'])->whereNumber('shipment')->name('shipments.show');
             Route::post('/shipments', [TransferHubController::class, 'storeShipment'])->name('shipments.store');
+            Route::post('/shipments/{shipment}/items', [TransferHubController::class, 'addShipmentItems'])->whereNumber('shipment')->name('shipments.items.store');
             Route::post('/shipments/{shipment}', [TransferHubController::class, 'updateShipment'])->whereNumber('shipment')->name('shipments.update');
             Route::post('/receive/{transaction}', [TransferHubController::class, 'receive'])->whereNumber('transaction')->name('receive');
             Route::post('/loads', [TransferHubController::class, 'storeLoad'])->name('loads.store');
@@ -293,6 +296,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/vehicles/import/preview', [CarController::class, 'importPreview'])->name('vehicles.import.preview');
         Route::post('/vehicles/import', [CarController::class, 'import'])->name('vehicles.import');
         Route::get('/vehicles/print-qr-pdf', [CarController::class, 'printQrPdf'])->name('vehicles.print-qr-pdf');
+        Route::post('/vehicles/bulk-vehicle-kind', [CarController::class, 'bulkVehicleKind'])->name('vehicles.bulk-vehicle-kind');
         Route::resource('vehicles', CarController::class)->parameters(['vehicles' => 'car']);
         Route::post('/vehicles/{car}/toggle-status', [CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
         Route::delete('/vehicles/{id}', [CarController::class, 'destroy'])->name('vehicles.destroy.explicit');

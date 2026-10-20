@@ -20,7 +20,7 @@ Prefix: `tb_` / `corporate_` — ดู ADR-0001
 | `tb_user` | ผู้ใช้ / พนักงาน (auth) |
 | `tb_hospital` | โรงพยาบาล |
 | `tb_factory` | โรงกำจัด / ศูนย์พัก (`can_receive_transfer`, `can_dispose`) |
-| `tb_car` | รถ (`vehicle_kind`: truck / head_10w / trailer / …) |
+| `tb_car` | รถ (`vehicle_kind`: pickup / truck_4w / truck_6w / head_10w=สิบล้อ / head=หัวพ่วง / trailer=ตัวพ่วง / truck=รถทั่วไป — ดู `App\Enums\VehicleKind`) |
 | `tb_transaction` | รายการเก็บขน (`delivery_mode`, `transfer_factory_id`, `hub_received_at`) |
 | `tb_transaction_dtl` | รายละเอียดถัง/น้ำหนัก |
 | `tb_transfer_load` | ถ่ายขึ้นทบ. (น้ำหนักไปทะเบียนรับของ) |

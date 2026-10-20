@@ -25,7 +25,9 @@ final class CarPolicyTest extends TestCase
         $this->assertTrue($policy->viewAny($withCars));
         $this->assertTrue($policy->viewAny($withCar));
         $this->assertTrue($policy->update($withCars, $car));
+        $this->assertTrue($policy->bulkUpdate($withCars));
         $this->assertFalse($policy->viewAny($denied));
+        $this->assertFalse($policy->bulkUpdate($denied));
     }
 
     private function carStub(): Car

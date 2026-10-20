@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\VehicleKind;
 use App\Exports\CarsExcelExport;
 use App\Http\Controllers\Concerns\RecordsAuditLog;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
@@ -143,6 +144,11 @@ class CarController extends Controller
             });
         }
 
+        // Vehicle kind filter (ประเภทรถ)
+        if ($request->filled('vehicle_kind') && in_array((string) $request->vehicle_kind, VehicleKind::values(), true)) {
+            $query->where('vehicle_kind', (string) $request->vehicle_kind);
+        }
+
         // Status filter using scopes
         if ($request->filled('status')) {
             if ($request->status === 'active') {
@@ -171,6 +177,7 @@ class CarController extends Controller
         $query->select(
             'id',
             'car_no',
+            'vehicle_kind',
             'brand',
             'model',
             'note',
@@ -285,7 +292,9 @@ class CarController extends Controller
         $vehicleUsageByCarId = app(VehicleCurrentUsageService::class)
             ->forCarIds($carIds);
 
-        return view('vehicles.index', compact('cars', 'stats', 'factories', 'parentZoneRoutes', 'vehicleUsageByCarId'));
+        $vehicleKinds = VehicleKind::cases();
+
+        return view('vehicles.index', compact('cars', 'stats', 'factories', 'parentZoneRoutes', 'vehicleUsageByCarId', 'vehicleKinds'));
     }
 
     public function printQrPdf(Request $request)
@@ -362,7 +371,7 @@ class CarController extends Controller
      */
     private function vehicleIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
     {
-        if ($request->filled('search') || $request->filled('factory')) {
+        if ($request->filled('search') || $request->filled('factory') || $request->filled('vehicle_kind')) {
             return null;
         }
 
@@ -404,7 +413,7 @@ class CarController extends Controller
 
         $request->validate([
             'car_no' => 'required|string|max:20|unique:tb_car,car_no',
-            'vehicle_kind' => 'nullable|string|in:truck,head_10w,trailer,truck_6w,truck_4w',
+            'vehicle_kind' => 'nullable|string|in:'.implode(',', VehicleKind::values()),
             'brand' => 'nullable|string|max:100',
             'model' => 'nullable|string|max:100',
             'note' => 'nullable|string|max:255',
@@ -497,7 +506,7 @@ class CarController extends Controller
 
         $request->validate([
             'car_no' => 'required|string|max:20|unique:tb_car,car_no,'.$car->id,
-            'vehicle_kind' => 'nullable|string|in:truck,head_10w,trailer,truck_6w,truck_4w',
+            'vehicle_kind' => 'nullable|string|in:'.implode(',', VehicleKind::values()),
             'brand' => 'nullable|string|max:100',
             'model' => 'nullable|string|max:100',
             'note' => 'nullable|string|max:255',
@@ -606,6 +615,43 @@ class CarController extends Controller
                 'message' => 'เกิดข้อผิดพลาดในการลบข้อมูล: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * กำหนดประเภทรถให้หลายคันพร้อมกัน (ใช้จัดประเภทรถเดิมที่ยังเป็น "รถทั่วไป")
+     */
+    public function bulkVehicleKind(Request $request): RedirectResponse
+    {
+        $this->authorize('bulkUpdate', Car::class);
+
+        $data = $request->validate([
+            'car_ids' => ['required', 'array', 'min:1'],
+            'car_ids.*' => ['integer'],
+            'vehicle_kind' => ['required', 'string', 'in:'.implode(',', VehicleKind::values())],
+        ], [
+            'car_ids.required' => 'กรุณาเลือกรถอย่างน้อย 1 คัน',
+            'car_ids.min' => 'กรุณาเลือกรถอย่างน้อย 1 คัน',
+            'vehicle_kind.required' => 'กรุณาเลือกประเภทรถ',
+        ]);
+
+        if (! SchemaCache::hasColumn('tb_car', 'vehicle_kind')) {
+            return back()->with('error', 'ยังไม่มีคอลัมน์ประเภทรถในฐานข้อมูล');
+        }
+
+        $kind = VehicleKind::from($data['vehicle_kind']);
+        $updated = Car::query()
+            ->excludingSentinel()
+            ->whereIn('id', array_map('intval', $data['car_ids']))
+            ->update([
+                'vehicle_kind' => $kind->value,
+                'update_by' => auth()->id(),
+            ]);
+
+        if ($updated === 0) {
+            return back()->with('error', 'ไม่พบรถที่เลือก');
+        }
+
+        return back()->with('success', 'กำหนดประเภท "'.$kind->label().'" ให้รถ '.$updated.' คันแล้ว');
     }
 
     /**

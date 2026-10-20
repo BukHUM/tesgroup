@@ -16,12 +16,22 @@
                 </select>
             </div>
             <div>
-                <label class="mb-1 block text-sm font-medium" for="from">จาก</label>
-                <input type="date" id="from" name="from" class="form-control" value="{{ $from }}">
+                <label class="mb-1 block text-sm font-medium" for="from_display">จาก</label>
+                @include('partials.flatpickr-date-field', [
+                    'name' => 'from',
+                    'id' => 'from',
+                    'value' => $from,
+                    'inputClass' => 'form-control pr-10',
+                ])
             </div>
             <div>
-                <label class="mb-1 block text-sm font-medium" for="to">ถึง</label>
-                <input type="date" id="to" name="to" class="form-control" value="{{ $to }}">
+                <label class="mb-1 block text-sm font-medium" for="to_display">ถึง</label>
+                @include('partials.flatpickr-date-field', [
+                    'name' => 'to',
+                    'id' => 'to',
+                    'value' => $to,
+                    'inputClass' => 'form-control pr-10',
+                ])
             </div>
             <button type="submit" class="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700">แสดง</button>
         </form>
@@ -71,4 +81,6 @@
             </table>
         </div>
     </div>
+
+    @include('partials.flatpickr-dmy-assets')
 </x-layouts.app>

@@ -29,6 +29,12 @@ final class CarPolicy
         return $this->viewAny($user);
     }
 
+    /** แก้ไขข้อมูลรถหลายคันพร้อมกัน (เช่น กำหนดประเภทรถ) */
+    public function bulkUpdate(User $user): bool
+    {
+        return $this->viewAny($user);
+    }
+
     public function delete(User $user, Car $car): bool
     {
         return $this->viewAny($user);

@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Enums\VehicleKind;
 use App\Models\Car;
 use App\Support\TransactionTables;
 use Illuminate\Database\Eloquent\Builder;
@@ -109,6 +110,10 @@ class CarsExcelExport
             } elseif ($request->status === 'maintenance') {
                 $query->maintenance();
             }
+        }
+
+        if ($request->filled('vehicle_kind') && in_array((string) $request->vehicle_kind, VehicleKind::values(), true)) {
+            $query->where('vehicle_kind', (string) $request->vehicle_kind);
         }
 
         if ($request->filled('factory')) {
