@@ -1,181 +1,239 @@
 <x-layouts.app title="ตรวจสอบระบบ - TES Group">
-<div class="p-6">
+@php
+    $healthTabs = [
+        'overview' => 'ภาพรวม',
+        'performance' => 'ประสิทธิภาพ',
+        'queries' => 'คิวรีที่มีปัญหา',
+        'database' => 'ฐานข้อมูล',
+        'environment' => 'สภาพแวดล้อม',
+    ];
+    $tab = \App\Support\TabSelection::resolve($healthTabs, request('tab'));
+@endphp
+<div class="p-4 sm:p-6">
     <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between">
+    <div class="tes-page-header mb-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">
+                <h2 class="text-2xl font-bold text-gray-900 mb-1">
                     <i class="fas fa-heartbeat text-error-600 mr-2"></i>
                     ตรวจสอบระบบ
                 </h2>
-                <p class="text-gray-600">ติดตามประสิทธิภาพและทรัพยากรของระบบ</p>
+                <p class="text-sm text-gray-600">ติดตามประสิทธิภาพและทรัพยากรของระบบ</p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-                <span class="px-3 py-1 text-sm font-medium rounded-full bg-green-100 text-green-800" id="last-update">
-                    <i class="fas fa-clock mr-1"></i>
-                    Last Update: {{ $healthData['timestamp'] ?? 'N/A' }}
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium {{ ($healthData['status'] ?? '') === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}" id="system-status-pill">
+                    <i class="fas fa-circle mr-1.5 text-[8px] {{ ($healthData['status'] ?? '') === 'healthy' ? 'text-green-500' : 'text-red-500' }}"></i>
+                    {{ ($healthData['status'] ?? '') === 'healthy' ? 'ปกติ' : ucfirst($healthData['status'] ?? 'Unknown') }}
                 </span>
-                <button class="px-4 py-2 text-sm font-medium text-primary-600 bg-primary-50 rounded-lg hover:bg-primary-100 transition-colors" onclick="handleRefresh()" id="refresh-btn">
-                    <i class="fas fa-sync-alt mr-2"></i>Refresh
+                @if(isset($healthData['uptime']))
+                <span class="hidden text-xs text-gray-500 lg:inline">
+                    <i class="fas fa-clock mr-1"></i>Uptime: {{ $healthData['uptime'] }}
+                </span>
+                @endif
+                <span class="px-3 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700 tabular-nums" id="last-update">
+                    <i class="fas fa-clock mr-1"></i>
+                    อัปเดตล่าสุด: {{ $healthData['timestamp'] ?? 'N/A' }}
+                </span>
+                <button class="px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 rounded-lg hover:bg-primary-100 transition-colors" onclick="handleRefresh()" id="refresh-btn">
+                    <i class="fas fa-sync-alt mr-1.5"></i>รีเฟรช
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- System Status Overview -->
-    <div class="mb-8">
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
+    <div class="sticky top-[calc(var(--tes-header-h,4rem)+0.5rem)] z-30 mb-4 rounded-lg border border-gray-200 bg-white px-2 pt-2 shadow-sm">
+        <x-ui.tabs :tabs="$healthTabs" :current="$tab" label="แท็บตรวจสอบระบบ" class="scrollbar-none" />
+    </div>
+
+    @if($tab === 'overview')
+    <!-- KPI strip: ตัวเลขสำคัญแถวเดียว ไม่ต้องเลื่อน -->
+    <div class="mb-4 grid grid-cols-2 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm lg:grid-cols-4">
+        <div class="border-b border-r border-gray-100 px-4 py-3 lg:border-b-0">
+            <p class="text-xs font-medium text-gray-500">เวลาตอบสนองเฉลี่ย</p>
+            <p class="mt-0.5 text-xl font-bold tabular-nums text-gray-900" id="metric-avg-response">{{ $performanceMetrics['avg_response_time'] ?? 'N/A' }}</p>
+            <p class="text-[11px] text-gray-400">มิลลิวินาที</p>
+        </div>
+        <a href="{{ request()->fullUrlWithQuery(['tab' => 'queries']) }}"
+           class="group border-b border-gray-100 px-4 py-3 transition-colors hover:bg-amber-50 lg:border-b-0 lg:border-r"
+           title="ดูคิวรีที่มีปัญหา">
+            <p class="flex items-center gap-1 text-xs font-medium text-gray-500">คิวรีช้า <i class="fas fa-arrow-right text-[9px] text-gray-300 group-hover:text-amber-500"></i></p>
+            <p class="mt-0.5 text-xl font-bold tabular-nums {{ ($performanceMetrics['slow_queries_count'] ?? 0) > 0 ? 'text-amber-600' : 'text-gray-900' }}" id="metric-slow-queries">{{ $performanceMetrics['slow_queries_count'] ?? 0 }}</p>
+            <p class="text-[11px] text-gray-400">คิวรี — คลิกดูรายละเอียด</p>
+        </a>
+        <div class="border-r border-gray-100 px-4 py-3">
+            <p class="text-xs font-medium text-gray-500">อัตราแคชฮิต</p>
+            <p class="mt-0.5 text-xl font-bold tabular-nums text-gray-900" id="metric-cache-hit">{{ $performanceMetrics['cache_hit_rate'] ?? 'N/A' }}</p>
+            <p class="text-[11px] text-gray-400">ประสิทธิภาพแคช</p>
+        </div>
+        <div class="px-4 py-3">
+            <p class="text-xs font-medium text-gray-500">ผู้ใช้ที่ออนไลน์</p>
+            <p class="mt-0.5 text-xl font-bold tabular-nums text-gray-900" id="metric-active-users">{{ $healthData['active_users'] ?? 0 }}</p>
+            <p class="text-[11px] text-gray-400">คน ใน 30 นาทีล่าสุด</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <!-- ทรัพยากร: Memory + Disk ในแถบเดียว -->
+        <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm" aria-label="ทรัพยากรระบบ">
+            <h3 class="mb-3 text-sm font-semibold text-gray-900"><i class="fas fa-server mr-2 text-primary-600"></i>ทรัพยากรระบบ</h3>
+            <div class="space-y-4">
                 <div>
-                    <h3 class="text-lg font-semibold text-gray-900 mb-2">System Status</h3>
-                    <div class="flex items-center space-x-4">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium {{ $healthData['status'] === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                            <i class="fas fa-circle mr-2 {{ $healthData['status'] === 'healthy' ? 'text-green-500' : 'text-red-500' }}"></i>
-                            {{ ucfirst($healthData['status'] ?? 'Unknown') }}
-                        </span>
-                        @if(isset($healthData['uptime']))
-                        <span class="text-sm text-gray-600">
-                            <i class="fas fa-clock mr-1"></i>
-                            Uptime: {{ $healthData['uptime'] }}
-                        </span>
+                    <div class="mb-1 flex items-baseline justify-between gap-3">
+                        <span class="text-sm text-gray-600"><i class="fas fa-memory mr-1.5 text-gray-400"></i>หน่วยความจำ</span>
+                        @if(isset($healthData['memory_usage']) && !isset($healthData['memory_usage']['error']))
+                            <span class="text-sm font-semibold tabular-nums text-gray-900">{{ $healthData['memory_usage']['current'] }} <span class="text-xs font-normal text-gray-400">/ {{ $healthData['memory_usage']['limit'] }} (สูงสุด {{ $healthData['memory_usage']['peak'] }})</span></span>
                         @endif
                     </div>
-                </div>
-                <div class="w-16 h-16 bg-primary-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-server text-primary-600 text-2xl"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Performance Metrics -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <!-- Avg Response Time -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">Avg Response Time</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $performanceMetrics['avg_response_time'] ?? 'N/A' }}</p>
-                    <p class="text-xs text-gray-500 mt-1">milliseconds</p>
-                </div>
-                <div class="w-12 h-12 bg-info-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-clock text-info-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-info-600">
-                <i class="fas fa-tachometer-alt mr-1"></i>
-                <span>Performance</span>
-            </div>
-        </div>
-
-        <!-- Slow Queries -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow cursor-pointer" onclick="scrollToSlowQueries()">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">Slow Queries</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $performanceMetrics['slow_queries_count'] ?? 0 }}</p>
-                    <p class="text-xs text-gray-500 mt-1">queries</p>
-                </div>
-                <div class="w-12 h-12 bg-warning-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-database text-warning-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-warning-600">
-                <i class="fas fa-exclamation-triangle mr-1"></i>
-                <span>Needs Attention</span>
-            </div>
-            <div class="mt-2">
-                <span class="text-xs text-blue-600 hover:text-blue-800 flex items-center">
-                    <i class="fas fa-arrow-down mr-1"></i>
-                    Click to view details
-                </span>
-            </div>
-        </div>
-
-        <!-- Cache Hit Rate -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">Cache Hit Rate</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $performanceMetrics['cache_hit_rate'] ?? 'N/A' }}</p>
-                    <p class="text-xs text-gray-500 mt-1">efficiency</p>
-                </div>
-                <div class="w-12 h-12 bg-success-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-memory text-success-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-success-600">
-                <i class="fas fa-check-circle mr-1"></i>
-                <span>Optimized</span>
-            </div>
-        </div>
-
-        <!-- Active Users -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">Active Users</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $healthData['active_users'] ?? 0 }}</p>
-                    <p class="text-xs text-gray-500 mt-1">users</p>
-                </div>
-                <div class="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-users text-primary-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-primary-600">
-                <i class="fas fa-user-check mr-1"></i>
-                <span>Currently Online</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- Database Statistics -->
-    @if(isset($databaseStats) && !empty($databaseStats))
-    <div class="mb-8">
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-table text-primary-600 mr-2"></i>
-                    Database Statistics
-                </h3>
-            </div>
-            <div class="p-6">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    @if(isset($databaseStats['tables']))
-                        @foreach($databaseStats['tables'] as $table => $count)
-                        <div class="bg-gray-50 p-4 rounded-lg">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h4 class="text-sm font-medium text-gray-600 capitalize">{{ str_replace('tb_', '', $table) }}</h4>
-                                    <p class="text-xs text-gray-500 mt-1">records</p>
-                                </div>
-                                <div class="text-2xl font-bold text-primary-600">{{ number_format($count) }}</div>
-                            </div>
+                    @if(isset($healthData['memory_usage']) && !isset($healthData['memory_usage']['error']))
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="system-health-memory-progress" class="bg-primary-600 h-2 rounded-full transition-all duration-300" style="width: {{ $healthData['memory_usage']['percentage'] }}%"></div>
                         </div>
-                        @endforeach
+                        <div id="system-health-memory-pct-label" class="text-xs text-gray-500 mt-1 tabular-nums">ใช้ไป {{ $healthData['memory_usage']['percentage'] }}%</div>
+                    @else
+                        <p class="text-sm text-gray-500">{{ $healthData['memory_usage']['error'] ?? 'ไม่สามารถเข้าถึงข้อมูลได้' }}</p>
                     @endif
                 </div>
-                
-                <div class="mt-6 pt-6 border-t border-gray-200">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-green-50 p-4 rounded-lg">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h4 class="text-sm font-medium text-gray-600">Recent Transactions (24h)</h4>
-                                    <p class="text-xs text-gray-500 mt-1">new records</p>
-                                </div>
-                                <div class="text-2xl font-bold text-green-600">{{ $databaseStats['recent_transactions'] ?? 0 }}</div>
-                            </div>
+                <div>
+                    <div class="mb-1 flex items-baseline justify-between gap-3">
+                        <span class="text-sm text-gray-600"><i class="fas fa-hdd mr-1.5 text-gray-400"></i>พื้นที่ดิสก์</span>
+                        @if(isset($healthData['disk_space']) && !isset($healthData['disk_space']['error']))
+                            <span class="text-sm font-semibold tabular-nums text-gray-900">{{ $healthData['disk_space']['used'] }} <span class="text-xs font-normal text-gray-400">/ {{ $healthData['disk_space']['total'] }} (เหลือ {{ $healthData['disk_space']['free'] }})</span></span>
+                        @endif
+                    </div>
+                    @if(isset($healthData['disk_space']) && !isset($healthData['disk_space']['error']))
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="system-health-disk-progress" class="bg-success-600 h-2 rounded-full transition-all duration-300" style="width: {{ $healthData['disk_space']['percentage'] }}%"></div>
                         </div>
-                        <div class="bg-blue-50 p-4 rounded-lg">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h4 class="text-sm font-medium text-gray-600">Recent Users (24h)</h4>
-                                    <p class="text-xs text-gray-500 mt-1">active users</p>
-                                </div>
-                                <div class="text-2xl font-bold text-blue-600">{{ $databaseStats['recent_users'] ?? 0 }}</div>
-                            </div>
-                        </div>
+                        <div id="system-health-disk-pct-label" class="text-xs text-gray-500 mt-1 tabular-nums">ใช้ไป {{ $healthData['disk_space']['percentage'] }}%</div>
+                    @else
+                        <p class="text-sm text-gray-500">{{ $healthData['disk_space']['error'] ?? 'ไม่สามารถเข้าถึงข้อมูลได้' }}</p>
+                    @endif
+                </div>
+            </div>
+        </section>
+
+        <!-- สถานะบริการ: DB + Cache เป็นแถวในแผงเดียว -->
+        <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm" aria-label="สถานะบริการ">
+            <h3 class="mb-2 text-sm font-semibold text-gray-900"><i class="fas fa-circle-check mr-2 text-success-600"></i>สถานะบริการ</h3>
+            <dl class="divide-y divide-gray-100 text-sm">
+                <div class="flex items-center justify-between gap-4 py-2">
+                    <dt class="text-gray-600"><i class="fas fa-database mr-1.5 text-gray-400"></i>ฐานข้อมูล</dt>
+                    <dd class="flex items-center gap-3">
+                        @if(isset($healthData['database_status']['response_time_ms']))
+                            <span class="text-xs tabular-nums text-gray-500">{{ $healthData['database_status']['response_time_ms'] }} ms</span>
+                        @endif
+                        @if(isset($healthData['database_status']['connection_count']))
+                            <span class="text-xs tabular-nums text-gray-500">{{ $healthData['database_status']['connection_count'] }} การเชื่อมต่อ</span>
+                        @endif
+                        @if(isset($healthData['database_status']))
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {{ $healthData['database_status']['status'] === 'connected' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
+                                <i class="fas fa-circle mr-1 text-[7px] {{ $healthData['database_status']['status'] === 'connected' ? 'text-green-500' : 'text-red-500' }}"></i>
+                                {{ $healthData['database_status']['status'] === 'connected' ? 'เชื่อมต่อแล้ว' : ucfirst($healthData['database_status']['status']) }}
+                            </span>
+                        @else
+                            <span class="text-gray-500">ไม่สามารถเข้าถึงข้อมูลได้</span>
+                        @endif
+                    </dd>
+                </div>
+                <div class="flex items-center justify-between gap-4 py-2">
+                    <dt class="text-gray-600"><i class="fas fa-memory mr-1.5 text-gray-400"></i>แคช</dt>
+                    <dd class="flex items-center gap-3">
+                        @if(isset($healthData['cache_status']['driver']))
+                            <span class="text-xs text-gray-500">{{ ucfirst($healthData['cache_status']['driver']) }}</span>
+                        @endif
+                        @if(isset($healthData['cache_status']))
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {{ $healthData['cache_status']['status'] === 'working' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
+                                <i class="fas fa-circle mr-1 text-[7px] {{ $healthData['cache_status']['status'] === 'working' ? 'text-green-500' : 'text-red-500' }}"></i>
+                                {{ $healthData['cache_status']['status'] === 'working' ? 'ใช้งานได้' : ucfirst($healthData['cache_status']['status']) }}
+                            </span>
+                        @else
+                            <span class="text-gray-500">ไม่สามารถเข้าถึงข้อมูลได้</span>
+                        @endif
+                    </dd>
+                </div>
+                <div class="flex items-center justify-between gap-4 py-2">
+                    <dt class="text-gray-600"><i class="fas fa-clock mr-1.5 text-gray-400"></i>อัปไทม์</dt>
+                    <dd class="text-right font-medium text-gray-900">{{ $healthData['uptime'] ?? '—' }}</dd>
+                </div>
+            </dl>
+            <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-gray-100 pt-3 text-xs">
+                <a href="{{ request()->fullUrlWithQuery(['tab' => 'performance']) }}" class="font-medium text-primary-600 hover:text-primary-800">ดูกราฟประสิทธิภาพ <i class="fas fa-arrow-right text-[9px]"></i></a>
+                <a href="{{ request()->fullUrlWithQuery(['tab' => 'database']) }}" class="font-medium text-primary-600 hover:text-primary-800">ดูสถิติฐานข้อมูล <i class="fas fa-arrow-right text-[9px]"></i></a>
+                <a href="{{ request()->fullUrlWithQuery(['tab' => 'environment']) }}" class="font-medium text-primary-600 hover:text-primary-800">ดูสภาพแวดล้อม <i class="fas fa-arrow-right text-[9px]"></i></a>
+            </p>
+        </section>
+    </div>
+    @endif
+
+    @if($tab === 'database')
+
+    <!-- Database Statistics: ตารางเป็นแถวตัวเลข ไม่ใช่การ์ดใบใหญ่ -->
+    @if(isset($databaseStats) && !empty($databaseStats))
+    <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-100 px-4 py-3">
+            <h3 class="text-sm font-semibold text-gray-900">
+                <i class="fas fa-table text-primary-600 mr-2"></i>
+                สถิติฐานข้อมูล
+            </h3>
+        </div>
+        @if(isset($databaseStats['tables']))
+        <dl class="grid grid-cols-2 md:grid-cols-3">
+            @foreach($databaseStats['tables'] as $table => $count)
+            <div class="border-b border-r border-gray-100 px-4 py-3">
+                <dt class="text-xs font-medium capitalize text-gray-500">{{ str_replace('tb_', '', $table) }}</dt>
+                <dd class="mt-0.5 text-lg font-bold tabular-nums text-gray-900">{{ number_format($count) }} <span class="text-[11px] font-normal text-gray-400">รายการ</span></dd>
+            </div>
+            @endforeach
+        </dl>
+        @endif
+        <div class="grid grid-cols-1 gap-px bg-gray-100 sm:grid-cols-2">
+            <div class="flex items-center justify-between bg-green-50 px-4 py-3">
+                <span class="text-sm text-gray-600">รายการเก็บขนใหม่ (24 ชม.)</span>
+                <span class="text-lg font-bold tabular-nums text-green-700">{{ number_format($databaseStats['recent_transactions'] ?? 0) }}</span>
+            </div>
+            <div class="flex items-center justify-between bg-blue-50 px-4 py-3">
+                <span class="text-sm text-gray-600">ผู้ใช้ที่ใช้งาน (24 ชม.)</span>
+                <span class="text-lg font-bold tabular-nums text-blue-700">{{ number_format($databaseStats['recent_users'] ?? 0) }}</span>
+            </div>
+        </div>
+    </div>
+    @else
+    <div class="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500 shadow-sm">ไม่มีข้อมูลสถิติฐานข้อมูล</div>
+    @endif
+    @endif
+
+    @if($tab === 'performance')
+    <!-- Performance Trends -->
+    <div class="mb-4">
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+            <div class="px-4 py-3 border-b border-gray-100">
+                <h3 class="text-sm font-semibold text-gray-900">
+                    <i class="fas fa-chart-line text-primary-600 mr-2"></i>
+                    แนวโน้มประสิทธิภาพ (24 ชั่วโมงล่าสุด)
+                </h3>
+            </div>
+            <div class="p-4">
+                <div class="h-72">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Database Performance -->
+    <div>
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+            <div class="px-4 py-3 border-b border-gray-100">
+                <h3 class="text-sm font-semibold text-gray-900">
+                    <i class="fas fa-database text-primary-600 mr-2"></i>
+                    ประสิทธิภาพฐานข้อมูล
+                </h3>
+            </div>
+            <div class="p-4">
+                <div id="database-performance">
+                    <div class="text-center py-8">
+                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto"></div>
+                        <p class="text-gray-500 mt-2">กำลังโหลด...</p>
                     </div>
                 </div>
             </div>
@@ -183,52 +241,18 @@
     </div>
     @endif
 
-    <!-- Performance Trends -->
-    <div class="mb-8">
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-chart-line text-primary-600 mr-2"></i>
-                    Performance Trends (Last 24 Hours)
-                </h3>
-            </div>
-            <div class="p-6">
-                <canvas id="performanceChart" width="400" height="200"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- Database Performance -->
-    <div class="mb-8">
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-database text-primary-600 mr-2"></i>
-                    Database Performance
-                </h3>
-            </div>
-            <div class="p-6">
-                <div id="database-performance">
-                    <div class="text-center py-8">
-                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto"></div>
-                        <p class="text-gray-500 mt-2">Loading...</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
+    @if($tab === 'queries')
     <!-- Slow & Duplicate Queries Table -->
-    <div class="mb-8" id="slow-queries-section">
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
+    <div id="slow-queries-section">
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+            <div class="px-4 py-3 border-b border-gray-100">
+                <h3 class="text-sm font-semibold text-gray-900">
                     <i class="fas fa-exclamation-triangle text-error-600 mr-2"></i>
-                    Slow, Locked & Duplicate Queries
+                    คิวรีช้า ติดล็อก และซ้ำ
                 </h3>
-                <p class="text-sm text-gray-600 mt-1">Monitor problematic queries that need attention</p>
+                <p class="text-xs text-gray-500 mt-0.5">คิวรีที่มีปัญหาและควรตรวจดู</p>
             </div>
-            <div class="p-6">
+            <div class="p-4">
                 <div id="slow-queries-table">
                     <div class="text-center py-8">
                         <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-error-600 mx-auto"></div>
@@ -239,176 +263,11 @@
         </div>
     </div>
 
-    <!-- System Resources -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <!-- Memory Usage -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-memory text-primary-600 mr-2"></i>
-                    Memory Usage
-                </h3>
-            </div>
-            <div class="p-6">
-                @if(isset($healthData['memory_usage']) && !isset($healthData['memory_usage']['error']))
-                    <div class="space-y-4">
-                        <div>
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-sm font-medium text-gray-600">Current Usage</span>
-                                <span class="text-sm font-semibold text-gray-900">{{ $healthData['memory_usage']['current'] }}</span>
-                            </div>
-                            <div class="w-full bg-gray-200 rounded-full h-2">
-                                <div id="system-health-memory-progress" class="bg-primary-600 h-2 rounded-full transition-all duration-300" 
-                                     style="width: {{ $healthData['memory_usage']['percentage'] }}%"></div>
-                            </div>
-                            <div id="system-health-memory-pct-label" class="text-xs text-gray-500 mt-1">{{ $healthData['memory_usage']['percentage'] }}% used</div>
-                        </div>
-                        
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="bg-gray-50 p-3 rounded-lg">
-                                <div class="text-xs text-gray-500 mb-1">Peak Usage</div>
-                                <div class="text-sm font-semibold text-gray-900">{{ $healthData['memory_usage']['peak'] }}</div>
-                            </div>
-                            <div class="bg-gray-50 p-3 rounded-lg">
-                                <div class="text-xs text-gray-500 mb-1">Memory Limit</div>
-                                <div class="text-sm font-semibold text-gray-900">{{ $healthData['memory_usage']['limit'] }}</div>
-                            </div>
-                        </div>
-                    </div>
-                @else
-                    <div class="text-center py-8">
-                        <i class="fas fa-exclamation-triangle text-warning-500 text-3xl mb-3"></i>
-                        <p class="text-gray-600">{{ $healthData['memory_usage']['error'] ?? 'ไม่สามารถเข้าถึงข้อมูลได้' }}</p>
-                    </div>
-                @endif
-            </div>
-        </div>
+    @endif
 
-        <!-- Disk Space -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-hdd text-primary-600 mr-2"></i>
-                    Disk Space
-                </h3>
-            </div>
-            <div class="p-6">
-                @if(isset($healthData['disk_space']) && !isset($healthData['disk_space']['error']))
-                    <div class="space-y-4">
-                        <div>
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-sm font-medium text-gray-600">Used Space</span>
-                                <span class="text-sm font-semibold text-gray-900">{{ $healthData['disk_space']['used'] }}</span>
-                            </div>
-                            <div class="w-full bg-gray-200 rounded-full h-2">
-                                <div id="system-health-disk-progress" class="bg-success-600 h-2 rounded-full transition-all duration-300" 
-                                     style="width: {{ $healthData['disk_space']['percentage'] }}%"></div>
-                            </div>
-                            <div id="system-health-disk-pct-label" class="text-xs text-gray-500 mt-1">{{ $healthData['disk_space']['percentage'] }}% used</div>
-                        </div>
-                        
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="bg-gray-50 p-3 rounded-lg">
-                                <div class="text-xs text-gray-500 mb-1">Free Space</div>
-                                <div class="text-sm font-semibold text-gray-900">{{ $healthData['disk_space']['free'] }}</div>
-                            </div>
-                            <div class="bg-gray-50 p-3 rounded-lg">
-                                <div class="text-xs text-gray-500 mb-1">Total Space</div>
-                                <div class="text-sm font-semibold text-gray-900">{{ $healthData['disk_space']['total'] }}</div>
-                            </div>
-                        </div>
-                    </div>
-                @else
-                    <div class="text-center py-8">
-                        <i class="fas fa-exclamation-triangle text-warning-500 text-3xl mb-3"></i>
-                        <p class="text-gray-600">{{ $healthData['disk_space']['error'] ?? 'ไม่สามารถเข้าถึงข้อมูลได้' }}</p>
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
-
-    <!-- Database & Cache Status -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <!-- Database Status -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-database text-primary-600 mr-2"></i>
-                    Database Status
-                </h3>
-            </div>
-            <div class="p-6">
-                @if(isset($healthData['database_status']))
-                    <div class="space-y-4">
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm font-medium text-gray-600">Connection Status</span>
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $healthData['database_status']['status'] === 'connected' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                                <i class="fas fa-circle mr-1 {{ $healthData['database_status']['status'] === 'connected' ? 'text-green-500' : 'text-red-500' }}"></i>
-                                {{ ucfirst($healthData['database_status']['status']) }}
-                            </span>
-                        </div>
-                        
-                        @if(isset($healthData['database_status']['response_time_ms']))
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm font-medium text-gray-600">Response Time</span>
-                            <span class="text-sm font-semibold text-gray-900">{{ $healthData['database_status']['response_time_ms'] }}ms</span>
-                        </div>
-                        @endif
-                        
-                        @if(isset($healthData['database_status']['connection_count']))
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm font-medium text-gray-600">Active Connections</span>
-                            <span class="text-sm font-semibold text-gray-900">{{ $healthData['database_status']['connection_count'] }}</span>
-                        </div>
-                        @endif
-                    </div>
-                @else
-                    <div class="text-center py-8">
-                        <i class="fas fa-exclamation-triangle text-warning-500 text-3xl mb-3"></i>
-                        <p class="text-gray-600">ไม่สามารถเข้าถึงข้อมูลได้</p>
-                    </div>
-                @endif
-            </div>
-        </div>
-
-        <!-- Cache Status -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-memory text-primary-600 mr-2"></i>
-                    Cache Status
-                </h3>
-            </div>
-            <div class="p-6">
-                @if(isset($healthData['cache_status']))
-                    <div class="space-y-4">
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm font-medium text-gray-600">Cache Status</span>
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $healthData['cache_status']['status'] === 'working' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                                <i class="fas fa-circle mr-1 {{ $healthData['cache_status']['status'] === 'working' ? 'text-green-500' : 'text-red-500' }}"></i>
-                                {{ ucfirst($healthData['cache_status']['status']) }}
-                            </span>
-                        </div>
-                        
-                        @if(isset($healthData['cache_status']['driver']))
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm font-medium text-gray-600">Cache Driver</span>
-                            <span class="text-sm font-semibold text-gray-900">{{ ucfirst($healthData['cache_status']['driver']) }}</span>
-                        </div>
-                        @endif
-                    </div>
-                @else
-                    <div class="text-center py-8">
-                        <i class="fas fa-exclamation-triangle text-warning-500 text-3xl mb-3"></i>
-                        <p class="text-gray-600">ไม่สามารถเข้าถึงข้อมูลได้</p>
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
-
+    @if($tab === 'environment')
     @include('monitoring.partials.system-environment', ['systemInfo' => $systemInfo])
+    @endif
 </div>
 
 <!-- Chart.js CDN -->
@@ -422,7 +281,9 @@ let chartData = [];
 
 // Initialize Chart.js
 function initializeChart() {
-    const ctx = document.getElementById('performanceChart').getContext('2d');
+    const canvas = document.getElementById('performanceChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
     
     performanceChart = new Chart(ctx, {
         type: 'line',
@@ -486,7 +347,8 @@ function initializeChart() {
 
 // Load performance chart data
 function loadPerformanceChart() {
-    fetch('{{ route("system-health.performance-chart") }}')
+    if (!performanceChart) return Promise.resolve();
+    return fetch('{{ route("system-health.performance-chart") }}')
         .then(response => response.json())
         .then(data => {
             if (data.chart_data) {
@@ -514,8 +376,9 @@ function updateChart(data) {
 
 // Load database performance data
 function loadDatabasePerformance() {
+    if (!document.getElementById('database-performance')) return Promise.resolve();
     // Load both database performance and slow queries data
-    Promise.all([
+    return Promise.all([
         fetch('{{ route("system-health.database-performance") }}').then(r => r.json()),
         fetch('{{ route("system-health.slow-queries") }}').then(r => r.json())
     ])
@@ -650,7 +513,8 @@ function updateDatabasePerformance(data) {
 
 // Load slow queries
 function loadSlowQueries() {
-    fetch('{{ route("system-health.slow-queries") }}')
+    if (!document.getElementById('slow-queries-table')) return Promise.resolve();
+    return fetch('{{ route("system-health.slow-queries") }}')
         .then(response => response.json())
         .then(data => {
             updateSlowQueriesTable(data);
@@ -803,47 +667,13 @@ function updateSlowQueriesTable(data) {
     container.innerHTML = html;
 }
 
-// Refresh slow queries manually
-function refreshSlowQueries() {
-    loadSlowQueries();
-}
-
-// Scroll to slow queries section
-function scrollToSlowQueries() {
-    const element = document.getElementById('slow-queries-section');
-    if (element) {
-        element.scrollIntoView({ 
-            behavior: 'smooth', 
-            block: 'start' 
-        });
-        
-        // Add highlight effect
-        element.style.transition = 'box-shadow 0.3s ease';
-        element.style.boxShadow = '0 0 0 3px rgba(59, 130, 246, 0.3)';
-        
-        setTimeout(() => {
-            element.style.boxShadow = '';
-        }, 2000);
-    }
-}
-
-// Scroll to database performance section
-function scrollToDatabasePerformance() {
-    const element = document.querySelector('[id*="database-performance"]');
-    if (element) {
-        element.scrollIntoView({ 
-            behavior: 'smooth', 
-            block: 'start' 
-        });
-        
-        // Add highlight effect
-        element.style.transition = 'box-shadow 0.3s ease';
-        element.style.boxShadow = '0 0 0 3px rgba(59, 130, 246, 0.3)';
-        
-        setTimeout(() => {
-            element.style.boxShadow = '';
-        }, 2000);
-    }
+// โหลดเฉพาะส่วนที่แท็บปัจจุบันแสดงอยู่
+function refreshVisibleData() {
+    const jobs = [refreshData()];
+    if (document.getElementById('performanceChart')) jobs.push(loadPerformanceChart());
+    if (document.getElementById('database-performance')) jobs.push(loadDatabasePerformance());
+    if (document.getElementById('slow-queries-table')) jobs.push(loadSlowQueries());
+    return Promise.all(jobs);
 }
 
 // Handle refresh button click
@@ -866,12 +696,7 @@ function handleRefresh() {
     icon.classList.add('animate-spin');
     
     // Call refresh functions
-    Promise.all([
-        refreshData(),
-        loadPerformanceChart(),
-        loadDatabasePerformance(),
-        loadSlowQueries()
-    ]).finally(() => {
+    refreshVisibleData().finally(() => {
         // Remove loading state
         refreshBtn.disabled = false;
         refreshBtn.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -892,21 +717,22 @@ function refreshData() {
             // Update timestamp
             const lastUpdateElement = document.getElementById('last-update');
             if (lastUpdateElement) {
-                lastUpdateElement.textContent = 'Last Update: ' + data.timestamp;
+                lastUpdateElement.innerHTML = '<i class="fas fa-clock mr-1"></i>อัปเดตล่าสุด: ' + data.timestamp;
             }
-            
+
             // Update system status
-            const statusElement = document.querySelector('.inline-flex.items-center.px-3.py-1.rounded-full');
+            const statusElement = document.getElementById('system-status-pill');
             if (statusElement) {
-                statusElement.textContent = data.health.status.charAt(0).toUpperCase() + data.health.status.slice(1);
-                statusElement.className = `inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${data.health.status === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`;
+                const healthy = data.health.status === 'healthy';
+                statusElement.innerHTML = `<i class="fas fa-circle mr-1.5 text-[8px] ${healthy ? 'text-green-500' : 'text-red-500'}"></i>${healthy ? 'ปกติ' : data.health.status}`;
+                statusElement.className = `inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${healthy ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`;
             }
-            
+
             // Update performance metrics
-            updateMetric('Avg Response Time', data.performance.avg_response_time);
-            updateMetric('Slow Queries', data.performance.slow_queries_count);
-            updateMetric('Cache Hit Rate', data.performance.cache_hit_rate);
-            updateMetric('Active Users', data.health.active_users);
+            updateMetric('metric-avg-response', data.performance.avg_response_time);
+            updateMetric('metric-slow-queries', data.performance.slow_queries_count);
+            updateMetric('metric-cache-hit', data.performance.cache_hit_rate);
+            updateMetric('metric-active-users', data.health.active_users);
             
             // Update memory usage progress bar
             if (data.health.memory_usage && !data.health.memory_usage.error) {
@@ -929,27 +755,10 @@ function refreshData() {
         });
 }
 
-function updateMetric(metricName, value) {
-    // Find elements by looking for specific text content
-    const allElements = document.querySelectorAll('*');
-    let found = false;
-    
-    allElements.forEach(element => {
-        if (element.textContent && element.textContent.trim() === metricName) {
-            // Look for the value element in the same card
-            const card = element.closest('.bg-white');
-            if (card) {
-                const valueElement = card.querySelector('.text-2xl.font-bold');
-                if (valueElement) {
-                    valueElement.textContent = value || 'N/A';
-                    found = true;
-                }
-            }
-        }
-    });
-    
-    if (!found) {
-        console.warn(`Could not find element for metric: ${metricName}`);
+function updateMetric(elementId, value) {
+    const element = document.getElementById(elementId);
+    if (element) {
+        element.textContent = value ?? 'N/A';
     }
 }
 
@@ -962,38 +771,31 @@ function updateProgressBar(type, percentage, value) {
         fill.style.width = percentage + '%';
     }
     if (label) {
-        label.textContent = percentage + '% used';
+        label.textContent = 'ใช้ไป ' + percentage + '%';
     }
-    if (!fill && !label) {
-        console.warn(`Could not find progress bar for type: ${type}`);
-    }
+}
+
+// ลิงก์เก่า #environment / #deploy-source ให้เปิดแท็บสภาพแวดล้อม
+if (['#environment', '#deploy-source'].includes(window.location.hash)
+    && !new URLSearchParams(window.location.search).has('tab')) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', 'environment');
+    window.location.replace(url.toString());
 }
 
 // Initialize everything when page loads
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize chart
     try {
         initializeChart();
     } catch (error) {
         console.error('Error initializing chart:', error);
     }
-    
-    // Load initial data
-    try {
-        loadPerformanceChart();
-        loadDatabasePerformance();
-        loadSlowQueries();
-    } catch (error) {
-        console.error('Error loading initial data:', error);
-    }
-    
+
+    // Load initial data เฉพาะแท็บที่แสดงอยู่
+    refreshVisibleData().catch(error => console.error('Error loading initial data:', error));
+
     // Start auto-refresh
-    refreshInterval = setInterval(() => {
-        refreshData();
-        loadPerformanceChart();
-        loadDatabasePerformance();
-        loadSlowQueries();
-    }, 30000); // 30 seconds
+    refreshInterval = setInterval(refreshVisibleData, 30000); // 30 seconds
 });
 
 // Stop auto-refresh when page is hidden
@@ -1001,12 +803,7 @@ document.addEventListener('visibilitychange', function() {
     if (document.hidden) {
         clearInterval(refreshInterval);
     } else {
-        refreshInterval = setInterval(() => {
-            refreshData();
-            loadPerformanceChart();
-            loadDatabasePerformance();
-            loadSlowQueries();
-        }, 30000);
+        refreshInterval = setInterval(refreshVisibleData, 30000);
     }
 });
 </x-csp-script>
