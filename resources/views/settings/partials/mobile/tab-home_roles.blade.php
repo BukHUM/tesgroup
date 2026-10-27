@@ -68,7 +68,7 @@
             </div>
 
             <div>
-                <p class="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">ปุ่มเมนูหลัก (5 รายการ)</p>
+                <p class="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">ปุ่มเมนูหลัก ({{ count($mobileMenuKeys) }} รายการ)</p>
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                     @foreach($mobileMenuKeys as $menuKey)
                         @php $mChecked = !empty($oldMobileMenus[$menuKey]); @endphp

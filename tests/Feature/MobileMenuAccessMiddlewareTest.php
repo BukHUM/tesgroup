@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EnsureMobileMenuAccess;
 use App\Models\Dashboard;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -46,6 +48,102 @@ class MobileMenuAccessMiddlewareTest extends TestCase
 
         $response->assertStatus(403)
             ->assertJsonPath('menu_key', 'first_weight');
+    }
+
+    public function test_transfer_menus_are_off_by_default_and_can_be_set_per_role(): void
+    {
+        $this->assertContains('transfer_hub', MobileHomeLayoutDefinition::MENU_KEYS);
+        $this->assertContains('transfer_haul', MobileHomeLayoutDefinition::MENU_KEYS);
+
+        // layout เดิมที่ยังไม่มี key เมนูส่งต่อ → ปิด (ไม่ให้พนักงานทั่วไปเห็นเมนูที่ไม่เกี่ยว)
+        $legacy = MobileHomeLayoutDefinition::normalize(['widgets' => ['menu_tiles'], 'menus' => ['collection' => true]]);
+        $this->assertFalse($legacy['menus']['transfer_hub']);
+        $this->assertFalse($legacy['menus']['transfer_haul']);
+
+        // แอดมินเห็นทุกเมนู
+        $admin = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_ADMIN);
+        $this->assertTrue($admin['menus']['transfer_hub']);
+        $this->assertTrue($admin['menus']['transfer_haul']);
+
+        // บันทึกจากฟอร์มตั้งค่าได้ต่อเมนู
+        $fromForm = MobileHomeLayoutDefinition::fromFormInput([
+            'mobile_widgets' => ['menu_tiles'],
+            'mobile_menus' => ['transfer_haul' => '1', 'transfer_hub' => '0'],
+        ]);
+        $this->assertTrue($fromForm['menus']['transfer_haul']);
+        $this->assertFalse($fromForm['menus']['transfer_hub']);
+    }
+
+    public function test_transfer_apis_follow_role_menus(): void
+    {
+        $driver = $this->userWithMenus('haul_only', ['transfer_haul']);
+        $hubStaff = $this->userWithMenus('hub_only', ['transfer_hub']);
+        $outsider = $this->userWithMenus('no_transfer', ['collection']);
+
+        // ทีมลาก (เมนูเที่ยวส่งต่อ): ดูรายการเที่ยวได้ แต่เข้าคิวศูนย์พักและสร้างเที่ยวไม่ได้
+        $this->assertSame(200, $this->runMenuMiddleware($driver, 'GET', 'api/mobile/transfer-hub/shipments'));
+        $this->assertSame(200, $this->runMenuMiddleware($driver, 'POST', 'api/mobile/transfer-hub/shipments/5'));
+        $this->assertSame(403, $this->runMenuMiddleware($driver, 'GET', 'api/mobile/transfer-hub/yard-queue'));
+        $this->assertSame(403, $this->runMenuMiddleware($driver, 'POST', 'api/mobile/transfer-hub/shipments'));
+
+        // เจ้าหน้าที่ศูนย์พัก (เมนูคิวศูนย์พัก): เข้าคิว/สร้างเที่ยวได้ แต่อัปเดตเที่ยวของทีมลากไม่ได้
+        $this->assertSame(200, $this->runMenuMiddleware($hubStaff, 'GET', 'api/mobile/transfer-hub/yard-queue'));
+        $this->assertSame(200, $this->runMenuMiddleware($hubStaff, 'POST', 'api/mobile/transfer-hub/shipments'));
+        $this->assertSame(200, $this->runMenuMiddleware($hubStaff, 'GET', 'api/mobile/transfer-hub/shipments'));
+        $this->assertSame(403, $this->runMenuMiddleware($hubStaff, 'POST', 'api/mobile/transfer-hub/shipments/5'));
+
+        // พนักงานที่ไม่มีเมนูส่งต่อ: เข้าไม่ได้เลย
+        $this->assertSame(403, $this->runMenuMiddleware($outsider, 'GET', 'api/mobile/transfer-hub/shipments'));
+        $this->assertSame(403, $this->runMenuMiddleware($outsider, 'GET', 'api/mobile/transfer-hub/yard-queue'));
+    }
+
+    /**
+     * @param  list<string>  $enabledMenus
+     */
+    private function userWithMenus(string $name, array $enabledMenus): User
+    {
+        $default = Dashboard::query()->where('code', Dashboard::CODE_DEFAULT)->firstOrFail();
+
+        $role = Role::query()->create([
+            'name' => 'Menu '.$name,
+            'description' => 'test',
+            'hierarchy_level' => 1000,
+            'inactive' => 0,
+            'permissions' => json_encode([]),
+            'web_permissions' => json_encode([]),
+            'allow_web_login' => 0,
+            'allow_mobile_login' => 1,
+        ]);
+
+        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_DEFAULT);
+        foreach (MobileHomeLayoutDefinition::MENU_KEYS as $key) {
+            $layout['menus'][$key] = in_array($key, $enabledMenus, true);
+        }
+        $role->dashboards()->sync([
+            $default->id => ['is_default' => true, 'mobile_layout_json' => json_encode($layout, JSON_UNESCAPED_UNICODE)],
+        ]);
+
+        $user = User::query()->create([
+            'email' => $name.'@test.local',
+            'password' => 'password',
+            'uname' => $name,
+            'full_name' => $name,
+            'inactive' => 0,
+        ]);
+        $user->roles()->attach($role->id);
+
+        return $user->fresh(['roles']);
+    }
+
+    /** คืน HTTP status ที่ middleware ตัดสิน (200 = ปล่อยผ่านไป controller) */
+    private function runMenuMiddleware(User $user, string $method, string $path): int
+    {
+        $request = Request::create('/'.$path, $method);
+        $request->setUserResolver(fn () => $user);
+
+        return app(EnsureMobileMenuAccess::class)
+            ->handle($request, fn () => response('ok'))
+            ->getStatusCode();
     }
 
     private function userWithoutCollectionMenu(): User

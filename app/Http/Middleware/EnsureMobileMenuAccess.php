@@ -53,6 +53,15 @@ class EnsureMobileMenuAccess
             return $next($request);
         }
 
+        // รายการเที่ยวส่งต่อ (GET shipments) ใช้ร่วมกันทั้งเมนูคิวศูนย์พักและเที่ยวส่งต่อ (ทีมลาก)
+        if ($menuKey === 'transfer_hub'
+            && $request->isMethod('GET')
+            && $request->is('api/mobile/transfer-hub/shipments')
+            && $gate->allows($user, 'transfer_haul')
+        ) {
+            return $next($request);
+        }
+
         return $gate->denyResponse($menuKey);
     }
 
