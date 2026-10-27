@@ -167,16 +167,16 @@ class HomeMainMenuColumn extends StatelessWidget {
         children: [
           if (on('transfer_hub'))
             _HomeMenuRow(
-              title: 'คิวศูนย์พัก',
-              subtitle: 'ถ่ายมูลฝอยขึ้นรถบรรทุก',
+              title: 'รายการหน้าลาน',
+              subtitle: 'รายการตกค้างที่ศูนย์พัก',
               icon: FontAwesomeIcons.warehouse.data,
               color: AppMenuColor.transferHub,
               onTap: () => actions.openTransferHub(context),
             ),
           if (on('transfer_haul'))
             _HomeMenuRow(
-              title: 'เที่ยวส่งต่อ',
-              subtitle: 'ขนจากศูนย์พักไปโรงกำจัด',
+              title: 'รายการส่งต่อโรงกำจัด',
+              subtitle: 'ขนจากศูนย์พักไปส่งโรงกำจัด',
               icon: FontAwesomeIcons.truck.data,
               color: AppMenuColor.transferHaul,
               badge: badges['transfer_haul'],

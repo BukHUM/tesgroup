@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureMobileMaintenanceMode;
 use App\Http\Middleware\EnsureMobileMenuAccess;
 use App\Models\Car;
 use App\Models\Factory;
+use App\Models\FactoryVisit;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Role;
@@ -19,10 +20,13 @@ use App\Models\TransferLoad;
 use App\Models\TransferShipment;
 use App\Models\User;
 use App\Models\WasteType;
+use App\Services\Factory\FactoryApprovalService;
+use App\Services\Factory\FactoryWeighingService;
 use App\Services\Mobile\MobileHomeNextActionSummary;
 use App\Services\TransactionCollectionStatusService;
 use App\Services\TransactionWriteGuard;
 use App\Services\Transfer\TransferHubService;
+use App\Support\FactoryVisitStatus;
 use App\Support\SchemaCache;
 use App\Support\TransactionDeliveryRules;
 use Illuminate\Support\Facades\Artisan;
@@ -1465,6 +1469,132 @@ final class TransferHubFlowTest extends TestCase
         $this->assertTrue($service->markDeparted($shipment, (int) $driver->id)['ok']);
         $this->assertTrue($service->completeWithNonWeights($shipment->fresh(), 20.0, 25.0, (int) $driver->id)['ok']);
         $this->assertNull($summary->forUser($driver, $notDone)['active_transfer_shipment']);
+    }
+
+    public function test_handover_opens_factory_visit_and_approval_closes_the_trip(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load') || ! SchemaCache::hasTable('tb_factory_visit')) {
+            $this->markTestSkipped('transfer hub / factory visit tables not migrated');
+        }
+
+        $this->withoutMiddleware([
+            EnsureMobileMaintenanceMode::class,
+            EnsureMobileMenuAccess::class,
+        ]);
+
+        [$driver, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 80.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $driver->id);
+
+        $makeUser = fn (string $name) => User::query()->create([
+            'uname' => $name.'_'.Str::random(5),
+            'full_name' => $name,
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+        $officer = $makeUser('officer');
+        $outsider = $makeUser('outsider');
+
+        $trailer = $this->ensureCar('TR-HO-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-HO-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางส่งมอบ',
+            'full_name' => 'ปลายทางส่งมอบ',
+            'can_receive_transfer' => false,
+            'can_dispose' => true,
+        ]);
+        $load = $service->createLoad($tx->fresh(), (int) $trailer->id, 80.0, (int) $driver->id);
+        $this->assertTrue($load['ok'], $load['message']);
+        $created = $service->createShipment(
+            [(int) $load['load']->id],
+            (int) $hub->id,
+            (int) $dest->id,
+            (int) $head->id,
+            (int) $trailer->id,
+            (int) $driver->id,
+            null,
+            (int) $officer->id,
+            '96/69',
+        );
+        $this->assertTrue($created['ok'], $created['message']);
+        $shipment = $created['shipment'];
+        $url = '/api/mobile/transfer-hub/shipments/'.$shipment->id;
+
+        // ยังไม่ออกเดินทาง → ส่งมอบไม่ได้
+        $this->actingAs($driver, 'sanctum')->postJson($url.'/handover')->assertStatus(422);
+
+        $this->assertTrue($service->markDeparted($shipment, (int) $driver->id)['ok']);
+
+        // คนที่ไม่เกี่ยวข้องส่งมอบเที่ยวคนอื่นไม่ได้
+        $this->actingAs($outsider, 'sanctum')->postJson($url.'/handover')->assertNotFound();
+
+        // รายละเอียดเที่ยวสำหรับคนขับ
+        $detail = $this->actingAs($driver, 'sanctum')->getJson($url)->assertOk()->json('data');
+        $this->assertSame('departed', $detail['status']);
+        $this->assertTrue($detail['can_handover']);
+        $this->assertNull($detail['factory_visit']);
+        $this->assertSame('ปลายทางส่งมอบ', $detail['destination']);
+        $this->assertSame('ศูนย์พักทดสอบ', $detail['transfer_hub']);
+        $this->assertCount(1, $detail['items']);
+
+        // ส่งมอบ → เปิดรอบรับรถที่ปลายทาง: รถ = หัว, รายการ = ทั้งเที่ยว, เที่ยว = ถึงปลายทาง
+        $first = $this->actingAs($driver, 'sanctum')->postJson($url.'/handover')->assertOk();
+        $visitId = (int) $first->json('data.visit_id');
+        $this->assertGreaterThan(0, $visitId);
+
+        $shipment = $shipment->fresh();
+        $this->assertSame(TransferShipmentStatus::Arrived, $shipment->status);
+        $this->assertNotNull($shipment->arrived_at);
+        $this->assertSame($visitId, (int) $shipment->factory_visit_id);
+
+        $visit = FactoryVisit::query()->findOrFail($visitId);
+        $this->assertSame((int) $head->id, (int) $visit->car_id);
+        $this->assertSame((int) $dest->id, (int) $visit->factory_id);
+        $this->assertSame((int) $driver->id, (int) $visit->driver_id);
+        $this->assertSame([(int) $tx->id], $visit->visitTransactions()->pluck('transaction_id')->map(fn ($id) => (int) $id)->all());
+
+        // กดซ้ำ → กลับเข้ารอบเดิม ไม่เปิดรอบใหม่
+        $again = $this->actingAs($driver, 'sanctum')->postJson($url.'/handover')->assertOk();
+        $this->assertSame($visitId, (int) $again->json('data.visit_id'));
+        $this->assertSame(1, FactoryVisit::query()->where('car_id', $head->id)->count());
+
+        // ระหว่างส่งมอบ ปิดเที่ยวด้วยการกรอก NON ไม่ได้
+        $blocked = $service->completeWithNonWeights($shipment->fresh(), 40.0, 40.0, (int) $driver->id);
+        $this->assertFalse($blocked['ok']);
+
+        // ชั่งทั้งคัน (คนขับ): รถมีของ 120 → รถเปล่า 30 = สุทธิ 90 กก.
+        $visit = app(FactoryWeighingService::class)->completeWeighing($visit, 120.0, 30.0, (int) $driver->id);
+        $this->assertSame(90.0, (float) $visit->net_weight_kg);
+        $this->assertNull($tx->fresh()->completed_at, 'ยังไม่ปิดรายการก่อนเจ้าหน้าที่อนุมัติ');
+        $this->assertSame(TransferShipmentStatus::Arrived, $shipment->fresh()->status);
+
+        // เจ้าหน้าที่โรงกำจัดปลายทางอนุมัติ + เซ็นชื่อ → ปิดรายการและเที่ยว
+        $approved = app(FactoryApprovalService::class)->approve(
+            $visit,
+            null,
+            (int) $officer->id,
+            'เจ้าหน้าที่โรง',
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        );
+        $this->assertTrue($approved['ok'], $approved['message']);
+        $this->assertSame(1, $approved['approved_count']);
+
+        $this->assertNotNull($tx->fresh()->completed_at);
+        $done = $shipment->fresh();
+        $this->assertSame(TransferShipmentStatus::Completed, $done->status);
+        $this->assertNotNull($done->completed_at);
+        $this->assertSame(90.0, (float) $done->non_total_kg);
+        $this->assertSame(10.0, (float) $done->diff_kg);
+        $this->assertSame(0.125, (float) $done->diff_pct);
+        $this->assertSame(FactoryVisitStatus::CLOSED, $visit->fresh()->status);
+
+        // หลังปิด: รายละเอียดแสดงน้ำหนักที่ชั่งได้ และส่งมอบซ้ำไม่ได้
+        $final = $this->actingAs($driver, 'sanctum')->getJson($url)->assertOk()->json('data');
+        $this->assertFalse($final['can_handover']);
+        $this->assertEquals(90.0, $final['factory_visit']['net_weight_kg']);
+        $this->actingAs($driver, 'sanctum')->postJson($url.'/handover')->assertStatus(422);
     }
 
     public function test_transaction_detail_shows_transfer_chain_and_linkage(): void

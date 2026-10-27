@@ -2,9 +2,11 @@
 
 namespace App\Services\Factory;
 
+use App\Enums\TransferShipmentStatus;
 use App\Models\FactoryVisit;
 use App\Models\FactoryVisitTransaction;
 use App\Models\Transaction;
+use App\Models\TransferShipment;
 use App\Models\User;
 use App\Services\TransactionCollectionStatusService;
 use App\Services\TransactionEditHistoryService;
@@ -302,6 +304,7 @@ class FactoryVisitService
             ->where('inactive', 0)
             ->where('car_id', $carId)
             ->where('factory_id', $factoryId)
+            ->exceptTransfer()
             ->whereIn('status', FactoryVisitStatus::openStatuses())
             ->orderByRaw('CASE WHEN DATE(visit_date) = ? THEN 0 ELSE 1 END', [$visitDate])
             ->orderByDesc('id')
@@ -312,6 +315,7 @@ class FactoryVisitService
                 ->where('inactive', 0)
                 ->where('car_id', $carId)
                 ->where('factory_id', $factoryId)
+                ->exceptTransfer()
                 ->whereIn('status', FactoryVisitStatus::openStatuses())
                 ->whereHas(
                     'visitTransactions',
@@ -384,6 +388,95 @@ class FactoryVisitService
     }
 
     /**
+     * เปิดรอบรับรถที่โรงกำจัดปลายทางให้เที่ยวส่งต่อ (คนขับกด「ส่งมอบโรงกำจัด」)
+     * รถ = หัว (ถ้าไม่มีใช้พ่วง), รายการ = รายการเก็บขนทั้งหมดในเที่ยว — เปิดซ้ำคืนรอบเดิม
+     *
+     * @return array{ok: bool, message: string, visit?: array<string, mixed>}
+     */
+    public function openVisitForShipment(TransferShipment $shipment, int $userId): array
+    {
+        if (! in_array($shipment->status, [TransferShipmentStatus::Departed, TransferShipmentStatus::Arrived], true)) {
+            return ['ok' => false, 'message' => 'เที่ยวต้องออกเดินทางจากศูนย์พักก่อน จึงส่งมอบโรงกำจัดได้'];
+        }
+
+        $factoryId = (int) $shipment->destination_factory_id;
+        if ($factoryId < 1) {
+            return ['ok' => false, 'message' => 'เที่ยวนี้ยังไม่ระบุโรงกำจัดปลายทาง'];
+        }
+
+        $carId = (int) ($shipment->head_car_id ?: $shipment->trailer_car_id);
+        if ($carId < 1) {
+            return ['ok' => false, 'message' => 'เที่ยวนี้ยังไม่ระบุทะเบียนหัวรถหรือพ่วง'];
+        }
+
+        if ($shipment->factory_visit_id) {
+            $existing = FactoryVisit::query()->where('inactive', 0)->find((int) $shipment->factory_visit_id);
+            if ($existing !== null && $existing->isOpen()) {
+                return [
+                    'ok' => true,
+                    'message' => 'ดำเนินการชั่งต่อจากรอบที่เปิดอยู่',
+                    'visit' => $this->presenter->listItem($existing),
+                ];
+            }
+        }
+
+        $transactionIds = $shipment->loads()
+            ->active()
+            ->pluck('transaction_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($transactionIds === []) {
+            return ['ok' => false, 'message' => 'เที่ยวนี้ไม่มีรายการเก็บขน'];
+        }
+
+        $routeId = (int) ($shipment->route_parent_zone_id
+            ?: Transaction::query()->whereIn('id', $transactionIds)->value('route_parent_zone_id'));
+
+        $visit = DB::transaction(function () use ($shipment, $carId, $factoryId, $routeId, $transactionIds, $userId) {
+            $now = now();
+            $visit = FactoryVisit::create([
+                'visit_date' => $now->format('Y-m-d'),
+                'factory_id' => $factoryId,
+                'car_id' => $carId,
+                'driver_id' => $shipment->driver_id ?: null,
+                'route_parent_zone_id' => $routeId,
+                'status' => FactoryVisitStatus::ARRIVED,
+                'arrived_at' => $now,
+                'update_by' => $userId,
+            ]);
+
+            foreach ($transactionIds as $transactionId) {
+                FactoryVisitTransaction::create([
+                    'factory_visit_id' => $visit->id,
+                    'transaction_id' => $transactionId,
+                    'approval_status' => FactoryVisitStatus::APPROVAL_PENDING,
+                ]);
+            }
+
+            $this->weights->refreshVisitTotals($visit)->save();
+            $this->syncFactoryArrivalOnTransactions($visit);
+
+            $shipment->factory_visit_id = (int) $visit->id;
+            $shipment->status = TransferShipmentStatus::Arrived;
+            $shipment->arrived_at = $shipment->arrived_at ?? $now;
+            $shipment->update_by = $userId;
+            $shipment->save();
+
+            return $visit->fresh();
+        });
+
+        return [
+            'ok' => true,
+            'message' => 'เปิดรอบส่งมอบที่โรงกำจัดแล้ว',
+            'visit' => $this->presenter->listItem($visit),
+        ];
+    }
+
+    /**
      * สร้างหรือคืน visit สำหรับชั่งน้ำหนัก — ไม่ต้อง「เปิดรอบ」ด้วยมือ
      *
      * @return array{ok: bool, message: string, visit?: array<string, mixed>}
@@ -395,6 +488,7 @@ class FactoryVisitService
             ->where('car_id', $carId)
             ->where('factory_id', $factoryId)
             ->whereDate('visit_date', $visitDate)
+            ->exceptTransfer()
             ->whereIn('status', FactoryVisitStatus::openStatuses())
             ->first();
 

@@ -7,14 +7,16 @@ class TransferHubApi {
   final Services _sv;
 
   Future<
-      ({
-        bool ok,
-        String message,
-        List<Map<String, dynamic>> yard,
-        List<Map<String, dynamic>> loads,
-        List<Map<String, dynamic>> hubs,
-        List<Map<String, dynamic>> cars,
-      })> yardQueue({int? transferFactoryId}) async {
+    ({
+      bool ok,
+      String message,
+      List<Map<String, dynamic>> yard,
+      List<Map<String, dynamic>> loads,
+      List<Map<String, dynamic>> hubs,
+      List<Map<String, dynamic>> cars,
+    })
+  >
+  yardQueue({int? transferFactoryId}) async {
     final qs = transferFactoryId != null && transferFactoryId > 0
         ? '?transfer_factory_id=$transferFactoryId'
         : '';
@@ -25,7 +27,7 @@ class TransferHubApi {
         ok: false,
         message: envelope.userMessage.trim().isNotEmpty
             ? envelope.userMessage
-            : 'โหลดคิวศูนย์พักไม่สำเร็จ',
+            : 'โหลดรายการหน้าลานไม่สำเร็จ',
         yard: <Map<String, dynamic>>[],
         loads: <Map<String, dynamic>>[],
         hubs: <Map<String, dynamic>>[],
@@ -95,7 +97,7 @@ class TransferHubApi {
   }
 
   Future<({bool ok, String message, List<Map<String, dynamic>> items})>
-      listShipments({int? transferFactoryId, String? status}) async {
+  listShipments({int? transferFactoryId, String? status}) async {
     final parts = <String>[];
     if (transferFactoryId != null && transferFactoryId > 0) {
       parts.add('transfer_factory_id=$transferFactoryId');
@@ -116,6 +118,31 @@ class TransferHubApi {
       );
     }
     return (ok: true, message: '', items: _listFromEnvelope(envelope));
+  }
+
+  /// รายละเอียดเที่ยวเดียว (รูปแบบเดียวกับแต่ละแถวของ [listShipments])
+  Future<({bool ok, String message, Map<String, dynamic>? trip})> showShipment(
+    int shipmentId,
+  ) async {
+    _sv.apiUrl = 'api/mobile/transfer-hub/shipments/$shipmentId';
+    final envelope = await _sv.getEnvelope(null);
+    final data = envelope.data;
+    if (!envelope.success || data is! Map) {
+      return (
+        ok: false,
+        message: envelope.userMessage.trim().isNotEmpty
+            ? envelope.userMessage
+            : 'โหลดรายละเอียดไม่สำเร็จ',
+        trip: null,
+      );
+    }
+    return (ok: true, message: '', trip: Map<String, dynamic>.from(data));
+  }
+
+  /// ส่งมอบโรงกำจัด — เปิดรอบรับรถที่ปลายทาง ตอบ `visit_id` สำหรับเข้า wizard ชั่งทั้งคัน
+  Future<MobileApiEnvelope> handoverShipment(int shipmentId) async {
+    _sv.apiUrl = 'api/mobile/transfer-hub/shipments/$shipmentId/handover';
+    return _sv.postEnvelope(const <String, dynamic>{}, null);
   }
 
   Future<MobileApiEnvelope> updateShipment({

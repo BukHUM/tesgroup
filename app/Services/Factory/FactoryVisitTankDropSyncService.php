@@ -23,6 +23,11 @@ class FactoryVisitTankDropSyncService
 
     public function syncFromVisit(FactoryVisit $visit, int $userId): int
     {
+        // รอบของเที่ยวส่งต่อ — ถังไม่ได้ไปปลายทาง จึงไม่บันทึกการลงถังที่โรงกำจัดปลายทาง
+        if ($visit->linkedTransferShipment() !== null) {
+            return 0;
+        }
+
         if (! SchemaCache::hasTable('tb_transaction_dtl') || ! SchemaCache::hasTable('tb_tank_no_scan')) {
             return 0;
         }

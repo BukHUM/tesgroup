@@ -128,8 +128,8 @@ void main() {
     expect(find.text('เริ่มและปิดวัน'), findsOneWidget);
     // ไม่มีเมนูในกลุ่ม "อื่น ๆ" → ไม่แสดงหัวกลุ่ม
     expect(find.text('อื่น ๆ'), findsNothing);
-    expect(find.text('เที่ยวส่งต่อ'), findsOneWidget);
-    expect(find.text('คิวศูนย์พัก'), findsNothing);
+    expect(find.text('รายการส่งต่อโรงกำจัด'), findsOneWidget);
+    expect(find.text('รายการหน้าลาน'), findsNothing);
   });
 
   testWidgets('shows badges from home stats', (tester) async {
@@ -138,12 +138,12 @@ void main() {
       menus: {...allOff, 'collection': true, 'transfer_haul': true},
       badges: const {
         'collection': HomeMenuBadge('ค้าง 2', danger: true),
-        'transfer_haul': HomeMenuBadge('1 เที่ยว'),
+        'transfer_haul': HomeMenuBadge('1 รายการ'),
       },
     );
 
     expect(find.text('ค้าง 2'), findsOneWidget);
-    expect(find.text('1 เที่ยว'), findsOneWidget);
+    expect(find.text('1 รายการ'), findsOneWidget);
   });
 
   testWidgets('check-in gate locks the menu', (tester) async {

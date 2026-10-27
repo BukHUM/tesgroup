@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -95,6 +96,36 @@ class MobileMenuAccessMiddlewareTest extends TestCase
         // พนักงานที่ไม่มีเมนูส่งต่อ: เข้าไม่ได้เลย
         $this->assertSame(403, $this->runMenuMiddleware($outsider, 'GET', 'api/mobile/transfer-hub/shipments'));
         $this->assertSame(403, $this->runMenuMiddleware($outsider, 'GET', 'api/mobile/transfer-hub/yard-queue'));
+    }
+
+    public function test_hauler_can_weigh_own_transfer_visit_only(): void
+    {
+        $driver = $this->userWithMenus('hauler', ['transfer_haul']);
+        $other = $this->userWithMenus('other_hauler', ['transfer_haul']);
+        $plain = $this->userWithMenus('no_menu', ['collection']);
+
+        // รอบรับรถหมายเลข 7 เป็นของเที่ยวที่ $driver ขับ
+        DB::table('tb_transfer_shipment')->insert([
+            'driver_id' => $driver->id,
+            'factory_visit_id' => 7,
+        ]);
+
+        // เจ้าของเที่ยว: ดูรอบ + ชั่งรถมีของ/ลงของ/ชั่งรถเปล่า ได้
+        $this->assertSame(200, $this->runMenuMiddleware($driver, 'GET', 'api/mobile/factory-visit/7'));
+        $this->assertSame(200, $this->runMenuMiddleware($driver, 'POST', 'api/mobile/factory-visit/7/weigh-gross'));
+        $this->assertSame(200, $this->runMenuMiddleware($driver, 'POST', 'api/mobile/factory-visit/7/mark-unloaded'));
+        $this->assertSame(200, $this->runMenuMiddleware($driver, 'POST', 'api/mobile/factory-visit/7/weigh-tare'));
+
+        // แต่อนุมัติ/แก้น้ำหนักรายการ ต้องมีเมนู「ที่โรงกำจัด」
+        $this->assertSame(403, $this->runMenuMiddleware($driver, 'POST', 'api/mobile/factory-visit/7/approve'));
+        $this->assertSame(403, $this->runMenuMiddleware($driver, 'POST', 'api/mobile/factory-visit/7/cargo-weights/3'));
+        $this->assertSame(403, $this->runMenuMiddleware($driver, 'GET', 'api/mobile/factory-visit/list'));
+
+        // รอบของเที่ยวอื่น / ทีมลากคนอื่น / คนไม่มีเมนูเที่ยวส่งต่อ → ไม่ได้
+        $this->assertSame(403, $this->runMenuMiddleware($driver, 'GET', 'api/mobile/factory-visit/8'));
+        $this->assertSame(403, $this->runMenuMiddleware($other, 'GET', 'api/mobile/factory-visit/7'));
+        $this->assertSame(403, $this->runMenuMiddleware($other, 'POST', 'api/mobile/factory-visit/7/weigh-gross'));
+        $this->assertSame(403, $this->runMenuMiddleware($plain, 'GET', 'api/mobile/factory-visit/7'));
     }
 
     /**
@@ -187,6 +218,7 @@ class MobileMenuAccessMiddlewareTest extends TestCase
 
     private function ensureSchema(): void
     {
+        Schema::dropIfExists('tb_transfer_shipment');
         Schema::dropIfExists('tb_role_dashboard');
         Schema::dropIfExists('tb_dashboards');
         Schema::dropIfExists('tb_user_roles');
@@ -241,6 +273,12 @@ class MobileMenuAccessMiddlewareTest extends TestCase
             $table->boolean('is_default')->default(false);
             $table->json('mobile_layout_json')->nullable();
             $table->timestamps();
+        });
+
+        Schema::create('tb_transfer_shipment', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->unsignedBigInteger('factory_visit_id')->nullable();
         });
 
         Schema::create('tb_app_settings', function (Blueprint $table) {

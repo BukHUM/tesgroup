@@ -6,6 +6,7 @@ use App\Models\FactoryVisit;
 use App\Models\FactoryVisitTransaction;
 use App\Services\Mobile\MobileTransactionSignatureService;
 use App\Services\TransactionCollectionStatusService;
+use App\Services\Transfer\TransferHubService;
 use App\Support\AuditLogRecorder;
 use App\Support\FactoryVisitStatus;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,8 @@ class FactoryApprovalService
             return ['ok' => false, 'message' => 'ไม่มีรายการที่เลือกให้อนุมัติ', 'approved_count' => 0];
         }
 
+        $transferShipment = $visit->linkedTransferShipment();
+
         $approvedCount = 0;
         /** @var list<\App\Models\Transaction> $approvedTransactions */
         $approvedTransactions = [];
@@ -89,6 +92,7 @@ class FactoryApprovalService
             $latitude,
             $longitude,
             $chkAddress,
+            $transferShipment,
             &$approvedCount,
             &$approvedTransactions,
         ) {
@@ -105,6 +109,7 @@ class FactoryApprovalService
                     $transaction,
                     $userId,
                     dispatchNotification: false,
+                    fromTransferShipment: $transferShipment !== null,
                 );
                 if (($result['fnsuccess'] ?? 'false') !== 'true') {
                     throw new \RuntimeException($result['message'] ?? 'อนุมัติรายการไม่สำเร็จ');
@@ -145,6 +150,11 @@ class FactoryApprovalService
             }
 
             $this->weights->refreshVisitTotals($visit)->save();
+
+            // รอบของเที่ยวส่งต่อปิดครบ → ปิดเที่ยว (น้ำหนักสุทธิ/ส่วนต่างเทียบ Manifest รวม)
+            if ($transferShipment !== null && $visit->status === FactoryVisitStatus::CLOSED) {
+                app(TransferHubService::class)->completeFromFactoryVisit($transferShipment, $visit, $userId);
+            }
         });
 
         if ($approvedCount > 0) {

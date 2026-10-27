@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\TransferShipment;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMenuGate;
 use Closure;
@@ -53,7 +54,7 @@ class EnsureMobileMenuAccess
             return $next($request);
         }
 
-        // รายการเที่ยวส่งต่อ (GET shipments) ใช้ร่วมกันทั้งเมนูคิวศูนย์พักและเที่ยวส่งต่อ (ทีมลาก)
+        // รายการเที่ยวส่งต่อ (GET shipments) ใช้ร่วมกันทั้งเมนูรายการหน้าลานและรายการส่งต่อโรงกำจัด
         if ($menuKey === 'transfer_hub'
             && $request->isMethod('GET')
             && $request->is('api/mobile/transfer-hub/shipments')
@@ -62,7 +63,40 @@ class EnsureMobileMenuAccess
             return $next($request);
         }
 
+        // ทีมลากชั่งรอบรับรถของเที่ยวตัวเองที่โรงกำจัดปลายทาง (ดู/ชั่งรถมีของ/ลงของ/ชั่งรถเปล่า)
+        // — อนุมัติและแก้น้ำหนักรายการยังต้องมีเมนู「ที่โรงกำจัด」
+        if ($menuKey === 'factory_visit'
+            && $gate->allows($user, 'transfer_haul')
+            && $this->isOwnTransferVisitWeighPath($request, (int) $user->id)
+        ) {
+            return $next($request);
+        }
+
         return $gate->denyResponse($menuKey);
+    }
+
+    private function isOwnTransferVisitWeighPath(Request $request, int $userId): bool
+    {
+        if (! preg_match(
+            '#^api/mobile/factory-visit/(\d+)(/(weigh-gross|mark-unloaded|weigh-tare))?$#',
+            trim($request->path(), '/'),
+            $m,
+        )) {
+            return false;
+        }
+
+        // ดูรอบ (GET) หรือชั่ง/ลงของ (POST) เท่านั้น
+        if (! $request->isMethod('GET') && ! $request->isMethod('POST')) {
+            return false;
+        }
+        if ($request->isMethod('GET') && ($m[2] ?? '') !== '') {
+            return false;
+        }
+
+        return TransferShipment::query()
+            ->where('factory_visit_id', (int) $m[1])
+            ->where('driver_id', $userId)
+            ->exists();
     }
 
     private function resolveMenuKey(Request $request): ?string

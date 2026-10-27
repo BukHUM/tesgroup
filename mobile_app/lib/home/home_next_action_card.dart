@@ -120,7 +120,7 @@ class HomeNextActionCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: _Eyebrow('เที่ยวส่งต่อของคุณ')),
+            const Expanded(child: _Eyebrow('รายการส่งต่อของคุณ')),
             if (shipment.statusLabel.isNotEmpty) _Pill(shipment.statusLabel),
           ],
         ),
@@ -609,26 +609,25 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = icon;
-    return SizedBox(
-      height: 48,
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: background,
-          foregroundColor: foreground,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            side: border != null ? BorderSide(color: border!) : BorderSide.none,
-          ),
-          textStyle: AppTheme.prompt(fontSize: 15, fontWeight: FontWeight.w600),
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        minimumSize: const Size(double.infinity, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          side: border != null ? BorderSide(color: border!) : BorderSide.none,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (i != null) ...[Icon(i, size: 20), const SizedBox(width: 8)],
-            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-          ],
-        ),
+        textStyle: AppTheme.prompt(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (i != null) ...[Icon(i, size: 20), const SizedBox(width: 8)],
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        ],
       ),
     );
   }

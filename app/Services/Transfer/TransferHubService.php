@@ -8,6 +8,7 @@ use App\Enums\TransferShipmentStatus;
 use App\Enums\VehicleKind;
 use App\Models\Car;
 use App\Models\Factory;
+use App\Models\FactoryVisit;
 use App\Models\Transaction;
 use App\Models\TransferLoad;
 use App\Models\TransferShipment;
@@ -15,6 +16,7 @@ use App\Models\TransferShipmentItem;
 use App\Models\User;
 use App\Services\TransactionCollectionStatusService;
 use App\Support\FactoryRouteScope;
+use App\Support\FactoryVisitStatus;
 use App\Support\TransferShipmentRefNo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -1027,6 +1029,13 @@ final class TransferHubService
             return ['ok' => false, 'message' => 'ไม่มีโรงกำจัดปลายทาง'];
         }
 
+        if ($shipment->factory_visit_id
+            && FactoryVisit::query()->whereKey((int) $shipment->factory_visit_id)->where('inactive', 0)
+                ->whereIn('status', FactoryVisitStatus::openStatuses())->exists()
+        ) {
+            return ['ok' => false, 'message' => 'เที่ยวนี้กำลังส่งมอบผ่านรอบรับรถที่โรงกำจัด — ชั่งและอนุมัติให้เสร็จที่รายการที่โรงกำจัดแทน'];
+        }
+
         $nonTotal = round($nonHeadKg + $nonTrailerKg, 2);
         $manifestTotal = (float) ($shipment->manifest_total_kg ?? 0);
         $diff = round($nonTotal - $manifestTotal, 2);
@@ -1078,6 +1087,27 @@ final class TransferHubService
                 'shipment' => $shipment->fresh(),
             ];
         });
+    }
+
+    /**
+     * ปิดเที่ยวหลังอนุมัติรอบรับรถที่ปลายทางครบ — รายการในเที่ยวถูกปิดโดย FactoryApprovalService แล้ว
+     * น้ำหนักสุทธิ = ที่ชั่งทั้งคัน, ส่วนต่างเทียบ Manifest รวมของเที่ยว (ไม่ใช่ผลรวมรายการเต็ม เพราะบางรายการแบ่งหลายเที่ยว)
+     */
+    public function completeFromFactoryVisit(TransferShipment $shipment, FactoryVisit $visit, int $actorId): void
+    {
+        $net = round((float) ($visit->net_weight_kg ?? 0), 2);
+        $manifestTotal = (float) ($shipment->manifest_total_kg ?? 0);
+        $diff = round($net - $manifestTotal, 2);
+
+        $shipment->non_total_kg = $net;
+        $shipment->diff_kg = $diff;
+        $shipment->diff_pct = $manifestTotal > 0 ? round($diff / $manifestTotal, 6) : null;
+        $shipment->disposed_date = now()->toDateString();
+        $shipment->arrived_at = $shipment->arrived_at ?? now();
+        $shipment->status = TransferShipmentStatus::Completed;
+        $shipment->completed_at = now();
+        $shipment->update_by = $actorId;
+        $shipment->save();
     }
 
     private function syncDestinationOnTransactions(TransferShipment $shipment, int $destinationFactoryId): void

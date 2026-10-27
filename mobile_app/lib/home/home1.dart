@@ -252,7 +252,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       else if (s.inProgress + s.remaining > 0)
         'collection': HomeMenuBadge('เหลือ ${s.inProgress + s.remaining}'),
       if (s.activeShipment != null)
-        'transfer_haul': const HomeMenuBadge('1 เที่ยว'),
+        'transfer_haul': const HomeMenuBadge('1 รายการ'),
       if (pendingEquipment > 0)
         'end_of_day': HomeMenuBadge('คืน $pendingEquipment ชิ้น', danger: true),
     };

@@ -222,4 +222,55 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('action button grows with text size instead of clipping', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    Future<(double button, double text)> measure(double scale) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(
+            size: const Size(360, 1400),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: HomeNextActionCard(
+                  kind: HomeNextActionKind.backlog,
+                  stats: _stats(pendingBacklog: 41),
+                  loading: false,
+                  error: false,
+                  onRetry: () {},
+                  actions: HomeMenuActions(
+                    userinfo: const {},
+                    isNeedCheckIN: false,
+                    onCheckInResult: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final button = tester.getSize(find.byType(FilledButton)).height;
+      final text = tester.getSize(find.text('ดูงานค้าง')).height;
+      return (button, text);
+    }
+
+    final normal = await measure(1);
+    expect(normal.$1, greaterThanOrEqualTo(48));
+    expect(normal.$2, lessThanOrEqualTo(normal.$1));
+
+    // ตัวอักษรระบบใหญ่ — ปุ่มต้องสูงขึ้นจนมีที่พอสำหรับข้อความ (เดิมสูงตายตัว 48 → ถูกตัด)
+    final large = await measure(2);
+    expect(large.$1, greaterThan(48));
+    expect(large.$1, greaterThanOrEqualTo(large.$2 + 24));
+    expect(tester.takeException(), isNull);
+  });
 }

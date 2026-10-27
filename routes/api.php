@@ -285,6 +285,8 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::post('/mobile/transfer-hub/loads', [MobileTransferHubController::class, 'storeLoad']);
     Route::get('/mobile/transfer-hub/shipments', [MobileTransferHubController::class, 'shipments']);
     Route::post('/mobile/transfer-hub/shipments', [MobileTransferHubController::class, 'storeShipment']);
+    Route::get('/mobile/transfer-hub/shipments/{id}', [MobileTransferHubController::class, 'showShipment'])->whereNumber('id');
+    Route::post('/mobile/transfer-hub/shipments/{id}/handover', [MobileTransferHubController::class, 'handoverShipment'])->whereNumber('id');
     Route::patch('/mobile/transfer-hub/shipments/{id}', [MobileTransferHubController::class, 'updateShipment'])->whereNumber('id');
     Route::post('/mobile/transfer-hub/shipments/{id}', [MobileTransferHubController::class, 'updateShipment'])->whereNumber('id');
 

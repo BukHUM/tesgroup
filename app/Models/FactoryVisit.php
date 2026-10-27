@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Support\FactoryVisitStatus;
+use App\Support\SchemaCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FactoryVisit extends Model
 {
@@ -93,6 +95,32 @@ class FactoryVisit extends Model
             'transaction_id'
         )->withPivot(['approval_status', 'approved_by', 'approved_at'])
             ->withTimestamps();
+    }
+
+    /** เที่ยวส่งต่อที่เปิดรอบนี้ (null = รอบรับรถของรายการเก็บขนทั่วไป) */
+    public function transferShipment(): HasOne
+    {
+        return $this->hasOne(TransferShipment::class, 'factory_visit_id');
+    }
+
+    /** ไม่รวมรอบของเที่ยวส่งต่อ — ใช้กับขั้นตอนรับรถของรายการเก็บขนทั่วไป */
+    public function scopeExceptTransfer($query)
+    {
+        if (! SchemaCache::hasTable('tb_transfer_shipment')) {
+            return $query;
+        }
+
+        return $query->whereDoesntHave('transferShipment');
+    }
+
+    /** เที่ยวส่งต่อที่เปิดรอบนี้ (null = รอบทั่วไป หรือยังไม่มีตารางส่งต่อ) */
+    public function linkedTransferShipment(): ?TransferShipment
+    {
+        if (! SchemaCache::hasTable('tb_transfer_shipment')) {
+            return null;
+        }
+
+        return $this->transferShipment()->first();
     }
 
     public function statusLabel(): string

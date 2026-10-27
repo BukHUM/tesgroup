@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\TransferShipmentStatus;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Models\Car;
@@ -11,6 +12,7 @@ use App\Models\Factory;
 use App\Models\Transaction;
 use App\Models\TransferLoad;
 use App\Models\TransferShipment;
+use App\Services\Factory\FactoryVisitService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Transfer\TransferHubService;
 use Illuminate\Database\Eloquent\Builder;
@@ -212,41 +214,111 @@ final class MobileTransferHubController extends Controller
         $status = $request->input('status');
 
         $rows = $this->shipmentsVisibleTo($request)
-            ->with([
-                'headCar:id,car_no',
-                'trailerCar:id,car_no',
-                'destinationFactory:id,shot_name,full_name',
-                'driver:id,full_name,uname',
-                'loads' => fn ($query) => $query->active()->orderBy('id'),
-                'loads.transaction:id,ref_no,hospital_id',
-                'loads.transaction.hospital:id,hospital_name',
-            ])
+            ->with($this->shipmentRelations())
             ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
             ->when($status, fn ($q) => $q->where('status', $status))
             ->orderByDesc('shipment_date')
+            ->orderByDesc('id')
             ->limit(50)
             ->get()
-            ->map(fn (TransferShipment $s) => [
-                'shipment_id' => $s->id,
-                'trip_label' => $s->trip_label,
-                'shipment_date' => optional($s->shipment_date)?->toDateString(),
-                'status' => $s->status->value,
-                'status_label' => $s->status->label(),
-                'head_car_no' => $s->headCar?->car_no,
-                'trailer_car_no' => $s->trailerCar?->car_no,
-                'driver_id' => $s->driver_id,
-                'driver_name' => $s->driver?->full_name ?: $s->driver?->uname,
-                'destination' => $s->destinationFactory?->shot_name ?: $s->destinationFactory?->full_name,
-                'manifest_total_kg' => $s->manifest_total_kg !== null ? (float) $s->manifest_total_kg : null,
-                'non_total_kg' => $s->non_total_kg !== null ? (float) $s->non_total_kg : null,
-                'items' => $this->shipmentItems($s),
-            ]);
+            ->map(fn (TransferShipment $s) => $this->shipmentPayload($s));
 
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
             'data' => $rows,
             'message' => '',
         ]);
+    }
+
+    /**
+     * @return list<string|\Closure>|array<string|int, mixed>
+     */
+    private function shipmentRelations(): array
+    {
+        return [
+            'headCar:id,car_no',
+            'trailerCar:id,car_no',
+            'transferFactory:id,shot_name,full_name',
+            'destinationFactory:id,shot_name,full_name',
+            'driver:id,full_name,uname',
+            'factoryVisit:id,status,gross_weight_kg,tare_weight_kg,net_weight_kg',
+            'loads' => fn ($query) => $query->active()->orderBy('id'),
+            'loads.transaction:id,ref_no,hospital_id',
+            'loads.transaction.hospital:id,hospital_name',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function shipmentPayload(TransferShipment $s): array
+    {
+        $visit = $s->factoryVisit;
+        $visitOpen = $visit !== null && $visit->isOpen();
+
+        return [
+            'shipment_id' => $s->id,
+            'trip_label' => $s->trip_label,
+            'shipment_date' => optional($s->shipment_date)?->toDateString(),
+            'status' => $s->status->value,
+            'status_label' => $s->status->label(),
+            'head_car_no' => $s->headCar?->car_no,
+            'trailer_car_no' => $s->trailerCar?->car_no,
+            'driver_id' => $s->driver_id,
+            'driver_name' => $s->driver?->full_name ?: $s->driver?->uname,
+            'transfer_hub' => $s->transferFactory?->shot_name ?: $s->transferFactory?->full_name,
+            'destination' => $s->destinationFactory?->shot_name ?: $s->destinationFactory?->full_name,
+            'note' => $s->note,
+            'manifest_total_kg' => $s->manifest_total_kg !== null ? (float) $s->manifest_total_kg : null,
+            'non_total_kg' => $s->non_total_kg !== null ? (float) $s->non_total_kg : null,
+            'diff_kg' => $s->diff_kg !== null ? (float) $s->diff_kg : null,
+            'departed_at' => $s->departed_at?->toIso8601String(),
+            'arrived_at' => $s->arrived_at?->toIso8601String(),
+            'completed_at' => $s->completed_at?->toIso8601String(),
+            // ส่งมอบโรงกำจัดได้เมื่อออกเดินทางแล้ว และยังไม่ปิด (กดซ้ำ = กลับเข้ารอบที่เปิดอยู่)
+            'can_handover' => in_array($s->status, [TransferShipmentStatus::Departed, TransferShipmentStatus::Arrived], true),
+            'factory_visit' => $visit === null ? null : [
+                'id' => (int) $visit->id,
+                'status' => (string) $visit->status,
+                'status_label' => $visit->statusLabel(),
+                'is_open' => $visitOpen,
+                'gross_weight_kg' => $visit->gross_weight_kg !== null ? (float) $visit->gross_weight_kg : null,
+                'tare_weight_kg' => $visit->tare_weight_kg !== null ? (float) $visit->tare_weight_kg : null,
+                'net_weight_kg' => $visit->net_weight_kg !== null ? (float) $visit->net_weight_kg : null,
+            ],
+            'items' => $this->shipmentItems($s),
+        ];
+    }
+
+    public function showShipment(Request $request, int $id): JsonResponse
+    {
+        $shipment = $this->shipmentsVisibleTo($request)
+            ->with($this->shipmentRelations())
+            ->findOrFail($id);
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => $this->shipmentPayload($shipment),
+            'message' => '',
+        ]);
+    }
+
+    /**
+     * คนขับกด「ส่งมอบโรงกำจัด」— เปิด/คืนรอบรับรถที่ปลายทาง แล้วแอปเข้า wizard ชั่งทั้งคัน
+     */
+    public function handoverShipment(Request $request, int $id): JsonResponse
+    {
+        $shipment = $this->shipmentsVisibleTo($request)->findOrFail($id);
+        $result = app(FactoryVisitService::class)->openVisitForShipment($shipment, $this->actorId($request));
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => $result['ok'] ? 'true' : 'false',
+            'message' => $result['message'],
+            'data' => $result['ok'] ? [
+                'shipment_id' => (int) $shipment->id,
+                'visit_id' => (int) ($result['visit']['id'] ?? 0),
+            ] : null,
+        ], $result['ok'] ? 200 : 422);
     }
 
     /**
