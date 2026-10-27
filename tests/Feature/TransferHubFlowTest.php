@@ -413,10 +413,10 @@ final class TransferHubFlowTest extends TestCase
         $shipmentsTab->assertDontSee('ดูเที่ยวทั้งหมด');
         $shipmentsTab->assertSee('รายงานขนถ่าย');
 
-        // การส่งต่อทำจากคอลัมน์ดำเนินการท้ายแถว → modal เลือกพ่วง/หัว ทีมงาน และศูนย์พักในขั้นตอนเดียว
-        $response->assertSee('ดำเนินการ');
-        $response->assertSee('ส่งต่อรายการ');
-        $response->assertSee('บันทึกส่งต่อ');
+        // การส่งต่อทำจากปุ่ม "เพิ่มรายการส่งต่อ" ทางเดียว — ตารางรอขึ้นรถไม่มีช่องติ๊ก/ปุ่มท้ายแถว/modal
+        $response->assertDontSee('ส่งต่อรายการ');
+        $response->assertDontSee('บันทึกส่งต่อ');
+        $response->assertDontSee('ส่งต่อที่เลือก');
         $response->assertDontSee('สร้างเที่ยวส่งต่อ');
     }
 
@@ -552,8 +552,8 @@ final class TransferHubFlowTest extends TestCase
         $show = $this->actingAs($user)->get(route('transfer-hub.shipments.show', $shipment));
         $show->assertOk();
         $show->assertSee('รายการ '.$shipment->trip_label);
-        $show->assertSee('ข้อมูลรายการส่งต่อ');
-        $show->assertSee('เพิ่มรายการในเที่ยว');
+        $show->assertSee('โรงกำจัดปลายทางและทีมขนส่ง');
+        $show->assertSee('เพิ่มรายการจากคิวรอขึ้นรถของศูนย์พักนี้');
 
         // ถ่ายขึ้นครบแล้วต้องออกจากคิวรอขึ้นรถ
         $backlog = $this->actingAs($user)->get(route('transfer-hub.yard'));
@@ -852,20 +852,7 @@ final class TransferHubFlowTest extends TestCase
             (int) $service->findMergeableDraft((int) $hub->id, (int) $trailer->id, null)?->id,
         );
 
-        $yard = $this->actingAs($user)->get(route('transfer-hub.yard'));
-        $yard->assertOk();
-        $yard->assertSee('transferForward(', false);
-        $yard->assertSee((string) $draft['shipment']->trip_label);
-        $yard->assertSee('ขึ้นรถคันไหน');
-        $yard->assertSee('เที่ยวส่งต่อ');
-        $yard->assertSee('ใช้ยอดคงเหลือทั้งหมด');
-
-        // แท็บเที่ยวไม่ต้องโหลดข้อมูล modal
-        $shipmentsTab = $this->actingAs($user)->get(route('transfer-hub.yard', ['tab' => 'shipments']));
-        $shipmentsTab->assertOk();
-        $shipmentsTab->assertDontSee('transferForward(', false);
-
-        // บันทึกไม่ผ่าน (น้ำหนักเกิน Manifest) → กลับมาพร้อมค่าเดิม และเปิด modal ของรายการนี้ค้างไว้
+        // บันทึกไม่ผ่าน (น้ำหนักเกิน Manifest) → กลับมาพร้อมค่าเดิม
         $failed = $this->actingAs($user)
             ->from(route('transfer-hub.yard'))
             ->post(route('transfer-hub.forward', $tx), [
@@ -878,21 +865,6 @@ final class TransferHubFlowTest extends TestCase
         $failed->assertSessionHasInput('forward_transaction_id', $tx->id);
         $failed->assertSessionHasInput('weight_kg', 999);
         $this->assertSame(0, TransferLoad::query()->where('transaction_id', $tx->id)->count());
-
-        $reopened = $this->actingAs($user)
-            ->withSession(['_old_input' => [
-                'forward_transaction_id' => $tx->id,
-                'transfer_factory_id' => $hub->id,
-                'trailer_car_id' => $trailer->id,
-                'weight_kg' => '999',
-            ], 'error' => 'น้ำหนักเกิน Manifest ที่เหลือ'])
-            ->get(route('transfer-hub.yard'));
-        $reopened->assertOk();
-        $reopened->assertSee('บันทึกไม่สำเร็จ: น้ำหนักเกิน Manifest ที่เหลือ');
-        // @js() เข้ารหัส " เป็น \u0022 — ตรวจว่าค่าเดิมกลับมาและเปิด modal ของรายการนี้อัตโนมัติ (ไม่มี _token หลุดไปฝั่ง JS)
-        $reopened->assertSee('\u0022weight_kg\u0022:\u0022999\u0022', false);
-        $reopened->assertSee('autoForward: JSON.parse(\'{\u0022id\u0022:'.$tx->id.',', false);
-        $reopened->assertDontSee('_token\u0022', false);
     }
 
     public function test_forward_batch_puts_all_selected_items_into_one_trip_and_merges_next_batch(): void
@@ -985,21 +957,6 @@ final class TransferHubFlowTest extends TestCase
         // ใบแรกบันทึกแล้ว ใบที่ไม่ผ่านไม่มีโหลดค้าง
         $this->assertSame(1, TransferLoad::query()->count());
         $this->assertSame(0, TransferLoad::query()->whereIn('transaction_id', [$txs[1]->id, $txs[2]->id])->count());
-
-        // เปิดหน้าใหม่: modal ค้างเฉพาะ 2 รายการที่ไม่ผ่าน พร้อมเหตุผลรายแถว
-        $reopened = $this->actingAs($user)
-            ->withSession([
-                '_old_input' => session()->get('_old_input'),
-                'forward_batch_errors' => $errors,
-                'error' => 'ยังไม่ผ่าน 2 รายการ',
-                'success' => 'ส่งต่อสำเร็จ 1 รายการ',
-            ])
-            ->get(route('transfer-hub.yard'));
-        $reopened->assertOk();
-        $reopened->assertSee('autoBatch: JSON.parse(\'{\u0022items\u0022:[', false);
-        $reopened->assertSee((string) $txs[1]->ref_no);
-        $reopened->assertSee('เกิน Manifest');
-        $reopened->assertSee('เหลือรายการที่ยังไม่ผ่านด้านล่าง');
     }
 
     public function test_forward_batch_validates_input_and_enforces_permission(): void
@@ -1061,19 +1018,20 @@ final class TransferHubFlowTest extends TestCase
         $this->assertSame(0, TransferLoad::query()->count());
     }
 
-    public function test_yard_page_renders_selection_column_and_bulk_bar(): void
+    public function test_yard_backlog_has_no_selection_column_or_row_forward_button(): void
     {
         [$user, $hub, $txs] = $this->seedBatchContext([50.0, 30.0]);
 
         $page = $this->actingAs($user)->get(route('transfer-hub.yard'));
         $page->assertOk();
-        $page->assertSee('ส่งต่อที่เลือก');
-        $page->assertSee('ล้างที่เลือก');
-        $page->assertSee('เลือก '.$txs[0]->ref_no);
-        // @js() escape "/" เป็น "\/"
-        $page->assertSee("batchAction: '".str_replace('/', '\\/', route('transfer-hub.forward-batch'))."'", false);
-        // ปุ่มส่งต่อท้ายแถวยังอยู่
-        $page->assertSee('ส่งต่อรายการ');
+        // รายการยังแสดง แต่ส่งต่อทำได้ทางปุ่ม "เพิ่มรายการส่งต่อ" ทางเดียว
+        $page->assertSee((string) $txs[0]->ref_no);
+        $page->assertSee(route('transfer-hub.shipments.create'), false);
+        $page->assertDontSee('ส่งต่อที่เลือก');
+        $page->assertDontSee('ล้างที่เลือก');
+        $page->assertDontSee('เลือก '.$txs[0]->ref_no);
+        $page->assertDontSee('transferForward(', false);
+        $page->assertDontSee('ส่งต่อรายการ');
     }
 
     /**
@@ -1110,6 +1068,197 @@ final class TransferHubFlowTest extends TestCase
         $user->roles()->attach($role->id);
 
         return [$user, $hub, $txs];
+    }
+
+    public function test_shipment_detail_opens_in_view_mode_with_departure_checklist_and_edit_form(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0]);
+        $trailer = $this->ensureCar('TR-S-'.Str::random(3), VehicleKind::Trailer);
+        $service = app(TransferHubService::class);
+
+        $created = $service->forwardTransaction($txs[0], [
+            'transfer_factory_id' => (int) $hub->id,
+            'head_car_id' => null,
+            'trailer_car_id' => (int) $trailer->id,
+            'driver_id' => null,
+            'destination_factory_id' => null,
+            'weight_kg' => 50.0,
+        ], (int) $user->id);
+        $this->assertTrue($created['ok'], $created['message']);
+        $shipment = $created['shipment'];
+
+        // ร่างที่ข้อมูลยังไม่ครบ: บอกว่าขาดอะไร และห้ามออกเดินทาง (กฎเดียวกับ markDeparted)
+        $blockers = $shipment->fresh()->departureBlockers();
+        $this->assertSame(['destination', 'cars', 'driver'], array_keys($blockers));
+        $this->assertSame(reset($blockers), $service->markDeparted($shipment->fresh(), (int) $user->id)['message']);
+
+        $page = $this->actingAs($user)->get(route('transfer-hub.shipments.show', $shipment));
+        $page->assertOk();
+        $page->assertSee('x-data="{ editing: false', false);
+        $page->assertSee('ก่อนออกจากศูนย์พักต้องมี');
+        $page->assertSee('ทะเบียนหัวรถ และพ่วง (ต้องมีทั้งสอง)');
+        $page->assertSee('ความคืบหน้าของเที่ยว');
+        $page->assertSee('shipmentCrewForm(', false);
+        $page->assertSee('name="destination_factory_id"', false);
+        $page->assertSee('name="shipment_date"', false);
+        $page->assertSee('เพิ่มรายการจากคิวรอขึ้นรถของศูนย์พักนี้');
+        $page->assertSee('บันทึกการแก้ไข');
+        // ปุ่มออกเดินทางปิดไว้จนกว่าข้อมูลจะครบ
+        $page->assertSee('name="action" value="depart" disabled', false);
+    }
+
+    public function test_shipment_edit_saves_meta_and_adds_items_atomically(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0, 30.0, 20.0]);
+        $trailer = $this->ensureCar('TR-E-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-E-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางแก้ไข',
+            'full_name' => 'ปลายทางแก้ไข',
+            'can_dispose' => true,
+        ]);
+        $service = app(TransferHubService::class);
+        $shipment = $service->forwardTransaction($txs[0], [
+            'transfer_factory_id' => (int) $hub->id,
+            'head_car_id' => null,
+            'trailer_car_id' => (int) $trailer->id,
+            'driver_id' => null,
+            'destination_factory_id' => null,
+            'weight_kg' => 50.0,
+        ], (int) $user->id)['shipment'];
+        $url = route('transfer-hub.shipments.update', $shipment);
+
+        // บันทึกการแก้ไข + เพิ่ม 2 รายการในครั้งเดียว
+        $ok = $this->actingAs($user)->post($url, [
+            'action' => 'save',
+            'destination_factory_id' => $dest->id,
+            'head_car_id' => $head->id,
+            'trailer_car_id' => $trailer->id,
+            'driver_id' => $user->id,
+            'note' => 'แก้จากหน้ารายละเอียด',
+            'shipment_date' => '2026-10-30',
+            'add_transaction_ids' => [$txs[1]->id, $txs[2]->id],
+        ]);
+        $ok->assertRedirect();
+        $ok->assertSessionHas('success');
+        $fresh = $shipment->fresh();
+        $this->assertSame((int) $dest->id, (int) $fresh->destination_factory_id);
+        $this->assertSame((int) $head->id, (int) $fresh->head_car_id);
+        $this->assertSame((int) $user->id, (int) $fresh->driver_id);
+        $this->assertSame('แก้จากหน้ารายละเอียด', $fresh->note);
+        $this->assertSame('2026-10-30', $fresh->shipment_date->toDateString());
+        $this->assertSame(100.0, (float) $fresh->manifest_total_kg);
+        $this->assertSame([], $fresh->departureBlockers());
+
+        // เพิ่มรายการไม่ผ่าน (รายการที่ไม่อยู่ในคิวแล้ว) → ไม่บันทึกข้อมูลเที่ยวที่แก้ไว้ด้วย + เปิดโหมดแก้ไขค้าง
+        $fail = $this->actingAs($user)->post($url, [
+            'action' => 'save',
+            'note' => 'ต้องไม่ถูกบันทึก',
+            'add_transaction_ids' => [$txs[1]->id],
+        ]);
+        $fail->assertSessionHas('error');
+        $fail->assertSessionHas('shipment_edit_open', true);
+        $this->assertSame('แก้จากหน้ารายละเอียด', $shipment->fresh()->note);
+        $this->assertSame(100.0, (float) $shipment->fresh()->manifest_total_kg);
+
+        // ล้างปลายทางไม่ได้
+        $noDest = $this->actingAs($user)->post($url, ['action' => 'save', 'destination_factory_id' => '']);
+        $noDest->assertSessionHas('error');
+        $this->assertSame((int) $dest->id, (int) $shipment->fresh()->destination_factory_id);
+    }
+
+    public function test_departed_shipment_can_edit_crew_but_not_add_items_or_change_date(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0, 30.0]);
+        $trailer = $this->ensureCar('TR-G-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-G-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางออกเดินทาง',
+            'full_name' => 'ปลายทางออกเดินทาง',
+            'can_dispose' => true,
+        ]);
+        $service = app(TransferHubService::class);
+        $shipment = $service->forwardTransaction($txs[0], [
+            'transfer_factory_id' => (int) $hub->id,
+            'head_car_id' => (int) $head->id,
+            'trailer_car_id' => (int) $trailer->id,
+            'driver_id' => (int) $user->id,
+            'destination_factory_id' => (int) $dest->id,
+            'weight_kg' => 50.0,
+        ], (int) $user->id)['shipment'];
+        $this->assertTrue($service->markDeparted($shipment->fresh(), (int) $user->id)['ok']);
+        $dateBefore = $shipment->fresh()->shipment_date->toDateString();
+
+        // แก้หมายเหตุได้ แต่เพิ่มรายการไม่ได้ → ไม่บันทึกอะไรเลย
+        $blocked = $this->actingAs($user)->post(route('transfer-hub.shipments.update', $shipment), [
+            'action' => 'save',
+            'note' => 'ไม่ควรถูกบันทึก',
+            'add_transaction_ids' => [$txs[1]->id],
+        ]);
+        $blocked->assertSessionHas('error');
+        $this->assertNotSame('ไม่ควรถูกบันทึก', $shipment->fresh()->note);
+        $this->assertSame(0, TransferLoad::query()->where('transaction_id', $txs[1]->id)->count());
+
+        $dateChange = $this->actingAs($user)->post(route('transfer-hub.shipments.update', $shipment), [
+            'action' => 'save',
+            'shipment_date' => '2026-12-31',
+        ]);
+        $dateChange->assertSessionHas('error');
+        $this->assertSame($dateBefore, $shipment->fresh()->shipment_date->toDateString());
+
+        $meta = $this->actingAs($user)->post(route('transfer-hub.shipments.update', $shipment), [
+            'action' => 'save',
+            'note' => 'แก้หมายเหตุหลังออกเดินทาง',
+        ]);
+        $meta->assertSessionHas('success');
+        $this->assertSame('แก้หมายเหตุหลังออกเดินทาง', $shipment->fresh()->note);
+
+        // หน้าแสดงปุ่มถึงปลายทางในโหมดดู และไม่ให้เพิ่มรายการ
+        $page = $this->actingAs($user)->get(route('transfer-hub.shipments.show', $shipment));
+        $page->assertOk();
+        $page->assertSee('name="action" value="arrive"', false);
+        $page->assertSee('เพิ่มรายการเข้าเที่ยวไม่ได้');
+        $page->assertDontSee('name="add_transaction_ids[]"', false);
+    }
+
+    public function test_completed_shipment_is_read_only(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0]);
+        $trailer = $this->ensureCar('TR-C-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-C-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางปิดเที่ยว',
+            'full_name' => 'ปลายทางปิดเที่ยว',
+            'can_dispose' => true,
+        ]);
+        $service = app(TransferHubService::class);
+        $shipment = $service->forwardTransaction($txs[0], [
+            'transfer_factory_id' => (int) $hub->id,
+            'head_car_id' => (int) $head->id,
+            'trailer_car_id' => (int) $trailer->id,
+            'driver_id' => (int) $user->id,
+            'destination_factory_id' => (int) $dest->id,
+            'weight_kg' => 50.0,
+        ], (int) $user->id)['shipment'];
+        $this->assertTrue($service->markDeparted($shipment->fresh(), (int) $user->id)['ok']);
+        $this->assertTrue($service->completeWithNonWeights($shipment->fresh(), 0.0, 50.0, (int) $user->id, now()->toDateString())['ok']);
+
+        $page = $this->actingAs($user)->get(route('transfer-hub.shipments.show', $shipment));
+        $page->assertOk();
+        $page->assertSee('รับมอบและปิดแล้ว — ดูได้อย่างเดียว');
+        $page->assertDontSee('บันทึกการแก้ไข');
+        $page->assertDontSee('shipmentCrewForm(', false);
+        $page->assertDontSee('name="destination_factory_id"', false);
+
+        $edit = $this->actingAs($user)->post(route('transfer-hub.shipments.update', $shipment), [
+            'action' => 'save',
+            'note' => 'ห้ามแก้',
+        ]);
+        $edit->assertSessionHas('error');
+        $this->assertNotSame('ห้ามแก้', $shipment->fresh()->note);
     }
 
     public function test_forward_reuses_pending_load_without_creating_new_load(): void

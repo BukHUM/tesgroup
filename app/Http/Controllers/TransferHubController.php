@@ -196,9 +196,9 @@ final class TransferHubController extends Controller
             'items',
         ]);
 
-        $destinations = Factory::query()->active()->where('can_dispose', true)->orderBy('shot_name')->get();
-        $cars = Car::query()->active()->excludingSentinel()->orderBy('car_no')->get(['id', 'car_no', 'vehicle_kind']);
-        $drivers = $this->haulDrivers();
+        // เที่ยวที่รับมอบ/ยกเลิกแล้วแก้ไม่ได้ — ไม่ต้องโหลดตัวเลือกฟอร์ม
+        $canEdit = in_array($shipment->status, [TransferShipmentStatus::Draft, TransferShipmentStatus::Departed, TransferShipmentStatus::Arrived], true);
+        $crew = $canEdit ? $this->crewFormOptions() : ['destinations' => collect(), 'drivers' => collect(), 'cars' => collect()];
 
         // รายการจากคิวรอขึ้นรถของศูนย์พักเดียวกัน ที่ยังเพิ่มเข้าเที่ยวนี้ได้ (เฉพาะเที่ยวร่าง)
         // เจ้าหน้าที่เห็นเฉพาะรายการในสายงานของตัวเอง (Super Admin เห็นทั้งหมดตามกฎเดิม)
@@ -229,14 +229,35 @@ final class TransferHubController extends Controller
         }
         $shipmentTransactionIds = $shipment->loads->pluck('transaction_id')->map(fn ($id) => (int) $id)->all();
 
-        return view('transfer-hub.shipment-show', compact(
-            'shipment',
-            'destinations',
-            'cars',
-            'drivers',
-            'availableTransactions',
-            'shipmentTransactionIds',
-        ));
+        // รายการที่เลือกเพิ่มเข้าเที่ยวได้ (ยังมีน้ำหนักคงเหลือ หรือถ่ายขึ้นรถไว้แล้วรอผูกเที่ยว และยังไม่อยู่ในเที่ยวนี้)
+        $addableRows = $availableTransactions
+            ->reject(fn (Transaction $tx) => in_array((int) $tx->id, $shipmentTransactionIds, true))
+            ->map(function (Transaction $tx) {
+                $remainingKg = round(max(0, round((float) $tx->details->sum('waste_weight'), 2) - round((float) $tx->transferLoads->sum('weight_kg'), 2)), 2);
+                $hasPending = $tx->transferLoads->contains(fn ($load) => empty($load->transfer_shipment_id));
+
+                return [
+                    'id' => (int) $tx->id,
+                    'ref_no' => (string) $tx->ref_no,
+                    'hospital_name' => (string) ($tx->hospital?->hospital_name ?? '—'),
+                    'car_no' => (string) ($tx->car?->car_no ?? '—'),
+                    'remaining_kg' => $remainingKg,
+                    'hub_received_at' => $tx->hub_received_at,
+                    'has_pending' => $hasPending,
+                ];
+            })
+            ->filter(fn (array $row) => $row['remaining_kg'] > 0 || $row['has_pending'])
+            ->values();
+
+        return view('transfer-hub.shipment-show', [
+            'shipment' => $shipment,
+            'canEdit' => $canEdit,
+            'destinations' => $crew['destinations'],
+            'drivers' => $crew['drivers'],
+            'cars' => $crew['cars'],
+            'addableRows' => $addableRows,
+            'departureBlockers' => $shipment->status === TransferShipmentStatus::Draft ? $shipment->departureBlockers() : [],
+        ]);
     }
 
     /**
@@ -249,50 +270,7 @@ final class TransferHubController extends Controller
         $this->authorize('viewAny', Transaction::class);
         $viewer = $request->user();
 
-        $destinations = Factory::query()
-            ->active()
-            ->where('can_dispose', true)
-            ->with(['regions:id,parent_zone_name', 'parentZone:id,parent_id,parent_zone_name'])
-            ->orderBy('shot_name')
-            ->get()
-            ->map(fn (Factory $factory) => [
-                'id' => (int) $factory->id,
-                'name' => $factory->shot_name ?: $factory->full_name,
-                'region_names' => $factory->regionNamesList(),
-                'route_ids' => FactoryRouteScope::routeIdsForFactory($factory),
-            ])
-            ->values();
-
-        $users = User::query()
-            ->active()
-            ->with(['departments:id,dep_id', 'workRoutes:id'])
-            ->orderBy('full_name')
-            ->get(['id', 'full_name', 'uname']);
-        $driverPool = $users->filter(fn (User $u) => in_array('501', $u->departmentIds(), true))->values();
-        if ($driverPool->isEmpty()) {
-            $driverPool = $users;
-        }
-        $drivers = $driverPool
-            ->map(fn (User $user) => [
-                'id' => (int) $user->id,
-                'name' => $user->full_name ?: $user->uname,
-                'route_ids' => $user->workRouteIds(),
-            ])
-            ->values();
-
-        $cars = Car::query()
-            ->active()
-            ->excludingSentinel()
-            ->with('parentZones:id')
-            ->orderBy('car_no')
-            ->get(['id', 'car_no', 'vehicle_kind'])
-            ->map(fn (Car $car) => [
-                'id' => (int) $car->id,
-                'car_no' => $car->car_no,
-                'vehicle_kind' => (string) $car->vehicle_kind,
-                'route_ids' => $car->workRouteIds(),
-            ])
-            ->values();
+        ['destinations' => $destinations, 'drivers' => $drivers, 'cars' => $cars] = $this->crewFormOptions();
 
         // เจ้าหน้าที่เห็นเฉพาะรายการรอส่งต่อในสายงานของตัวเอง (Super Admin เห็นทั้งหมดตามกฎเดิม)
         $backlogQuery = Transaction::query();
@@ -342,6 +320,62 @@ final class TransferHubController extends Controller
         $viewerScoped = $viewer !== null && ! $viewer->isAdmin() && $viewer->workRouteIds() !== [];
 
         return view('transfer-hub.shipment-create', compact('destinations', 'drivers', 'cars', 'backlogTransactions', 'viewerScoped'));
+    }
+
+    /**
+     * ตัวเลือกโรงกำจัดปลายทาง / คนขับ / รถ พร้อมสายงาน (route_ids) สำหรับฟอร์มทีมขนส่ง
+     * ใช้ร่วมหน้าเพิ่มรายการส่งต่อและโหมดแก้ไขในหน้ารายละเอียด — กรองตามสายงานของปลายทางฝั่ง client
+     *
+     * @return array{destinations: Collection<int, array<string, mixed>>, drivers: Collection<int, array<string, mixed>>, cars: Collection<int, array<string, mixed>>}
+     */
+    private function crewFormOptions(): array
+    {
+        $destinations = Factory::query()
+            ->active()
+            ->where('can_dispose', true)
+            ->with(['regions:id,parent_zone_name', 'parentZone:id,parent_id,parent_zone_name'])
+            ->orderBy('shot_name')
+            ->get()
+            ->map(fn (Factory $factory) => [
+                'id' => (int) $factory->id,
+                'name' => $factory->shot_name ?: $factory->full_name,
+                'region_names' => $factory->regionNamesList(),
+                'route_ids' => FactoryRouteScope::routeIdsForFactory($factory),
+            ])
+            ->values();
+
+        $users = User::query()
+            ->active()
+            ->with(['departments:id,dep_id', 'workRoutes:id'])
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'uname']);
+        $driverPool = $users->filter(fn (User $u) => in_array('501', $u->departmentIds(), true))->values();
+        if ($driverPool->isEmpty()) {
+            $driverPool = $users;
+        }
+        $drivers = $driverPool
+            ->map(fn (User $user) => [
+                'id' => (int) $user->id,
+                'name' => $user->full_name ?: $user->uname,
+                'route_ids' => $user->workRouteIds(),
+            ])
+            ->values();
+
+        $cars = Car::query()
+            ->active()
+            ->excludingSentinel()
+            ->with('parentZones:id')
+            ->orderBy('car_no')
+            ->get(['id', 'car_no', 'vehicle_kind'])
+            ->map(fn (Car $car) => [
+                'id' => (int) $car->id,
+                'car_no' => $car->car_no,
+                'vehicle_kind' => (string) $car->vehicle_kind,
+                'route_ids' => $car->workRouteIds(),
+            ])
+            ->values();
+
+        return compact('destinations', 'drivers', 'cars');
     }
 
     /** บันทึกหน้า "เพิ่มรายการส่งต่อ": สร้างรายการพร้อมรายการที่เลือกหลายรายการ แล้วไปหน้ารายละเอียด */
@@ -734,26 +768,38 @@ final class TransferHubController extends Controller
             'trailer_car_id' => ['nullable', 'integer', 'exists:tb_car,id'],
             'driver_id' => ['nullable', 'integer', 'exists:tb_user,id'],
             'note' => ['nullable', 'string', 'max:500'],
+            'shipment_date' => ['nullable', 'date'],
+            'add_transaction_ids' => ['nullable', 'array', 'max:'.ForwardTransactionsRequest::MAX_ITEMS],
+            'add_transaction_ids.*' => ['integer', 'distinct', 'exists:'.(new Transaction)->getTable().',id'],
             'action' => ['nullable', 'in:save,depart,arrive,complete'],
             'non_head_kg' => ['nullable', 'numeric', 'min:0'],
             'non_trailer_kg' => ['nullable', 'numeric', 'min:0'],
             'disposed_date' => ['nullable', 'date'],
+        ], [
+            'add_transaction_ids.max' => 'เพิ่มรายการได้ครั้งละไม่เกิน '.ForwardTransactionsRequest::MAX_ITEMS.' รายการ',
         ]);
 
         $actorId = (int) $request->user()->id;
         $action = $data['action'] ?? 'save';
-        // driver_id: ส่ง field มาแต่เว้นว่าง = ล้างคนขับทีมลาก, ไม่ส่ง field = ไม่เปลี่ยน
-        $driverArg = $request->has('driver_id') ? (int) $request->input('driver_id') : null;
+        // ส่ง field มาแต่เว้นว่าง = ล้างค่า (0), ไม่ส่ง field = ไม่เปลี่ยน (null) — ใช้กับ หัว/พ่วง/คนขับ
+        $optionalId = fn (string $key): ?int => $request->has($key) ? (int) $request->input($key) : null;
+        $meta = [
+            'destination_factory_id' => isset($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
+            'head_car_id' => $optionalId('head_car_id'),
+            'trailer_car_id' => $optionalId('trailer_car_id'),
+            'driver_id' => $optionalId('driver_id'),
+            'note' => $data['note'] ?? null,
+        ];
 
         if ($action === 'depart') {
             $this->hub->updateShipmentMeta(
                 $shipment,
                 $actorId,
-                isset($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
-                isset($data['head_car_id']) ? (int) $data['head_car_id'] : null,
-                isset($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : null,
-                $driverArg,
-                $data['note'] ?? null,
+                $meta['destination_factory_id'],
+                $meta['head_car_id'],
+                $meta['trailer_car_id'],
+                $meta['driver_id'],
+                $meta['note'],
             );
             $result = $this->hub->markDeparted($shipment->fresh(), $actorId);
         } elseif ($action === 'arrive') {
@@ -767,15 +813,21 @@ final class TransferHubController extends Controller
                 $data['disposed_date'] ?? null,
             );
         } else {
-            $result = $this->hub->updateShipmentMeta(
+            if ($request->has('destination_factory_id') && empty($data['destination_factory_id'])) {
+                return back()->withInput()->with('error', 'กรุณาเลือกโรงกำจัดปลายทาง');
+            }
+
+            $result = $this->hub->saveShipmentEdit(
                 $shipment,
                 $actorId,
-                isset($data['destination_factory_id']) ? (int) $data['destination_factory_id'] : null,
-                isset($data['head_car_id']) ? (int) $data['head_car_id'] : null,
-                isset($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : null,
-                $driverArg,
-                $data['note'] ?? null,
+                $meta + ['shipment_date' => $data['shipment_date'] ?? null],
+                array_map('intval', $data['add_transaction_ids'] ?? []),
             );
+
+            if (! ($result['ok'] ?? false)) {
+                // เปิดโหมดแก้ไขค้างไว้พร้อมค่าที่กรอก
+                return back()->withInput()->with('error', $result['message'])->with('shipment_edit_open', true);
+            }
         }
 
         return back()->with($result['ok'] ? 'success' : 'error', $result['message']);

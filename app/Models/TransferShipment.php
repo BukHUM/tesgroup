@@ -113,4 +113,26 @@ class TransferShipment extends Model
     {
         return $query->where('inactive', 0);
     }
+
+    /**
+     * สิ่งที่ยังขาดก่อนกด "ออกจากศูนย์พัก" ตามลำดับที่ตรวจจริง (key => ข้อความเตือนเมื่อขาด)
+     * ใช้ทั้งใน TransferHubService::markDeparted และเช็กลิสต์ในหน้ารายละเอียด ให้กฎตรงกันเสมอ
+     *
+     * @return array<string, string>
+     */
+    public function departureBlockers(): array
+    {
+        $blockers = [];
+        if (! $this->destination_factory_id) {
+            $blockers['destination'] = 'ต้องระบุโรงกำจัดปลายทางก่อนออกเดินทาง';
+        }
+        if (! $this->head_car_id || ! $this->trailer_car_id) {
+            $blockers['cars'] = 'ต้องระบุหัวและพ่วงก่อนออกเดินทาง';
+        }
+        if (! $this->driver_id) {
+            $blockers['driver'] = 'ต้องเลือกคนขับทีมลาก (ทีมงานถัดไป) ก่อนออกเดินทาง';
+        }
+
+        return $blockers;
+    }
 }

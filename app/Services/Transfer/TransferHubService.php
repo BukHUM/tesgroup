@@ -871,10 +871,18 @@ final class TransferHubService
         ?int $trailerCarId = null,
         ?int $driverId = null,
         ?string $note = null,
+        ?string $shipmentDate = null,
     ): array {
         if ($shipment->status === TransferShipmentStatus::Completed
             || $shipment->status === TransferShipmentStatus::Cancelled) {
             return ['ok' => false, 'message' => 'เที่ยวนี้ปิดหรือยกเลิกแล้ว'];
+        }
+
+        if ($shipmentDate !== null && $shipmentDate !== '') {
+            if ($shipment->status !== TransferShipmentStatus::Draft) {
+                return ['ok' => false, 'message' => 'เปลี่ยนวันที่ส่งต่อไม่ได้หลังออกเดินทางแล้ว'];
+            }
+            $shipment->shipment_date = $shipmentDate;
         }
 
         if ($destinationFactoryId !== null) {
@@ -912,6 +920,56 @@ final class TransferHubService
     }
 
     /**
+     * บันทึกการแก้ไขจากหน้ารายละเอียด: ข้อมูลเที่ยว + เพิ่มรายการจากคิวรอขึ้นรถ ในครั้งเดียว
+     * ถ้าเพิ่มรายการไม่ผ่าน ข้อมูลเที่ยวที่แก้ไว้จะไม่ถูกบันทึกด้วย (ไม่ค้างครึ่งทาง)
+     *
+     * @param  array{destination_factory_id?: ?int, head_car_id?: ?int, trailer_car_id?: ?int, driver_id?: ?int, note?: ?string, shipment_date?: ?string}  $meta  ค่า null = ไม่เปลี่ยน, 0 = ล้างค่า (head/trailer/driver)
+     * @param  list<int>  $addTransactionIds
+     * @return array{ok: bool, message: string, shipment?: TransferShipment}
+     */
+    public function saveShipmentEdit(TransferShipment $shipment, int $actorId, array $meta, array $addTransactionIds = []): array
+    {
+        DB::beginTransaction();
+        try {
+            $result = $this->updateShipmentMeta(
+                $shipment,
+                $actorId,
+                $meta['destination_factory_id'] ?? null,
+                $meta['head_car_id'] ?? null,
+                $meta['trailer_car_id'] ?? null,
+                $meta['driver_id'] ?? null,
+                $meta['note'] ?? null,
+                $meta['shipment_date'] ?? null,
+            );
+            if (! ($result['ok'] ?? false)) {
+                DB::rollBack();
+
+                return $result;
+            }
+
+            if ($addTransactionIds !== []) {
+                $added = $this->addBacklogTransactionsToShipment($shipment, $addTransactionIds, $actorId);
+                if (! ($added['ok'] ?? false)) {
+                    DB::rollBack();
+
+                    return ['ok' => false, 'message' => $added['message'].' — ยังไม่ได้บันทึกการแก้ไข'];
+                }
+                $result = ['ok' => true, 'message' => 'บันทึกการแก้ไขแล้ว · '.$added['message'], 'shipment' => $added['shipment'] ?? $shipment->fresh()];
+            } else {
+                $result['message'] = 'บันทึกการแก้ไขแล้ว';
+            }
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            report($e);
+
+            return ['ok' => false, 'message' => 'บันทึกไม่สำเร็จ ลองอีกครั้ง'];
+        }
+        DB::commit();
+
+        return $result;
+    }
+
+    /**
      * @return array{ok: bool, message: string, shipment?: TransferShipment}
      */
     public function markDeparted(TransferShipment $shipment, int $actorId): array
@@ -919,14 +977,9 @@ final class TransferHubService
         if ($shipment->status !== TransferShipmentStatus::Draft) {
             return ['ok' => false, 'message' => 'เที่ยวไม่อยู่ในสถานะร่าง'];
         }
-        if (! $shipment->destination_factory_id) {
-            return ['ok' => false, 'message' => 'ต้องระบุโรงกำจัดปลายทางก่อนออกเดินทาง'];
-        }
-        if (! $shipment->head_car_id || ! $shipment->trailer_car_id) {
-            return ['ok' => false, 'message' => 'ต้องระบุหัวและพ่วงก่อนออกเดินทาง'];
-        }
-        if (! $shipment->driver_id) {
-            return ['ok' => false, 'message' => 'ต้องเลือกคนขับทีมลาก (ทีมงานถัดไป) ก่อนออกเดินทาง'];
+        $blockers = $shipment->departureBlockers();
+        if ($blockers !== []) {
+            return ['ok' => false, 'message' => reset($blockers)];
         }
 
         $shipment->status = TransferShipmentStatus::Departed;

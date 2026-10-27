@@ -1,4 +1,4 @@
-<x-layouts.app title="เพิ่มรายการส่งต่อ">
+﻿<x-layouts.app title="เพิ่มรายการส่งต่อ">
     @php
         extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP);
         $oldItems = collect(old('transaction_ids', []))->map(fn ($id) => (int) $id)->all();
@@ -50,7 +50,14 @@
             </div>
         @endif
 
-        <form id="transfer-create-form" action="{{ route('transfer-hub.shipments.create.store') }}" method="POST">
+        <form id="transfer-create-form" action="{{ route('transfer-hub.shipments.create.store') }}" method="POST"
+              x-data="shipmentCrewForm({
+                  destRoutes: @js($destinations->mapWithKeys(fn ($d) => [$d['id'] => $d['route_ids']])),
+                  destRegions: @js($destinations->mapWithKeys(fn ($d) => [$d['id'] => implode(', ', $d['region_names'])])),
+                  drivers: @js($driverItems),
+                  heads: @js($headItems),
+                  trailers: @js($trailerItems),
+              })">
             @csrf
 
             <div class="mb-6 flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-4 py-3 text-sm text-blue-950">
@@ -65,13 +72,13 @@
                     <x-transaction-show-section title="โรงกำจัดปลายทางและทีมขนส่ง" icon="fa-industry" tone="cyan">
                         <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                             <x-transaction-form-field label="โรงกำจัดปลายทาง" icon="fa-industry" :required="true" for="destination_factory_id">
-                                <select id="destination_factory_id" name="destination_factory_id" class="{{ $fc }} @error('destination_factory_id') border-red-500 @enderror" required>
+                                <select id="destination_factory_id" x-ref="destination" x-on:change="destinationChanged()" name="destination_factory_id" class="{{ $fc }} @error('destination_factory_id') border-red-500 @enderror" required>
                                     <option value="">— เลือกโรงกำจัดปลายทาง —</option>
                                     @foreach ($destinations as $destination)
                                         <option value="{{ $destination['id'] }}" @selected((string) old('destination_factory_id') === (string) $destination['id'])>{{ $destination['name'] }}</option>
                                     @endforeach
                                 </select>
-                                <p class="{{ $fh }}">ภูมิภาคที่โรงกำจัดรับ: <span id="destination_region" class="font-medium text-gray-800">—</span></p>
+                                <p class="{{ $fh }}">ภูมิภาคที่โรงกำจัดรับ: <span id="destination_region" class="font-medium text-gray-800" x-text="regionLabel">—</span></p>
                                 @error('destination_factory_id')
                                     <p class="{{ $fe }}">{{ $message }}</p>
                                 @enderror
@@ -300,140 +307,6 @@
     @push('scripts')
         <script>
             (function () {
-                const destRoutes = @js($destinations->mapWithKeys(fn ($d) => [$d['id'] => $d['route_ids']]));
-                const destRegions = @js($destinations->mapWithKeys(fn ($d) => [$d['id'] => implode(', ', $d['region_names'])]));
-                const destSelect = document.getElementById('destination_factory_id');
-                const regionEl = document.getElementById('destination_region');
-
-                // ช่องค้นหาคนขับ/รถ แบบเดียวกับฟอร์มเพิ่มรายการเก็บขน: พิมพ์ค้นหา หรือคลิกเลือกจากรายการ
-                // รายการถูกกรองตามสายงานในภูมิภาคของโรงกำจัดปลายทางที่เลือกก่อน
-                function setupCrewSearch(key, items) {
-                    const wrap = document.querySelector('[data-crew-select="' + key + '"]');
-                    if (!wrap) return null;
-                    const input = wrap.querySelector('input[type="text"]');
-                    const hidden = wrap.querySelector('input[type="hidden"]');
-                    const dropdown = wrap.querySelector('.crew-dropdown');
-                    const list = wrap.querySelector('.crew-suggestions');
-                    const clearBtn = wrap.querySelector('.crew-clear');
-                    let allowed; // undefined = ยังไม่เลือกปลายทาง, null = ทุกภูมิภาค
-                    let selectedLabel = '';
-
-                    function matchesRoute(item) {
-                        if (allowed === null || allowed === undefined) return allowed !== undefined;
-                        return (item.route_ids || []).some((id) => allowed.includes(Number(id)));
-                    }
-
-                    function render() {
-                        const query = input.value.trim() === selectedLabel ? '' : input.value.trim().toLowerCase();
-                        const visible = items.filter((item) => matchesRoute(item)
-                            && (query === '' || item.label.toLowerCase().includes(query)));
-                        list.innerHTML = '';
-                        if (visible.length === 0) {
-                            const empty = document.createElement('p');
-                            empty.className = 'px-3 py-2 text-sm text-gray-500';
-                            empty.textContent = 'ไม่พบรายการที่ตรงกัน';
-                            list.appendChild(empty);
-                            return;
-                        }
-                        let lastGroup = undefined;
-                        visible.forEach((item) => {
-                            if (item.group && item.group !== lastGroup) {
-                                lastGroup = item.group;
-                                const header = document.createElement('p');
-                                header.className = 'sticky top-9 bg-white px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400';
-                                header.textContent = item.group;
-                                list.appendChild(header);
-                            }
-                            const btn = document.createElement('button');
-                            btn.type = 'button';
-                            btn.className = 'block w-full px-3 py-2 text-left text-sm text-gray-800 transition-colors hover:bg-primary-50'
-                                + (String(item.id) === hidden.value ? ' bg-primary-50 font-medium' : '');
-                            btn.textContent = item.label;
-                            btn.addEventListener('click', () => {
-                                hidden.value = item.id;
-                                selectedLabel = item.label;
-                                input.value = item.label;
-                                close();
-                            });
-                            list.appendChild(btn);
-                        });
-                    }
-
-                    function open() {
-                        if (input.disabled) return;
-                        render();
-                        dropdown.classList.remove('hidden');
-                    }
-
-                    function close() {
-                        dropdown.classList.add('hidden');
-                    }
-
-                    function setAllowed(routeIds) {
-                        allowed = routeIds;
-                        input.disabled = routeIds === undefined;
-                        if (hidden.value) {
-                            const current = items.find((item) => String(item.id) === hidden.value);
-                            if (!current || !matchesRoute(current)) {
-                                hidden.value = '';
-                                selectedLabel = '';
-                                input.value = '';
-                            }
-                        }
-                        if (!dropdown.classList.contains('hidden')) render();
-                    }
-
-                    // ค่าเดิมหลัง validation ไม่ผ่าน
-                    if (hidden.value) {
-                        const current = items.find((item) => String(item.id) === hidden.value);
-                        if (current) {
-                            selectedLabel = current.label;
-                            input.value = current.label;
-                        }
-                    }
-
-                    input.addEventListener('focus', open);
-                    input.addEventListener('click', open);
-                    input.addEventListener('input', () => {
-                        if (input.value.trim() !== selectedLabel) {
-                            hidden.value = '';
-                            selectedLabel = '';
-                        }
-                        open();
-                    });
-                    input.addEventListener('keydown', (event) => {
-                        if (event.key === 'Escape') close();
-                    });
-                    clearBtn.addEventListener('click', () => {
-                        hidden.value = '';
-                        selectedLabel = '';
-                        input.value = '';
-                        render();
-                        input.focus();
-                    });
-                    document.addEventListener('click', (event) => {
-                        if (!wrap.contains(event.target)) close();
-                    });
-
-                    return { setAllowed };
-                }
-
-                const crewSearches = [
-                    setupCrewSearch('driver', @js($driverItems)),
-                    setupCrewSearch('head', @js($headItems)),
-                    setupCrewSearch('trailer', @js($trailerItems)),
-                ].filter(Boolean);
-
-                function applyCrewFilter() {
-                    const destId = destSelect.value;
-                    const allowed = destId ? (destRoutes[destId] ?? null) : undefined;
-                    regionEl.textContent = destId ? (destRegions[destId] || 'ทุกภูมิภาค') : '—';
-                    crewSearches.forEach((search) => search.setAllowed(allowed));
-                }
-
-                destSelect.addEventListener('change', applyCrewFilter);
-                applyCrewFilter();
-
                 const itemBoxes = Array.from(document.querySelectorAll('.transfer-item'));
                 const countEls = document.querySelectorAll('.js-selected-count');
                 const kgEls = document.querySelectorAll('.js-selected-kg');

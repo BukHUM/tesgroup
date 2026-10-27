@@ -10,6 +10,7 @@ import sidebar from '../components/sidebar';
 import dropdown from '../components/dropdown';
 import copyValue from '../components/copy-value';
 import transferForward from '../components/transfer-forward';
+import shipmentCrewForm from '../components/shipment-crew-form';
 
 window.Alpine = Alpine;
 registerListSearchSuggest(Alpine);
@@ -19,6 +20,7 @@ Alpine.data('sidebar', sidebar);
 Alpine.data('dropdown', dropdown);
 Alpine.data('copyValue', copyValue);
 Alpine.data('transferForward', transferForward);
+Alpine.data('shipmentCrewForm', shipmentCrewForm);
 
 const MOBILE_BP = 768;
 

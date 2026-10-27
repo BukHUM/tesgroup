@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mockup · รายละเอียดรายการส่งต่อ (ดู / แก้ไข)</title>
+    <!-- Mockup only: CDN builds. The app uses Vite + resources/css/ui-kit.css (same tokens). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+    <style type="text/tailwindcss">
+        @import "tailwindcss";
+        /* Generated from resources/css/ui-kit.css by scripts/sync-mockup-css.php — do not edit inside the markers. */
+        /* ui-kit:start */
+/*
+ * UI kit tokens + component classes (Tailwind CSS v4).
+ * In resources/css/app.css, after `@import "tailwindcss";` add:  @import "./ui-kit.css";
+ * Change tokens here only — never hard-code colours in views.
+ */
+
+@theme {
+    --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+
+    /* One brand colour (deep teal). Replace per project. */
+    --color-brand-50: #eef7f6;
+    --color-brand-100: #d5ecea;
+    --color-brand-500: #2a8a80;
+    --color-brand-600: #1f6f67;
+    --color-brand-700: #195a54;
+
+    /* Neutrals */
+    --color-ink-400: #a1a1aa;
+    --color-ink-500: #71717a;
+    --color-ink-600: #52525b;
+    --color-ink-700: #3f3f46;
+    --color-ink-800: #27272a;
+    --color-ink-900: #18181b;
+    --color-line: #e4e4e7;
+    --color-line-strong: #d4d4d8;
+    --color-surface: #ffffff;
+    --color-surface-muted: #f7f7f8;
+
+    /* Semantic */
+    --color-success-600: #15803d;
+    --color-warning-600: #b45309;
+    --color-danger-500: #e5484d;
+    --color-danger-600: #c62a2f;
+    --color-info-600: #1d4ed8;
+}
+
+@layer base {
+    body {
+        @apply bg-surface-muted font-sans text-[15px] leading-relaxed text-ink-800 antialiased;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .form-label {
+        @apply block text-sm font-medium text-ink-700;
+    }
+
+    .form-hint {
+        @apply text-xs text-ink-500;
+    }
+
+    .form-error {
+        @apply text-xs text-danger-600;
+    }
+
+    /* ONE focus indicator: ring only. The border colour is identical before and after focus. */
+    .form-control {
+        @apply block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink-900 outline-none transition-shadow duration-150 placeholder:text-ink-400;
+    }
+
+    .form-control:focus {
+        @apply border-line-strong ring-2 ring-brand-600/30;
+    }
+
+    .form-control:disabled {
+        @apply cursor-not-allowed bg-surface-muted text-ink-500;
+    }
+
+    .form-control-invalid,
+    .form-control-invalid:focus {
+        @apply border-danger-500;
+    }
+
+    .form-control-invalid:focus {
+        @apply ring-danger-600/20;
+    }
+
+    .btn {
+        @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply bg-brand-600 text-white hover:bg-brand-700;
+    }
+
+    .btn-secondary {
+        @apply border border-line-strong bg-surface text-ink-800 hover:bg-surface-muted;
+    }
+
+    .btn-danger {
+        @apply bg-danger-600 text-white hover:bg-danger-500;
+    }
+
+    .btn-sm {
+        @apply h-8 px-3 text-xs;
+    }
+}
+
+/* ---------- App shell + sidebar ---------- */
+
+/* Scrollable, but no visible scrollbar (wheel / touch / keyboard still work). */
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@layer components {
+    .app-shell {
+        @apply flex min-h-dvh;
+    }
+
+    /* < lg: off-canvas drawer, closed by default */
+    .app-sidebar {
+        @apply fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-line bg-surface transition-transform duration-200 motion-reduce:transition-none;
+    }
+
+    [data-mobile-open="true"] .app-sidebar {
+        @apply translate-x-0;
+    }
+
+    .app-sidebar-overlay {
+        @apply fixed inset-0 z-30 hidden bg-ink-900/30;
+    }
+
+    [data-mobile-open="true"] .app-sidebar-overlay {
+        @apply block lg:hidden;
+    }
+
+    .sidebar-brand {
+        @apply flex h-16 shrink-0 items-center gap-3 overflow-hidden border-b border-line px-4;
+    }
+
+    .sidebar-nav {
+        @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3;
+    }
+
+    .nav-label {
+        @apply min-w-0 truncate;
+    }
+
+    /* Group icons are only needed in the icon rail. */
+    .nav-group-icon {
+        @apply hidden;
+    }
+
+    .nav-sublist {
+        @apply mb-1 space-y-0.5 pb-1;
+    }
+
+    .nav-flyout-title {
+        @apply hidden;
+    }
+
+    /* ≥ lg: in-flow column. "Collapsed" = icon rail (w-16): icons stay visible, labels become tooltips. */
+    @media (width >= 64rem) {
+        .app-sidebar {
+            @apply sticky top-0 h-dvh translate-x-0 transition-[width] duration-200;
+        }
+
+        [data-sidebar-collapsed="true"] .app-sidebar {
+            @apply w-16;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-brand {
+            @apply justify-center px-0;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-brand-text,
+        [data-sidebar-collapsed="true"] .app-sidebar .chevron {
+            @apply hidden;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-nav {
+            @apply px-2;
+        }
+
+        /* Labels leave the layout but stay readable by screen readers. */
+        [data-sidebar-collapsed="true"] .sidebar-nav > ul > li > .nav-link .nav-label,
+        [data-sidebar-collapsed="true"] .nav-group .nav-label {
+            @apply sr-only;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-nav > ul > li > .nav-link,
+        [data-sidebar-collapsed="true"] .nav-group {
+            @apply mx-auto mt-1 size-10 justify-center p-0;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-group-icon {
+            @apply block;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-group-active {
+            @apply bg-brand-50 text-brand-700;
+        }
+
+        /* Sub-lists never render inline in the rail — only as a flyout. */
+        [data-sidebar-collapsed="true"] .nav-sublist {
+            display: none !important;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-sublist[data-flyout-open="true"] {
+            display: block !important;
+            @apply fixed left-[4.5rem] top-[var(--flyout-top,4rem)] z-50 m-0 w-60 space-y-0.5 rounded-lg border border-line bg-surface p-1.5 shadow-lg;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-flyout-title {
+            @apply block px-2 pt-1 pb-1.5 text-xs font-medium text-ink-500;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-sublist .nav-link {
+            @apply pl-2;
+        }
+    }
+
+    .nav-group {
+        @apply mt-3 flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-ink-600 hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    /* Shared by sidebar groups and panels: rotates when its button is expanded. */
+    .chevron {
+        @apply size-3.5 shrink-0 text-ink-400 transition-transform duration-150 motion-reduce:transition-none;
+    }
+
+    [aria-expanded="true"] > .chevron {
+        @apply rotate-90;
+    }
+
+    .nav-link {
+        @apply flex items-center gap-2.5 rounded-md px-2 py-2 text-sm text-ink-700 hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .nav-group + ul .nav-link {
+        @apply pl-4;
+    }
+
+    .nav-link-active {
+        @apply bg-brand-50 font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-700;
+    }
+}
+
+/* ---------- Tabs, panels, hints (settings-type pages) ---------- */
+
+@layer components {
+    .tabs {
+        @apply -mb-px flex gap-1 overflow-x-auto border-b border-line;
+    }
+
+    .tab {
+        @apply shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm whitespace-nowrap text-ink-600 hover:text-ink-900 focus-visible:rounded-t-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .tab-active {
+        @apply border-brand-600 font-medium text-ink-900;
+    }
+
+    .panel {
+        @apply rounded-lg border border-line bg-surface;
+    }
+
+    .panel-header {
+        @apply flex w-full items-center gap-3 rounded-lg px-4 py-4 text-left hover:bg-surface-muted/60 sm:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600/40;
+    }
+
+    .panel-title {
+        @apply block text-[15px] font-semibold text-ink-900;
+    }
+
+    .panel-description {
+        @apply mt-0.5 block text-sm text-ink-500;
+    }
+
+    .panel-body {
+        @apply space-y-5 border-t border-line px-4 py-5 sm:px-5;
+    }
+
+    .hint {
+        @apply flex gap-3 rounded-md border border-line bg-surface-muted px-4 py-3 text-sm leading-relaxed text-ink-700;
+    }
+
+    .hint-steps ol {
+        @apply list-decimal space-y-1 pl-5;
+    }
+
+    .external-link {
+        @apply inline-flex max-w-full flex-wrap items-center gap-x-1.5 text-sm font-medium text-brand-700 underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .badge {
+        @apply inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-medium;
+    }
+
+    .badge-muted {
+        @apply bg-surface-muted text-ink-500;
+    }
+
+    .badge-success {
+        @apply bg-brand-50 text-success-600;
+    }
+
+    .badge-warning {
+        @apply bg-amber-50 text-warning-600;
+    }
+}
+
+/* ---------- Page gutter, dropdown, user menu ---------- */
+
+@layer components {
+    /* ONE horizontal gutter for header AND main, so their edges line up. No max-width on the page. */
+    .page-gutter {
+        @apply px-4 sm:px-6 lg:px-8;
+    }
+
+    .dropdown-menu {
+        @apply absolute right-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface py-1 shadow-lg;
+    }
+
+    .dropdown-item {
+        @apply flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-700 hover:bg-surface-muted hover:text-ink-900 focus-visible:bg-surface-muted focus-visible:text-ink-900 focus-visible:outline-none;
+    }
+
+    .dropdown-item-danger {
+        @apply text-danger-600 hover:text-danger-600 focus-visible:text-danger-600;
+    }
+
+    .dropdown-divider {
+        @apply my-1 border-t border-line;
+    }
+
+    .avatar {
+        @apply grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700;
+    }
+}
+/* ui-kit:end */
+    </style>
+</head>
+<body class="bg-surface-muted">
+<!-- Mockup: หน้ารายละเอียดรายการส่งต่อ (TS-…) — เปิดมาเป็นโหมด "ดู" กด "แก้ไข" ถึงเป็นฟอร์มเดียวกับหน้าเพิ่มรายการส่งต่อ
+     แถบ State ด้านบนใช้สลับดูสถานะเฉพาะ mockup -->
+<div x-data="shipMock()" class="min-h-dvh pb-24 lg:pb-8">
+
+    <div class="sticky top-0 z-[60] border-b border-line bg-surface px-4 py-2 text-xs text-ink-600">
+        <div class="scrollbar-none flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+            <span class="font-semibold text-ink-800">State:</span>
+            <template x-for="s in states" :key="s.key"><button type="button" class="rounded-md border px-2 py-1" :class="state === s.key ? 'border-ink-800 bg-ink-800 text-white' : 'border-line-strong bg-surface hover:bg-surface-muted'" x-on:click="setState(s.key)" x-text="s.label"></button></template>
+        </div>
+    </div>
+
+    <div class="p-4 sm:p-6">
+        <a href="#" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"><svg class="size-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3L5 8l5 5"/></svg>รายการส่งต่อ</a>
+
+        <!-- ===== หัวหน้า ===== -->
+        <div class="mb-6 mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-2xl font-bold text-ink-900">รายการ TS-2610270001</h2>
+                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset" :class="status.cls" x-text="status.label"></span>
+                    <span x-show="editing" x-cloak class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">กำลังแก้ไข</span>
+                </div>
+                <p class="mt-1 text-ink-600">ศูนย์พัก ศูนย์กำจัดมูลฝอยติดเชื้อ อบจ.นนทบุรี 1 · วันที่ 27 ต.ค. 2569</p>
+            </div>
+            <div class="flex shrink-0 gap-2" x-show="canEdit && !editing">
+                <button type="button" class="btn btn-primary h-10" x-on:click="startEdit()">
+                    <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5L11 2.5z"/></svg>แก้ไข
+                </button>
+            </div>
+        </div>
+
+        <!-- ข้อความผลลัพธ์ / ข้อผิดพลาด -->
+        <div x-show="state === 'error'" x-cloak class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">
+            <p class="font-semibold">กรุณาตรวจสอบข้อมูลก่อนบันทึก</p>
+            <ul class="mt-1 list-disc space-y-0.5 pl-5"><li>รายการ TN-2608260006 ไม่อยู่ในคิวรอขึ้นรถของศูนย์พักนี้แล้ว (มีคนส่งต่อไปก่อนหน้า)</li></ul>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div class="space-y-6 lg:col-span-8">
+
+                <!-- ===== 1) โรงกำจัดปลายทางและทีมขนส่ง ===== -->
+                <section class="overflow-visible rounded-lg border border-line border-l-4 border-l-cyan-500 bg-surface shadow-sm">
+                    <div class="flex items-center justify-between gap-3 border-b border-line bg-cyan-50 px-5 py-3">
+                        <h3 class="flex items-center gap-2 text-sm font-semibold text-ink-900"><span class="grid size-7 place-items-center rounded-lg bg-cyan-100 text-cyan-600"><svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 13V7l4 2V7l4 2V4h4v9H2z"/></svg></span>โรงกำจัดปลายทางและทีมขนส่ง</h3>
+                        <span x-show="editing" x-cloak class="text-xs text-ink-500">ช่องที่มี <span class="font-semibold text-danger-600">*</span> ต้องกรอก</span>
+                    </div>
+
+                    <!-- โหมดดู -->
+                    <dl x-show="!editing" class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                        <template x-for="f in viewFields" :key="f.label">
+                            <div :class="f.span && 'sm:col-span-2 lg:col-span-3'"><div class="h-full rounded-lg border border-line bg-surface-muted/60 px-3.5 py-3">
+                                <dt class="text-[11px] font-semibold uppercase tracking-wider text-ink-500" x-text="f.label"></dt>
+                                <dd class="mt-1.5 text-sm font-medium" :class="f.value ? 'text-ink-900' : 'text-ink-400'" x-text="f.value || f.empty || '—'"></dd>
+                            </div></div>
+                        </template>
+                    </dl>
+
+                    <!-- โหมดแก้ไข: ฟอร์มเดียวกับหน้าเพิ่มรายการส่งต่อ -->
+                    <div x-show="editing" x-cloak class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
+                        <div><label class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-500" for="e_dest">โรงกำจัดปลายทาง <span class="text-danger-600">*</span></label>
+                            <select id="e_dest" class="form-control"><option>ศูนย์บริการกำจัดมูลฝอยติดเชื้อเทศบาลนครอุดรธานี</option><option>บริษัท บางปู เอนไวรอนเมนทอล คอมเพล็กซ์ จำกัด</option></select>
+                            <p class="form-hint mt-1">ภูมิภาคที่โรงกำจัดรับ: <span class="font-medium text-ink-800">ภาคตะวันออกเฉียงเหนือ</span></p></div>
+                        <div><label class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-500" for="e_date">วันที่ส่งต่อ</label>
+                            <input id="e_date" class="form-control" value="27/10/2026" :disabled="state === 'edit-departed'"><p x-show="state === 'edit-departed'" class="form-hint mt-1">เปลี่ยนวันที่ไม่ได้หลังออกเดินทางแล้ว</p></div>
+                        <div><label class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-500" for="e_driver">คนขับรถ (เจ้าหน้าที่ขนส่ง) <span class="text-danger-600">*</span></label>
+                            <div class="relative"><input id="e_driver" class="form-control pr-9" value="นายคนขับ คนที่หนึ่ง"><span class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-ink-400"><svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg></span></div>
+                            <p class="form-hint mt-1">แสดงเฉพาะพนักงานขับรถ (501) ที่ผูกสายงานในภูมิภาคของปลายทาง — พิมพ์ค้นหาได้ (คนขับเดิมยังเลือกไว้จนกว่าจะเปลี่ยนปลายทาง)</p></div>
+                        <div><label class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-500" for="e_note">หมายเหตุ</label><input id="e_note" class="form-control" value=""></div>
+                        <div><label class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-500" for="e_head">ทะเบียนหัวรถ</label>
+                            <div class="relative"><input id="e_head" class="form-control pr-9" placeholder="ค้นหาทะเบียนหัวรถ หรือคลิกเลือก..."></div>
+                            <p class="form-hint mt-1">ต้องมี<strong>ทั้งหัวและพ่วง</strong>ก่อนกด “ออกจากศูนย์พัก”</p></div>
+                        <div><label class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-500" for="e_trailer">พ่วง</label>
+                            <div class="relative"><input id="e_trailer" class="form-control pr-9" value="51-8998"></div>
+                            <p class="form-hint mt-1">รายการที่เพิ่มใหม่จะถ่ายขึ้นพ่วงก่อน ถ้าไม่เลือกพ่วงจะถ่ายขึ้นหัวรถ</p></div>
+                    </div>
+                </section>
+
+                <!-- ===== 2) รายการในเที่ยว ===== -->
+                <section class="overflow-visible rounded-lg border border-line border-l-4 border-l-amber-500 bg-surface shadow-sm">
+                    <div class="flex items-center justify-between gap-3 border-b border-line bg-amber-50 px-5 py-3">
+                        <h3 class="flex items-center gap-2 text-sm font-semibold text-ink-900"><span class="grid size-7 place-items-center rounded-lg bg-amber-100 text-amber-600"><svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 5l6-3 6 3v6l-6 3-6-3V5zM2 5l6 3 6-3M8 8v6"/></svg></span>รายการในเที่ยว</h3>
+                        <span class="rounded-full bg-white/80 px-2 py-0.5 text-xs text-ink-600 ring-1 ring-line" x-text="items.length ? items.length + ' รายการ · ' + totalKg + ' กก.' : 'ยังไม่มีรายการ'"></span>
+                    </div>
+                    <div class="p-5">
+                        <div class="overflow-x-auto" x-show="items.length">
+                            <table class="min-w-full divide-y divide-line text-sm">
+                                <thead class="bg-surface-muted text-left text-xs uppercase tracking-wider text-ink-500"><tr><th class="px-3 py-2 font-medium">เลขที่</th><th class="px-3 py-2 font-medium">โรงพยาบาล</th><th class="hidden px-3 py-2 font-medium sm:table-cell">ขึ้นรถ</th><th class="px-3 py-2 text-right font-medium">น้ำหนัก (กก.)</th></tr></thead>
+                                <tbody class="divide-y divide-line"><template x-for="it in items" :key="it.ref"><tr><td class="whitespace-nowrap px-3 py-2.5 font-medium text-brand-700" x-text="it.ref"></td><td class="px-3 py-2.5" x-text="it.hospital"></td><td class="hidden px-3 py-2.5 sm:table-cell" x-text="it.car"></td><td class="px-3 py-2.5 text-right tabular-nums" x-text="it.kg"></td></tr></template></tbody>
+                            </table>
+                        </div>
+                        <p x-show="!items.length" class="rounded-md border border-dashed border-line-strong px-4 py-8 text-center text-sm text-ink-500">ยังไม่มีรายการในเที่ยวนี้ — <span x-show="canEdit && state !== 'edit-departed'">กด “แก้ไข” เพื่อเพิ่มจากคิวรอขึ้นรถ</span><span x-show="!(canEdit && state !== 'edit-departed')">เที่ยวนี้เพิ่มรายการไม่ได้แล้ว</span></p>
+
+                        <!-- เพิ่มรายการ (เฉพาะแก้ไข + เที่ยวร่าง) -->
+                        <div x-show="editing && draftLike" x-cloak class="mt-5 border-t border-line pt-5">
+                            <h4 class="text-sm font-semibold text-ink-900">เพิ่มรายการจากคิวรอขึ้นรถของศูนย์พักนี้</h4>
+                            <p class="mt-1 text-sm text-ink-600">ติ๊กได้หลายรายการ — จะถ่ายขึ้นพ่วง (หรือหัวรถถ้าไม่เลือกพ่วง) ตามน้ำหนักคงเหลือ และรวมเข้าเที่ยวนี้เมื่อกดบันทึก</p>
+                            <div class="mt-3 overflow-x-auto rounded-md border border-line">
+                                <table class="min-w-full divide-y divide-line text-sm">
+                                    <tbody class="divide-y divide-line">
+                                        <template x-for="a in available" :key="a.ref"><tr class="hover:bg-surface-muted">
+                                            <td class="w-12 px-3 py-2.5 text-center"><label class="grid size-10 -m-2 cursor-pointer place-items-center"><input type="checkbox" class="size-4 rounded border-line-strong accent-brand-600" x-model="a.on" :aria-label="'เลือก ' + a.ref"></label></td>
+                                            <td class="whitespace-nowrap px-3 py-2.5 font-medium text-brand-700" x-text="a.ref"></td><td class="px-3 py-2.5" x-text="a.hospital"></td>
+                                            <td class="px-3 py-2.5 text-right tabular-nums" x-text="a.kg + ' กก.'"></td></tr></template>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="mt-2 text-sm text-ink-600">เลือกเพิ่ม <strong class="text-ink-900" x-text="available.filter(a => a.on).length"></strong> รายการ</p>
+                        </div>
+                        <p x-show="editing && !draftLike" x-cloak class="mt-4 rounded-md bg-surface-muted px-3 py-2 text-sm text-ink-600">ออกเดินทางแล้ว — เพิ่มรายการเข้าเที่ยวไม่ได้ (แก้ได้เฉพาะปลายทาง ทีมขนส่ง ทะเบียน และหมายเหตุ)</p>
+                    </div>
+                </section>
+
+                <!-- ===== 3) น้ำหนัก ===== -->
+                <section class="overflow-visible rounded-lg border border-line border-l-4 border-l-emerald-500 bg-surface shadow-sm">
+                    <div class="flex items-center justify-between gap-3 border-b border-line bg-emerald-50 px-5 py-3">
+                        <h3 class="flex items-center gap-2 text-sm font-semibold text-ink-900"><span class="grid size-7 place-items-center rounded-lg bg-emerald-100 text-emerald-600"><svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 13h10L11.5 5h-7L3 13zM8 5V3"/></svg></span>น้ำหนัก</h3>
+                        <span class="text-xs text-ink-500">Manifest จากขึ้นทบ. · NON ชั่งที่ปลายทาง</span>
+                    </div>
+                    <div class="p-5">
+                        <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <template x-for="w in weights" :key="w.label"><div class="rounded-lg border border-line bg-surface-muted/60 px-3.5 py-3"><dt class="text-[11px] font-semibold uppercase tracking-wider text-ink-500" x-text="w.label"></dt><dd class="mt-1.5 text-sm font-medium tabular-nums text-ink-900" x-text="w.value"></dd></div></template>
+                        </dl>
+                        <!-- ชั่ง NON + รับมอบ (ฟอร์มแยก ไม่ต้องกดแก้ไข) -->
+                        <div x-show="state === 'view-departed'" x-cloak class="mt-5 border-t border-line pt-5">
+                            <h4 class="text-sm font-semibold text-ink-900">รับมอบที่ปลายทาง</h4>
+                            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <div><label class="form-label mb-1" for="n1">NON หัว (กก.)</label><input id="n1" class="form-control text-right tabular-nums" value="0.00"></div>
+                                <div><label class="form-label mb-1" for="n2">NON พ่วง (กก.)</label><input id="n2" class="form-control text-right tabular-nums"></div>
+                                <div><label class="form-label mb-1" for="n3">วันที่กำจัด</label><input id="n3" class="form-control" value="27/10/2026"></div>
+                            </div>
+                            <button type="button" class="btn mt-4 h-10 bg-emerald-600 text-white hover:bg-emerald-700">รับมอบ + ปิดเที่ยว</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ===== แถบขวา: สถานะ + การทำงาน ===== -->
+            <aside class="lg:col-span-4">
+                <div class="space-y-4 lg:sticky lg:top-6">
+                    <section class="overflow-hidden rounded-lg border border-line border-l-4 border-l-blue-500 bg-surface shadow-sm">
+                        <div class="border-b border-line bg-blue-50 px-5 py-3"><h3 class="text-sm font-semibold text-ink-900">ความคืบหน้าของเที่ยว</h3></div>
+                        <ol class="space-y-3 p-5 text-sm">
+                            <template x-for="(s, i) in steps" :key="s.label"><li class="flex gap-3">
+                                <span class="grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold" :class="s.done ? 'bg-emerald-100 text-emerald-700' : (s.current ? 'bg-brand-600 text-white' : 'bg-surface-muted text-ink-400')" x-text="s.done ? '✓' : i + 1"></span>
+                                <div><p class="font-semibold" :class="s.done || s.current ? 'text-ink-900' : 'text-ink-500'" x-text="s.label"></p><p class="text-xs text-ink-500" x-text="s.at || (s.current ? 'ขั้นตอนปัจจุบัน' : '')"></p></div>
+                            </li></template>
+                        </ol>
+                    </section>
+
+                    <!-- โหมดดู: เช็กลิสต์ก่อนออกเดินทาง + ปุ่มตามสถานะ -->
+                    <section x-show="!editing" class="rounded-lg border border-line bg-surface p-4 shadow-sm">
+                        <template x-if="state === 'view-draft' || state === 'empty'">
+                            <div>
+                                <p class="text-sm font-semibold text-ink-900">ก่อนออกจากศูนย์พักต้องมี</p>
+                                <ul class="mt-2 space-y-1.5 text-sm">
+                                    <template x-for="c in checklist" :key="c.label"><li class="flex items-start gap-2" :class="c.ok ? 'text-ink-700' : 'text-danger-600'"><span x-text="c.ok ? '✓' : '✗'" class="w-4 shrink-0 text-center font-bold"></span><span x-text="c.label"></span></li></template>
+                                </ul>
+                                <button type="button" class="btn mt-4 h-10 w-full bg-emerald-600 text-white hover:bg-emerald-700" :disabled="!ready">ออกจากศูนย์พัก</button>
+                                <p x-show="!ready" class="form-hint mt-2">กด “แก้ไข” เพื่อเติมข้อมูลที่ขาด แล้วกลับมากดออกเดินทาง</p>
+                            </div>
+                        </template>
+                        <template x-if="state === 'view-departed'">
+                            <div><p class="text-sm text-ink-700">เที่ยวนี้ออกจากศูนย์พักแล้ว เมื่อถึงปลายทางให้บันทึกที่นี่ หรือรับมอบ + ปิดเที่ยวได้เลยในส่วน “น้ำหนัก”</p>
+                                <button type="button" class="btn btn-secondary mt-4 h-10 w-full">ถึงปลายทาง</button></div>
+                        </template>
+                        <template x-if="state === 'view-completed'"><p class="text-sm text-ink-700">เที่ยวนี้รับมอบและปิดแล้ว — ดูได้อย่างเดียว แก้ไขไม่ได้</p></template>
+                    </section>
+
+                    <!-- โหมดแก้ไข: บันทึก / ยกเลิก -->
+                    <section x-show="editing" x-cloak class="hidden rounded-lg border border-line bg-surface p-4 shadow-sm lg:block">
+                        <p class="text-sm text-ink-700" x-text="available.filter(a => a.on).length ? 'จะเพิ่ม ' + available.filter(a => a.on).length + ' รายการเข้าเที่ยวนี้' : 'ยังไม่ได้เพิ่มรายการใหม่'"></p>
+                        <button type="button" class="btn btn-primary mt-3 h-10 w-full" x-on:click="save()">บันทึกการแก้ไข</button>
+                        <button type="button" class="btn btn-secondary mt-2 h-10 w-full" x-on:click="cancelEdit()">ยกเลิก</button>
+                        <p class="form-hint mt-2">ยกเลิกแล้วค่าที่แก้จะไม่ถูกบันทึก</p>
+                    </section>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- มือถือ: แถบบันทึกติดล่างในโหมดแก้ไข -->
+    <div x-show="editing" x-cloak class="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-line bg-surface px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,.06)] lg:hidden">
+        <button type="button" class="btn btn-secondary h-10 flex-1" x-on:click="cancelEdit()">ยกเลิก</button>
+        <button type="button" class="btn btn-primary h-10 flex-1" x-on:click="save()">บันทึกการแก้ไข</button>
+    </div>
+</div>
+
+<script>
+function shipMock() {
+    const base = {
+        items: [
+            { ref: 'TN-2608260007', hospital: 'โรงพยาบาลเมืองสมุทรปราการ demo', car: 'พ่วง 51-8998', kg: '75.50' },
+            { ref: 'TN-2608260006', hospital: 'โรงพยาบาลสมุทรปราการ', car: 'พ่วง 51-8998', kg: '58.00' },
+            { ref: 'TN-2608310011', hospital: 'โรงพยาบาลนนทภัย', car: 'พ่วง 51-8998', kg: '40.50' },
+        ],
+        available: [
+            { ref: 'TN-2609090001', hospital: 'โรงพยาบาลเมืองสมุทรปราการ demo', kg: '35.00', on: false },
+            { ref: 'TN-2608240010', hospital: 'โรงพยาบาลราชบุรี', kg: '53.50', on: false },
+        ],
+    };
+    return {
+        states: [
+            { key: 'view-draft', label: 'ดู · ร่าง (ข้อมูลไม่ครบ)' }, { key: 'view-ready', label: 'ดู · ร่าง (พร้อมออกเดินทาง)' },
+            { key: 'edit-draft', label: 'แก้ไข · ร่าง' }, { key: 'edit-departed', label: 'แก้ไข · ออกเดินทางแล้ว' },
+            { key: 'view-departed', label: 'ดู · ออกเดินทางแล้ว' }, { key: 'view-completed', label: 'ดู · รับมอบแล้ว' },
+            { key: 'empty', label: 'ร่าง · ไม่มีรายการ' }, { key: 'error', label: 'แก้ไข · บันทึกไม่ผ่าน' },
+        ],
+        state: 'view-draft', editing: false, items: [], available: [],
+        get status() {
+            const m = { draft: ['ร่าง / รอออก', 'bg-gray-50 text-gray-700 ring-gray-200'], departed: ['ออกจากศูนย์พักแล้ว', 'bg-amber-50 text-amber-800 ring-amber-200'], completed: ['รับมอบแล้ว', 'bg-emerald-50 text-emerald-800 ring-emerald-200'] };
+            const k = /departed/.test(this.state) ? 'departed' : (this.state === 'view-completed' ? 'completed' : 'draft');
+            return { label: m[k][0], cls: m[k][1] };
+        },
+        get canEdit() { return this.state !== 'view-completed'; },
+        get draftLike() { return !/departed|completed/.test(this.state); },
+        get totalKg() { return this.items.reduce((s, i) => s + parseFloat(i.kg), 0).toFixed(2); },
+        get ready() { return this.state === 'view-ready'; },
+        get checklist() {
+            const r = this.state === 'view-ready';
+            return [{ label: 'โรงกำจัดปลายทาง', ok: true }, { label: 'ทะเบียนหัวรถ และพ่วง (ต้องมีทั้งสอง)', ok: r }, { label: 'คนขับรถ (เจ้าหน้าที่ขนส่ง)', ok: true }, { label: 'อย่างน้อย 1 รายการในเที่ยว', ok: this.items.length > 0 }];
+        },
+        get viewFields() {
+            const r = this.state === 'view-ready' || /departed|completed/.test(this.state);
+            return [
+                { label: 'โรงกำจัดปลายทาง', value: 'ศูนย์บริการกำจัดมูลฝอยติดเชื้อเทศบาลนครอุดรธานี', span: true },
+                { label: 'วันที่ส่งต่อ', value: '27 ต.ค. 2569' }, { label: 'ศูนย์พัก', value: 'ศูนย์กำจัดมูลฝอยติดเชื้อ อบจ.นนทบุรี 1' },
+                { label: 'คนขับรถ (เจ้าหน้าที่ขนส่ง)', value: 'นายคนขับ คนที่หนึ่ง' },
+                { label: 'ทะเบียนหัวรถ', value: r ? '83-4521' : '', empty: 'ยังไม่ระบุ' }, { label: 'พ่วง', value: '51-8998' }, { label: 'หมายเหตุ', value: '', empty: 'ไม่มีหมายเหตุ' },
+            ];
+        },
+        get weights() {
+            const t = this.totalKg;
+            const done = this.state === 'view-completed';
+            return [{ label: 'Manifest หัว', value: '0.00' }, { label: 'Manifest พ่วง', value: t }, { label: 'Manifest รวม', value: t }, { label: 'ผลต่าง (NON − Manifest)', value: done ? '−2.00' : '—' }];
+        },
+        get steps() {
+            const s = this.state, dep = /departed|completed/.test(s), done = s === 'view-completed';
+            return [
+                { label: 'สร้างเที่ยว (ร่าง)', done: true, at: '27 ต.ค. 2569 09:12 น.' },
+                { label: 'ออกจากศูนย์พัก', done: dep, current: !dep, at: dep ? '27 ต.ค. 2569 11:05 น.' : '' },
+                { label: 'ถึงปลายทาง', done: done, current: dep && !done, at: done ? '27 ต.ค. 2569 15:40 น.' : '' },
+                { label: 'รับมอบ + ปิดเที่ยว', done: done, current: false, at: done ? '27 ต.ค. 2569 15:55 น.' : '' },
+            ];
+        },
+        setState(k) {
+            this.state = k; this.editing = /^edit|error/.test(k);
+            this.items = k === 'empty' ? [] : base.items.map(i => ({ ...i }));
+            this.available = base.available.map(a => ({ ...a }));
+            window.scrollTo({ top: 0 });
+        },
+        startEdit() { this.state = this.state === 'view-departed' ? 'edit-departed' : 'edit-draft'; this.editing = true; },
+        cancelEdit() { this.state = this.state === 'edit-departed' ? 'view-departed' : 'view-draft'; this.editing = false; this.available.forEach(a => a.on = false); },
+        save() { this.cancelEdit(); },
+        init() { this.setState('view-draft'); },
+    };
+}
+</script>
+</body>
+</html>
