@@ -13,6 +13,7 @@ use App\Models\TransferLoad;
 use App\Models\TransferShipment;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Transfer\TransferHubService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,6 +28,30 @@ final class MobileTransferHubController extends Controller
     private function actorId(Request $request): int
     {
         return (int) (MobileAuthUserResolver::toUser($request->user())?->id ?? $request->user()?->id ?? 0);
+    }
+
+    /**
+     * เที่ยวที่ผู้ใช้มือถือมองเห็น/อัปเดตได้: ผู้ดูแลระบบเห็นทุกเที่ยว
+     * คนอื่นเห็นเฉพาะเที่ยวที่ตัวเองเป็นคนขับหรือเป็นคนสร้าง (บังคับฝั่งเซิร์ฟเวอร์ ไม่พึ่งแอป)
+     *
+     * @return Builder<TransferShipment>
+     */
+    private function shipmentsVisibleTo(Request $request): Builder
+    {
+        $query = TransferShipment::query()->active();
+        $user = MobileAuthUserResolver::toUser($request->user());
+
+        if ($user === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $scope) => $scope
+            ->where('driver_id', $user->id)
+            ->orWhere('created_by', $user->id));
     }
 
     public function yardQueue(Request $request): JsonResponse
@@ -186,9 +211,16 @@ final class MobileTransferHubController extends Controller
         $hubId = (int) $request->input('transfer_factory_id', 0);
         $status = $request->input('status');
 
-        $rows = TransferShipment::query()
-            ->active()
-            ->with(['headCar:id,car_no', 'trailerCar:id,car_no', 'destinationFactory:id,shot_name,full_name', 'driver:id,full_name,uname'])
+        $rows = $this->shipmentsVisibleTo($request)
+            ->with([
+                'headCar:id,car_no',
+                'trailerCar:id,car_no',
+                'destinationFactory:id,shot_name,full_name',
+                'driver:id,full_name,uname',
+                'loads' => fn ($query) => $query->active()->orderBy('id'),
+                'loads.transaction:id,ref_no,hospital_id',
+                'loads.transaction.hospital:id,hospital_name',
+            ])
             ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
             ->when($status, fn ($q) => $q->where('status', $status))
             ->orderByDesc('shipment_date')
@@ -207,6 +239,7 @@ final class MobileTransferHubController extends Controller
                 'destination' => $s->destinationFactory?->shot_name ?: $s->destinationFactory?->full_name,
                 'manifest_total_kg' => $s->manifest_total_kg !== null ? (float) $s->manifest_total_kg : null,
                 'non_total_kg' => $s->non_total_kg !== null ? (float) $s->non_total_kg : null,
+                'items' => $this->shipmentItems($s),
             ]);
 
         return $this->mobileJsonResponse([
@@ -216,9 +249,29 @@ final class MobileTransferHubController extends Controller
         ]);
     }
 
+    /**
+     * รายการเก็บขนในเที่ยว (รวมน้ำหนักถ่ายขึ้นรถต่อรายการ) สำหรับให้คนขับรู้ว่าบรรทุกของ รพ. ไหน
+     *
+     * @return list<array{transaction_id: int, ref_no: ?string, hospital_name: ?string, weight_kg: float}>
+     */
+    private function shipmentItems(TransferShipment $shipment): array
+    {
+        return $shipment->loads
+            ->groupBy('transaction_id')
+            ->map(fn ($loads, $transactionId) => [
+                'transaction_id' => (int) $transactionId,
+                'ref_no' => $loads->first()->transaction?->ref_no,
+                'hospital_name' => $loads->first()->transaction?->hospital?->hospital_name,
+                'weight_kg' => round((float) $loads->sum('weight_kg'), 2),
+            ])
+            ->values()
+            ->all();
+    }
+
     public function updateShipment(Request $request, int $id): JsonResponse
     {
-        $shipment = TransferShipment::query()->findOrFail($id);
+        // เที่ยวของคนอื่น → 404 (ไม่เปิดเผยว่ามีเที่ยวนี้อยู่)
+        $shipment = $this->shipmentsVisibleTo($request)->findOrFail($id);
         $data = $request->validate([
             'action' => ['required', 'in:save,depart,arrive,complete'],
             'destination_factory_id' => ['nullable', 'integer', 'exists:tb_factory,id'],

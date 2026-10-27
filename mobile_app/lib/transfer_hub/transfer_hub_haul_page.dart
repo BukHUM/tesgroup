@@ -168,6 +168,33 @@ class _TransferHubHaulPageState extends State<TransferHubHaulPage> {
     return buttons;
   }
 
+  /// รายการเก็บขนที่บรรทุกในเที่ยวนี้ (เลขที่ · โรงพยาบาล · น้ำหนัก)
+  List<Widget> _itemLines(Map<String, dynamic> row) {
+    final raw = row['items'];
+    if (raw is! List || raw.isEmpty) return const <Widget>[];
+    return <Widget>[
+      const SizedBox(height: 8),
+      Text(
+        'รายการในเที่ยว ${raw.length} รายการ',
+        style: AppTheme.prompt(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      for (final item in raw.whereType<Map>())
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            '${item['ref_no'] ?? '—'} · ${item['hospital_name'] ?? '—'} · '
+            '${_formatKg(item['weight_kg'])} กก.',
+            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray500),
+          ),
+        ),
+    ];
+  }
+
+  String _formatKg(Object? value) {
+    final kg = double.tryParse('${value ?? 0}') ?? 0;
+    return kg.toStringAsFixed(2);
+  }
+
   @override
   Widget build(BuildContext context) {
     return TesScreenScaffold(
@@ -237,6 +264,7 @@ class _TransferHubHaulPageState extends State<TransferHubHaulPage> {
                                     'ปลายทาง ${row['destination']}',
                                     style: AppTheme.prompt(fontSize: 13),
                                   ),
+                                ..._itemLines(row),
                                 const SizedBox(height: 8),
                                 Wrap(
                                   spacing: 8,

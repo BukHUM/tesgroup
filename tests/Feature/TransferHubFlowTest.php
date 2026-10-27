@@ -6,6 +6,8 @@ namespace Tests\Feature;
 
 use App\Enums\TransferShipmentStatus;
 use App\Enums\VehicleKind;
+use App\Http\Middleware\EnsureMobileMaintenanceMode;
+use App\Http\Middleware\EnsureMobileMenuAccess;
 use App\Models\Car;
 use App\Models\Factory;
 use App\Models\Hospital;
@@ -1304,6 +1306,99 @@ final class TransferHubFlowTest extends TestCase
         $shipment = TransferShipment::query()->find($load->transfer_shipment_id);
         $this->assertSame((int) $trailer->id, (int) $shipment->trailer_car_id);
         $this->assertSame(40.0, (float) $shipment->manifest_total_kg);
+    }
+
+    public function test_mobile_shipments_are_scoped_to_driver_and_list_items(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        $this->withoutMiddleware([
+            EnsureMobileMaintenanceMode::class,
+            EnsureMobileMenuAccess::class,
+        ]);
+
+        // $driver เป็นคนขับของเที่ยว, $officer เป็นคนสร้างเที่ยว, $outsider ไม่เกี่ยวข้อง
+        [$driver, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 80.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $driver->id);
+
+        $makeUser = fn (string $name) => User::query()->create([
+            'uname' => $name.'_'.Str::random(5),
+            'full_name' => $name,
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+        $officer = $makeUser('officer');
+        $outsider = $makeUser('outsider');
+        $admin = $makeUser('admin');
+        $adminRole = Role::query()->create([
+            'name' => 'Admin',
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $admin->roles()->attach($adminRole->id);
+
+        $trailer = $this->ensureCar('TR-MB-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-MB-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางมือถือ',
+            'full_name' => 'ปลายทางมือถือ',
+            'can_receive_transfer' => false,
+            'can_dispose' => true,
+        ]);
+
+        $load = $service->createLoad($tx->fresh(), (int) $trailer->id, 80.0, (int) $driver->id);
+        $this->assertTrue($load['ok'], $load['message']);
+
+        $created = $service->createShipment(
+            [(int) $load['load']->id],
+            (int) $hub->id,
+            (int) $dest->id,
+            (int) $head->id,
+            (int) $trailer->id,
+            (int) $driver->id,
+            null,
+            (int) $officer->id,
+            '98/69',
+        );
+        $this->assertTrue($created['ok'], $created['message']);
+        $shipment = $created['shipment'];
+
+        $list = fn (User $user) => $this->actingAs($user, 'sanctum')
+            ->getJson('/api/mobile/transfer-hub/shipments')
+            ->assertOk()
+            ->json('data');
+
+        // คนขับเห็นเที่ยวของตัวเอง พร้อมรายการเก็บขนที่ต้องส่งต่อ
+        $driverRows = $list($driver);
+        $this->assertCount(1, $driverRows);
+        $this->assertSame($shipment->id, $driverRows[0]['shipment_id']);
+        $this->assertCount(1, $driverRows[0]['items']);
+        $this->assertSame($tx->ref_no, $driverRows[0]['items'][0]['ref_no']);
+        $this->assertNotEmpty($driverRows[0]['items'][0]['hospital_name']);
+        $this->assertSame(80.0, (float) $driverRows[0]['items'][0]['weight_kg']);
+
+        // คนสร้างเที่ยวเห็นด้วย ส่วนคนที่ไม่เกี่ยวข้องไม่เห็นอะไร และผู้ดูแลระบบเห็นทุกเที่ยว
+        $this->assertCount(1, $list($officer));
+        $this->assertCount(0, $list($outsider));
+        $this->assertCount(1, $list($admin));
+
+        // อัปเดตเที่ยวของคนอื่นไม่ได้ (404) และข้อมูลไม่เปลี่ยน
+        $this->actingAs($outsider, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/shipments/'.$shipment->id, ['action' => 'depart'])
+            ->assertNotFound();
+        $this->assertSame(TransferShipmentStatus::Draft, $shipment->fresh()->status);
+
+        // คนขับของเที่ยวอัปเดตได้
+        $this->actingAs($driver, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/shipments/'.$shipment->id, ['action' => 'save', 'note' => 'ทดสอบ'])
+            ->assertOk();
+        $this->assertSame('ทดสอบ', $shipment->fresh()->note);
     }
 
     public function test_transaction_detail_shows_transfer_chain_and_linkage(): void
