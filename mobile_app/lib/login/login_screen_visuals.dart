@@ -95,10 +95,29 @@ class _LoginOrbPainter extends CustomPainter {
 }
 
 class LoginHeroHeader extends StatelessWidget {
-  const LoginHeroHeader({super.key});
+  const LoginHeroHeader({super.key, this.compact = false});
+
+  /// ย่อเหลือชื่อระบบบรรทัดเดียว — ใช้ตอนคีย์บอร์ดเปิด เพื่อให้ฟอร์มมีที่พอ ไม่ถูกคีย์บอร์ดทับ
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(28, 6, 28, 0),
+        child: Text(
+          'WTMS',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.prompt(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            letterSpacing: 2.4,
+            height: 1.2,
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 8, 28, 0),
       child: Column(
@@ -121,9 +140,7 @@ class LoginHeroHeader extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.22),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
             ),
             child: Text(
               'E-Manifest System',
@@ -143,10 +160,7 @@ class LoginHeroHeader extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(99),
               gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF7CB342),
-                  Color(0xFF4FC3F7),
-                ],
+                colors: [Color(0xFF7CB342), Color(0xFF4FC3F7)],
               ),
             ),
           ),
@@ -182,11 +196,8 @@ class LoginHeroHeader extends StatelessWidget {
             height: 56,
             fit: BoxFit.contain,
             filterQuality: FilterQuality.high,
-            errorBuilder: (_, __, ___) => Image.asset(
-              'images/logo.png',
-              height: 56,
-              fit: BoxFit.contain,
-            ),
+            errorBuilder: (_, __, ___) =>
+                Image.asset('images/logo.png', height: 56, fit: BoxFit.contain),
           ),
         ],
       ),
@@ -245,6 +256,8 @@ class LoginFormSheet extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),

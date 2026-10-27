@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/login/login_device_status.dart';
@@ -133,7 +132,8 @@ class LoginScreenBody extends StatelessWidget {
   }
 
   bool get _showDeviceRegistrationActions {
-    return deviceRegistrationStatus == MobileDeviceRegistrationStatus.unregistered ||
+    return deviceRegistrationStatus ==
+            MobileDeviceRegistrationStatus.unregistered ||
         deviceRegistrationStatus == MobileDeviceRegistrationStatus.unknown;
   }
 
@@ -239,10 +239,9 @@ class LoginScreenBody extends StatelessWidget {
   }
 
   Widget _copyrightFooter(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-
+    // ระยะล่างคงที่ — SafeArea ของหน้าเว้นแถบระบบให้แล้ว (เดิมบวกซ้ำจนเครดิตลอยสูง)
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + bottomInset),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
       child: Column(
         children: [
           Text(
@@ -299,9 +298,7 @@ class LoginScreenBody extends StatelessWidget {
             child: GestureDetector(
               onLongPress: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DebugLogPage(),
-                  ),
+                  MaterialPageRoute<void>(builder: (_) => const DebugLogPage()),
                 );
               },
               child: Text(
@@ -322,6 +319,8 @@ class LoginScreenBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // context นี้อยู่เหนือ Scaffold จึงเห็นความสูงคีย์บอร์ดจริง (ใน body จะเป็น 0 เพราะ Scaffold หดให้แล้ว)
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: const Color(0xFF0D47A1),
       body: Stack(
@@ -332,12 +331,12 @@ class LoginScreenBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const LoginHeroHeader(),
-                const SizedBox(height: 16),
+                LoginHeroHeader(compact: keyboardOpen),
+                SizedBox(height: keyboardOpen ? 8 : 16),
                 Expanded(
                   child: LoginFormSheet(
                     onRefresh: onRefresh,
-                    footer: _copyrightFooter(context),
+                    footer: keyboardOpen ? null : _copyrightFooter(context),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -368,9 +367,7 @@ class LoginScreenBody extends StatelessWidget {
                         if (showLoginEmergencyManual) ...[
                           const SizedBox(height: 16),
                           TextButton.icon(
-                            key: const Key(
-                              'login_emergency_manual_button',
-                            ),
+                            key: const Key('login_emergency_manual_button'),
                             style: TextButton.styleFrom(
                               foregroundColor: AppTheme.errorDark,
                               padding: const EdgeInsets.symmetric(
@@ -408,6 +405,25 @@ class LoginScreenBody extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _orDivider() {
+    final line = Expanded(
+      child: Divider(height: 1, thickness: 1, color: AppTheme.gray200),
+    );
+    return Row(
+      children: [
+        line,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            'หรือ',
+            style: GoogleFonts.prompt(fontSize: 12, color: AppTheme.gray500),
+          ),
+        ),
+        line,
+      ],
     );
   }
 
@@ -483,10 +499,7 @@ class LoginScreenBody extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [
-                        AppTheme.primary100,
-                        AppTheme.primary50,
-                      ],
+                      colors: [AppTheme.primary100, AppTheme.primary50],
                     ),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppTheme.primary200),
@@ -577,8 +590,7 @@ class LoginScreenBody extends StatelessWidget {
                   key: const Key('login_request_device_registration'),
                   icon: FontAwesomeIcons.paperPlane.data,
                   label: 'ส่งคำขอลงทะเบียนเครื่อง',
-                  onPressed:
-                      _formLocked ? null : onRequestDeviceRegistration,
+                  onPressed: _formLocked ? null : onRequestDeviceRegistration,
                   backgroundColor: AppTheme.primary50,
                 ),
               ],
@@ -615,22 +627,43 @@ class LoginScreenBody extends StatelessWidget {
                     },
             ),
             if (showUsernameLoginOption) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: TextButton.icon(
-                  onPressed: _formLocked ? null : onSwitchToUsernameLogin,
-                  icon: const FaIcon(
-                    FontAwesomeIcons.userLock,
-                    size: 15,
-                    color: AppTheme.primary700,
+              const SizedBox(height: 18),
+              _orDivider(),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                key: const Key('login_username_button'),
+                onPressed: _formLocked ? null : onSwitchToUsernameLogin,
+                icon: const FaIcon(FontAwesomeIcons.userLock, size: 16),
+                label: Text(
+                  'ล็อกอินด้วยชื่อผู้ใช้',
+                  style: GoogleFonts.prompt(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
                   ),
-                  label: Text(
-                    'ล็อกอินด้วยชื่อผู้ใช้',
-                    style: GoogleFonts.prompt(
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.primary700,
-                    ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primary800,
+                  minimumSize: const Size.fromHeight(52),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
                   ),
+                  side: const BorderSide(
+                    color: AppTheme.primary800,
+                    width: 1.5,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'สำหรับพนักงานที่มีบัญชีระบบ',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.prompt(
+                  fontSize: 12,
+                  color: AppTheme.gray500,
                 ),
               ),
             ],
@@ -669,6 +702,7 @@ class LoginScreenBody extends StatelessWidget {
               const SizedBox(height: 18),
               TextFormField(
                 controller: unameController,
+                scrollPadding: const EdgeInsets.only(bottom: 140),
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.username],
                 style: GoogleFonts.prompt(fontSize: 16),
@@ -687,6 +721,7 @@ class LoginScreenBody extends StatelessWidget {
               const SizedBox(height: 14),
               TextFormField(
                 controller: passwordController,
+                scrollPadding: const EdgeInsets.only(bottom: 140),
                 focusNode: passwordFocus,
                 obscureText: obscurePassword,
                 textInputAction: TextInputAction.done,
@@ -696,9 +731,7 @@ class LoginScreenBody extends StatelessWidget {
                   label: 'รหัสผ่าน',
                   prefix: FontAwesomeIcons.lock.data,
                   suffix: IconButton(
-                    tooltip: obscurePassword
-                        ? 'แสดงรหัสผ่าน'
-                        : 'ซ่อนรหัสผ่าน',
+                    tooltip: obscurePassword ? 'แสดงรหัสผ่าน' : 'ซ่อนรหัสผ่าน',
                     onPressed: onToggleObscure,
                     icon: FaIcon(
                       obscurePassword
