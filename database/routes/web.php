@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController as ApiAuthController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CarController;
+use App\Http\Controllers\CollectionSatisfactionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FactoryController;
 use App\Http\Controllers\FactoryVisitController;
@@ -11,19 +12,25 @@ use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\HospitalController;
 use App\Http\Controllers\HospitalTypeController;
 use App\Http\Controllers\InverterController;
-use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\LineMessageLogController;
 use App\Http\Controllers\MapTileController;
-use App\Http\Controllers\ParentZoneController;
 use App\Http\Controllers\MobilePrivacyController;
+use App\Http\Controllers\MyNotificationPreferencesController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ParentZoneController;
+use App\Http\Controllers\Portal\HospitalPortalAccessController;
+use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\PublicSurveyController;
 use App\Http\Controllers\PublicTrackController;
-use App\Http\Controllers\LineMessageLogController;
-use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ScaleController;
+use App\Http\Controllers\Settings\BillingRuleController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SettingsMobileController;
+use App\Http\Controllers\SettingsNotificationController;
 use App\Http\Controllers\SettingsScriptController;
+use App\Http\Controllers\SettingsThailandProvinceController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\TankController;
@@ -144,10 +151,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('hospitals/{hospital}/line-pending-links', [HospitalController::class, 'refreshLinePendingLinks'])->name('hospitals.line-pending-links.hospital');
         Route::post('hospitals/{hospital}/line-recipients', [HospitalController::class, 'storeLineRecipient'])->name('hospitals.line-recipients.store');
         Route::delete('hospitals/{hospital}/line-recipients/{recipient}', [HospitalController::class, 'destroyLineRecipient'])->name('hospitals.line-recipients.destroy');
-        Route::get('hospitals/{hospital}/portal-access', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'index'])->name('hospitals.portal-access.index');
-        Route::post('hospitals/{hospital}/portal-access', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'store'])->name('hospitals.portal-access.store');
-        Route::delete('hospitals/{hospital}/portal-access/{portalAccess}', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'destroy'])->name('hospitals.portal-access.destroy');
-        Route::post('hospitals/{hospital}/portal-access/{portalAccess}/toggle', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'toggle'])->name('hospitals.portal-access.toggle');
+        Route::get('hospitals/{hospital}/portal-access', [HospitalPortalAccessController::class, 'index'])->name('hospitals.portal-access.index');
+        Route::post('hospitals/{hospital}/portal-access', [HospitalPortalAccessController::class, 'store'])->name('hospitals.portal-access.store');
+        Route::delete('hospitals/{hospital}/portal-access/{portalAccess}', [HospitalPortalAccessController::class, 'destroy'])->name('hospitals.portal-access.destroy');
+        Route::post('hospitals/{hospital}/portal-access/{portalAccess}/toggle', [HospitalPortalAccessController::class, 'toggle'])->name('hospitals.portal-access.toggle');
         Route::post('hospitals/{hospital}/line-test-push', [HospitalController::class, 'testLinePush'])->name('hospitals.line-test-push');
         Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
         Route::get('hospitals/{hospital}/collection-jobs', [HospitalController::class, 'collectionJobs'])->name('hospitals.collection-jobs');
@@ -157,12 +164,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('hospitals/coordinates/reverse-geocode', [HospitalController::class, 'reverseGeocodeAddress'])->name('hospitals.reverse-geocode');
         Route::post('hospital-types/bulk-action', [HospitalTypeController::class, 'bulkAction'])->name('hospital-types.bulk-action');
         Route::resource('hospital-types', HospitalTypeController::class);
-        Route::get('hospitals/billing-rules', [\App\Http\Controllers\Settings\BillingRuleController::class, 'index'])->name('hospitals.billing-rules.index');
-        Route::get('hospitals/billing-rules/create', [\App\Http\Controllers\Settings\BillingRuleController::class, 'create'])->name('hospitals.billing-rules.create');
-        Route::post('hospitals/billing-rules', [\App\Http\Controllers\Settings\BillingRuleController::class, 'store'])->name('hospitals.billing-rules.store');
-        Route::get('hospitals/billing-rules/{billing_rule}/edit', [\App\Http\Controllers\Settings\BillingRuleController::class, 'edit'])->name('hospitals.billing-rules.edit');
-        Route::put('hospitals/billing-rules/{billing_rule}', [\App\Http\Controllers\Settings\BillingRuleController::class, 'update'])->name('hospitals.billing-rules.update');
-        Route::delete('hospitals/billing-rules/{billing_rule}', [\App\Http\Controllers\Settings\BillingRuleController::class, 'destroy'])->name('hospitals.billing-rules.destroy');
+        Route::get('hospitals/billing-rules', [BillingRuleController::class, 'index'])->name('hospitals.billing-rules.index');
+        Route::get('hospitals/billing-rules/create', [BillingRuleController::class, 'create'])->name('hospitals.billing-rules.create');
+        Route::post('hospitals/billing-rules', [BillingRuleController::class, 'store'])->name('hospitals.billing-rules.store');
+        Route::get('hospitals/billing-rules/{billing_rule}/edit', [BillingRuleController::class, 'edit'])->name('hospitals.billing-rules.edit');
+        Route::put('hospitals/billing-rules/{billing_rule}', [BillingRuleController::class, 'update'])->name('hospitals.billing-rules.update');
+        Route::delete('hospitals/billing-rules/{billing_rule}', [BillingRuleController::class, 'destroy'])->name('hospitals.billing-rules.destroy');
         Route::resource('hospitals', HospitalController::class);
     });
 
@@ -201,9 +208,9 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'updateDetail'])->name('transactions.update-detail');
         Route::delete('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'deleteDetail'])->name('transactions.delete-detail');
         Route::post('/transactions/{transaction}/signatures', [TransactionController::class, 'addSignature'])->name('transactions.add-signature');
-        Route::get('/collection-satisfaction', [\App\Http\Controllers\CollectionSatisfactionController::class, 'index'])
+        Route::get('/collection-satisfaction', [CollectionSatisfactionController::class, 'index'])
             ->name('collection-satisfaction.index');
-        Route::get('/collection-satisfaction/export', [\App\Http\Controllers\CollectionSatisfactionController::class, 'export'])
+        Route::get('/collection-satisfaction/export', [CollectionSatisfactionController::class, 'export'])
             ->name('collection-satisfaction.export');
 
         Route::prefix('factory-visits')->name('factory-visits.')->group(function () {
@@ -286,11 +293,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('parent-zones/routes', [ParentZoneController::class, 'routesIndex'])->name('parent-zones.routes.index');
         Route::get('parent-zones/routes/create', [ParentZoneController::class, 'routesCreate'])->name('parent-zones.routes.create');
         Route::post('parent-zones/routes', [ParentZoneController::class, 'routesStore'])->name('parent-zones.routes.store');
-        Route::get('parent-zones/provinces', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'index'])->name('parent-zones.provinces.index');
-        Route::post('parent-zones/provinces', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'store'])->name('parent-zones.provinces.store');
-        Route::post('parent-zones/provinces/sync', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'syncFromConfig'])->name('parent-zones.provinces.sync');
-        Route::put('parent-zones/provinces/{thailandProvince}', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'update'])->name('parent-zones.provinces.update');
-        Route::delete('parent-zones/provinces/{thailandProvince}', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'destroy'])->name('parent-zones.provinces.destroy');
+        Route::get('parent-zones/provinces', [SettingsThailandProvinceController::class, 'index'])->name('parent-zones.provinces.index');
+        Route::post('parent-zones/provinces', [SettingsThailandProvinceController::class, 'store'])->name('parent-zones.provinces.store');
+        Route::post('parent-zones/provinces/sync', [SettingsThailandProvinceController::class, 'syncFromConfig'])->name('parent-zones.provinces.sync');
+        Route::put('parent-zones/provinces/{thailandProvince}', [SettingsThailandProvinceController::class, 'update'])->name('parent-zones.provinces.update');
+        Route::delete('parent-zones/provinces/{thailandProvince}', [SettingsThailandProvinceController::class, 'destroy'])->name('parent-zones.provinces.destroy');
         Route::put('parent-zones/{parentZone}/staff', [ParentZoneController::class, 'syncRouteStaff'])->name('parent-zones.assign-staff');
         Route::put('parent-zones/{parentZone}/hospitals', [ParentZoneController::class, 'syncRouteHospitals'])->name('parent-zones.assign-hospitals');
         Route::put('parent-zones/{parentZone}/factories', [ParentZoneController::class, 'syncRouteFactories'])->name('parent-zones.assign-factories');
@@ -338,21 +345,22 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['web.permission.any:settings'])->group(function () {
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::redirect('/settings/thailand-provinces', '/parent-zones/provinces');
-        Route::get('/settings/notifications', [\App\Http\Controllers\SettingsNotificationController::class, 'index'])->name('settings.notifications.index');
-        Route::post('/settings/notifications/import-env', [\App\Http\Controllers\SettingsNotificationController::class, 'importFromEnv'])->name('settings.notifications.import-env');
-        Route::post('/settings/notifications/line', [\App\Http\Controllers\SettingsNotificationController::class, 'updateLine'])->name('settings.notifications.line');
-        Route::post('/settings/notifications/line/test-push', [\App\Http\Controllers\SettingsNotificationController::class, 'testLinePush'])->name('settings.notifications.line-test-push');
-        Route::post('/settings/notifications/email', [\App\Http\Controllers\SettingsNotificationController::class, 'updateEmail'])->name('settings.notifications.email');
-        Route::post('/settings/notifications/email/test', [\App\Http\Controllers\SettingsNotificationController::class, 'testEmail'])->name('settings.notifications.email-test');
-        Route::post('/settings/notifications/email/test-connection', [\App\Http\Controllers\SettingsNotificationController::class, 'testEmailConnection'])->name('settings.notifications.email-test-connection');
-        Route::post('/settings/notifications/rules', [\App\Http\Controllers\SettingsNotificationController::class, 'updateRules'])->name('settings.notifications.rules');
-        Route::post('/settings/notifications/rules/preset', [\App\Http\Controllers\SettingsNotificationController::class, 'applyRulesPreset'])->name('settings.notifications.rules-preset');
-        Route::post('/settings/notifications/delivery-log-retention', [\App\Http\Controllers\SettingsNotificationController::class, 'updateDeliveryLogRetention'])->name('settings.notifications.delivery-log-retention');
-        Route::post('/settings/notifications/in-app-retention', [\App\Http\Controllers\SettingsNotificationController::class, 'updateInAppRetention'])->name('settings.notifications.in-app-retention');
-        Route::post('/settings/notifications/dispatcher-toggle', [\App\Http\Controllers\SettingsNotificationController::class, 'updateDispatcherToggle'])->name('settings.notifications.dispatcher-toggle');
+        Route::get('/settings/notifications', [SettingsNotificationController::class, 'index'])->name('settings.notifications.index');
+        Route::post('/settings/notifications/import-env', [SettingsNotificationController::class, 'importFromEnv'])->name('settings.notifications.import-env');
+        Route::post('/settings/notifications/line', [SettingsNotificationController::class, 'updateLine'])->name('settings.notifications.line');
+        Route::post('/settings/notifications/line/test-push', [SettingsNotificationController::class, 'testLinePush'])->name('settings.notifications.line-test-push');
+        Route::post('/settings/notifications/email', [SettingsNotificationController::class, 'updateEmail'])->name('settings.notifications.email');
+        Route::post('/settings/notifications/email/test', [SettingsNotificationController::class, 'testEmail'])->name('settings.notifications.email-test');
+        Route::post('/settings/notifications/email/test-connection', [SettingsNotificationController::class, 'testEmailConnection'])->name('settings.notifications.email-test-connection');
+        Route::post('/settings/notifications/rules', [SettingsNotificationController::class, 'updateRules'])->name('settings.notifications.rules');
+        Route::post('/settings/notifications/rules/preset', [SettingsNotificationController::class, 'applyRulesPreset'])->name('settings.notifications.rules-preset');
+        Route::post('/settings/notifications/delivery-log-retention', [SettingsNotificationController::class, 'updateDeliveryLogRetention'])->name('settings.notifications.delivery-log-retention');
+        Route::post('/settings/notifications/in-app-retention', [SettingsNotificationController::class, 'updateInAppRetention'])->name('settings.notifications.in-app-retention');
+        Route::post('/settings/notifications/dispatcher-toggle', [SettingsNotificationController::class, 'updateDispatcherToggle'])->name('settings.notifications.dispatcher-toggle');
         Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications.legacy');
         Route::post('/settings/display', [SettingsController::class, 'updateDisplay'])->name('settings.display');
-        Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security');
+        Route::get('/settings/security', [SettingsController::class, 'security'])->name('settings.security');
+        Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security.update');
         Route::get('/settings/export-data', [SettingsController::class, 'exportData'])->name('settings.export-data');
         Route::post('/settings/clear-data', [SettingsController::class, 'clearData'])->name('settings.clear-data');
         Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');
@@ -381,8 +389,8 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission.any:mobile_settings,maintenance,settings'])->group(function () {
-        Route::get('/settings/mobile', [\App\Http\Controllers\SettingsMobileController::class, 'index'])->name('settings.mobile.index');
-        Route::post('/settings/mobile', [\App\Http\Controllers\SettingsMobileController::class, 'update'])->name('settings.mobile.update');
+        Route::get('/settings/mobile', [SettingsMobileController::class, 'index'])->name('settings.mobile.index');
+        Route::post('/settings/mobile', [SettingsMobileController::class, 'update'])->name('settings.mobile.update');
     });
 
     Route::middleware(['web.permission.any:maintenance,settings'])->group(function () {
@@ -424,8 +432,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
     Route::post('/notifications/clear-all', [NotificationController::class, 'destroyAll'])->name('notifications.clear-all');
 
-    Route::get('/my/notification-preferences', [\App\Http\Controllers\MyNotificationPreferencesController::class, 'edit'])->name('my.notification-preferences');
-    Route::post('/my/notification-preferences', [\App\Http\Controllers\MyNotificationPreferencesController::class, 'update'])->name('my.notification-preferences.update');
+    Route::get('/my/notification-preferences', [MyNotificationPreferencesController::class, 'edit'])->name('my.notification-preferences');
+    Route::post('/my/notification-preferences', [MyNotificationPreferencesController::class, 'update'])->name('my.notification-preferences.update');
 
     Route::get('/api/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.notifications.unread-count');

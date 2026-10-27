@@ -53,7 +53,11 @@ return new class extends Migration
             return;
         }
 
-        $cols = ['id', 'driver_id'];
+        $cols = ['id'];
+        $hasDriver = Schema::hasColumn('tb_hospital_contract', 'driver_id');
+        if ($hasDriver) {
+            $cols[] = 'driver_id';
+        }
         foreach (range(1, 5) as $n) {
             if (Schema::hasColumn('tb_hospital_contract', 'worker_id'.$n)) {
                 $cols[] = 'worker_id'.$n;
@@ -65,7 +69,7 @@ return new class extends Migration
             $contractId = (int) $row->id;
             $inserts = [];
 
-            $driverId = (int) ($row->driver_id ?? 0);
+            $driverId = $hasDriver ? (int) ($row->driver_id ?? 0) : 0;
             if ($driverId > 0) {
                 $inserts[] = $this->workerRow($contractId, $driverId, 'driver', 1, $now);
             }

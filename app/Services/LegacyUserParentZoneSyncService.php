@@ -2,11 +2,10 @@
 
 namespace App\Services;
 
-use App\Support\SchemaCache;
-
 use App\Models\ParentZone;
 use App\Support\HospitalLegacyRouteMapper;
 use App\Support\LegacyUserIdMapper;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 
 class LegacyUserParentZoneSyncService
@@ -37,8 +36,8 @@ class LegacyUserParentZoneSyncService
     private array $hospitalRouteCache = [];
 
     public function __construct(
-        private readonly LegacyUserIdMapper $userIdMapper = new LegacyUserIdMapper(),
-        private readonly LegacyUserLevelSyncService $levelSync = new LegacyUserLevelSyncService(),
+        private readonly LegacyUserIdMapper $userIdMapper = new LegacyUserIdMapper,
+        private readonly LegacyUserLevelSyncService $levelSync = new LegacyUserLevelSyncService,
     ) {}
 
     /**
@@ -221,8 +220,9 @@ class LegacyUserParentZoneSyncService
         }
 
         $driverCol = SchemaCache::hasColumn('tb_hospital_contract', 'driver_id');
+        $contractSelect = $driverCol ? ['id', 'hospital_id', 'driver_id'] : ['id', 'hospital_id'];
 
-        foreach (DB::table('tb_hospital_contract')->select('id', 'hospital_id', 'driver_id')->orderBy('id')->cursor() as $row) {
+        foreach (DB::table('tb_hospital_contract')->select($contractSelect)->orderBy('id')->cursor() as $row) {
             $routeId = $this->routeIdForHospital((int) ($row->hospital_id ?? 0));
             if ($routeId === null) {
                 continue;
