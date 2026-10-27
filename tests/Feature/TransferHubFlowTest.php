@@ -486,6 +486,8 @@ final class TransferHubFlowTest extends TestCase
 
         $trailer = $this->ensureCar('TR-A-'.Str::random(3), VehicleKind::Trailer);
         $trailer->parentZones()->attach($routeA->id);
+        $head = $this->ensureCar('HD-A-'.Str::random(3), VehicleKind::Head10w);
+        $head->parentZones()->attach($routeA->id);
 
         // ปุ่มเพิ่มรายการส่งต่อพาไปหน้าเพิ่มแบบเต็มหน้า (ไม่มี modal และไม่มีช่องเลือกศูนย์พัก)
         $yard = $this->actingAs($user)->get(route('transfer-hub.yard', ['tab' => 'shipments']));
@@ -515,6 +517,7 @@ final class TransferHubFlowTest extends TestCase
             'destination_factory_id' => $destination->id,
             'driver_id' => $driverWrong->id,
             'trailer_car_id' => $trailer->id,
+            'head_car_id' => $head->id,
             'transaction_ids' => [$tx->id],
         ]);
         $mismatch->assertRedirect();
@@ -526,6 +529,7 @@ final class TransferHubFlowTest extends TestCase
             'destination_factory_id' => $destination->id,
             'driver_id' => $driverOk->id,
             'trailer_car_id' => $trailer->id,
+            'head_car_id' => $head->id,
             'transaction_ids' => [$tx->id, $txOtherHub->id],
         ]);
         $mixedHubs->assertRedirect();
@@ -537,6 +541,7 @@ final class TransferHubFlowTest extends TestCase
             'destination_factory_id' => $destination->id,
             'driver_id' => $driverOk->id,
             'trailer_car_id' => $trailer->id,
+            'head_car_id' => $head->id,
             'transaction_ids' => [$tx->id, $tx2->id],
         ]);
         $shipment = TransferShipment::query()->latest('id')->first();
@@ -652,6 +657,8 @@ final class TransferHubFlowTest extends TestCase
         $driver->workRoutes()->attach($routeA->id);
         $trailer = $this->ensureCar('TR-S-'.Str::random(3), VehicleKind::Trailer);
         $trailer->parentZones()->attach($routeA->id);
+        $head = $this->ensureCar('HD-A-'.Str::random(3), VehicleKind::Head10w);
+        $head->parentZones()->attach($routeA->id);
 
         // ส่งรายการนอกสายงาน (หรือผสมสายงาน) เข้ามาตรง ๆ ก็บันทึกไม่ได้
         foreach ([[$txOut->id], [$txIn->id, $txOut->id]] as $ids) {
@@ -659,6 +666,7 @@ final class TransferHubFlowTest extends TestCase
                 'destination_factory_id' => $destination->id,
                 'driver_id' => $driver->id,
                 'trailer_car_id' => $trailer->id,
+                'head_car_id' => $head->id,
                 'transaction_ids' => $ids,
             ]);
             $denied->assertRedirect();
@@ -671,6 +679,7 @@ final class TransferHubFlowTest extends TestCase
             'destination_factory_id' => $destination->id,
             'driver_id' => $driver->id,
             'trailer_car_id' => $trailer->id,
+            'head_car_id' => $head->id,
             'transaction_ids' => [$txIn->id],
         ]);
         $allowed->assertSessionHas('success');
@@ -1595,6 +1604,78 @@ final class TransferHubFlowTest extends TestCase
         $this->assertFalse($final['can_handover']);
         $this->assertEquals(90.0, $final['factory_visit']['net_weight_kg']);
         $this->actingAs($driver, 'sanctum')->postJson($url.'/handover')->assertStatus(422);
+    }
+
+    public function test_trip_must_be_complete_at_creation_and_edit_and_incomplete_drafts_are_hidden_from_drivers(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        $this->withoutMiddleware([
+            EnsureMobileMaintenanceMode::class,
+            EnsureMobileMenuAccess::class,
+        ]);
+
+        [$driver, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 60.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $driver->id);
+        $trailer = $this->ensureCar('TR-CP-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-CP-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางครบถ้วน',
+            'full_name' => 'ปลายทางครบถ้วน',
+            'can_receive_transfer' => false,
+            'can_dispose' => true,
+        ]);
+
+        // สร้างโดยไม่มีหัวรถ (หรือไม่มีพ่วง) → ปฏิเสธ ไม่สร้างเที่ยว
+        foreach ([['head_car_id' => null, 'trailer_car_id' => (int) $trailer->id], ['head_car_id' => (int) $head->id, 'trailer_car_id' => null]] as $cars) {
+            $result = $service->createShipmentWithItems([
+                'destination_factory_id' => (int) $dest->id,
+                'driver_id' => (int) $driver->id,
+                'transaction_ids' => [(int) $tx->id],
+            ] + $cars, (int) $driver->id);
+            $this->assertFalse($result['ok']);
+            $this->assertStringContainsString('หัวรถและพ่วง', $result['message']);
+        }
+        $this->assertSame(0, TransferShipment::query()->count());
+
+        // ร่างที่ข้อมูลไม่ครบ (เช่น สร้างจากทางเก่า/แก้ข้อมูลในฐานข้อมูล) ต้องไม่โผล่ในรายการของคนขับ
+        $load = $service->createLoad($tx->fresh(), (int) $trailer->id, 60.0, (int) $driver->id);
+        $this->assertTrue($load['ok'], $load['message']);
+        $created = $service->createShipment(
+            [(int) $load['load']->id],
+            (int) $hub->id,
+            (int) $dest->id,
+            (int) $head->id,
+            (int) $trailer->id,
+            (int) $driver->id,
+            null,
+            (int) $driver->id,
+            '95/69',
+        );
+        $this->assertTrue($created['ok'], $created['message']);
+        $shipment = $created['shipment'];
+        $list = fn () => $this->actingAs($driver, 'sanctum')->getJson('/api/mobile/transfer-hub/shipments')->assertOk()->json('data');
+
+        $this->assertCount(1, $list());
+
+        TransferShipment::query()->whereKey($shipment->id)->update(['trailer_car_id' => null]);
+        $this->assertCount(0, $list(), 'ร่างที่ไม่มีพ่วงต้องไม่แสดงให้คนขับ');
+
+        TransferShipment::query()->whereKey($shipment->id)->update(['trailer_car_id' => $trailer->id, 'driver_id' => null]);
+        $this->assertCount(0, $list(), 'ร่างที่ไม่มีคนขับต้องไม่แสดง (และคนขับก็ไม่ใช่เจ้าของเที่ยวแล้ว)');
+
+        TransferShipment::query()->whereKey($shipment->id)->update(['driver_id' => $driver->id]);
+        $this->assertCount(1, $list());
+
+        // แก้ไขร่างแล้วล้างพ่วงออกไม่ได้ — ต้องยังครบพร้อมออกเดินทาง
+        $edit = $service->saveShipmentEdit($shipment->fresh(), (int) $driver->id, ['trailer_car_id' => 0]);
+        $this->assertFalse($edit['ok']);
+        $this->assertStringContainsString('หัวและพ่วง', $edit['message']);
+        $this->assertSame((int) $trailer->id, (int) $shipment->fresh()->trailer_car_id);
     }
 
     public function test_transaction_detail_shows_transfer_chain_and_linkage(): void

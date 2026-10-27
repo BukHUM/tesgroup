@@ -214,6 +214,7 @@ final class MobileTransferHubController extends Controller
         $status = $request->input('status');
 
         $rows = $this->shipmentsVisibleTo($request)
+            ->readyForDriver()
             ->with($this->shipmentRelations())
             ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
             ->when($status, fn ($q) => $q->where('status', $status))

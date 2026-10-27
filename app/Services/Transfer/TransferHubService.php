@@ -622,8 +622,9 @@ final class TransferHubService
             return ['ok' => false, 'message' => 'ไม่พบคนขับรถที่เลือก'];
         }
 
-        if (! $headCarId && ! $trailerCarId) {
-            return ['ok' => false, 'message' => 'กรุณาเลือกทะเบียนหัวรถหรือพ่วงที่จะขนไปปลายทาง'];
+        // ข้อมูลที่ต้องครบก่อนออกเดินทางต้องครบตั้งแต่ตอนสร้าง — ไม่ปล่อยรายการที่ออกเดินทางไม่ได้ไปถึงคนขับ
+        if (isset(TransferShipment::departureBlockersFor($destinationId, $headCarId, $trailerCarId, $driverId)['cars'])) {
+            return ['ok' => false, 'message' => 'กรุณาเลือกทั้งทะเบียนหัวรถและพ่วงที่จะขนไปปลายทาง'];
         }
 
         $cars = [];
@@ -947,6 +948,13 @@ final class TransferHubService
                 DB::rollBack();
 
                 return $result;
+            }
+
+            $edited = $shipment->fresh();
+            if ($edited->status === TransferShipmentStatus::Draft && ($blockers = $edited->departureBlockers()) !== []) {
+                DB::rollBack();
+
+                return ['ok' => false, 'message' => reset($blockers).' — ยังไม่ได้บันทึกการแก้ไข'];
             }
 
             if ($addTransactionIds !== []) {

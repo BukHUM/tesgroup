@@ -124,7 +124,7 @@
                                 <input type="text" id="note" name="note" value="{{ old('note') }}" maxlength="500" class="{{ $fc }}">
                             </x-transaction-form-field>
 
-                            <x-transaction-form-field label="ทะเบียนหัวรถ" icon="fa-truck" for="head_search">
+                            <x-transaction-form-field label="ทะเบียนหัวรถ" icon="fa-truck" for="head_search" :required="true">
                                 <div class="relative" data-crew-select="head">
                                     <input type="text" id="head_search" autocomplete="off" disabled
                                            placeholder="ค้นหาทะเบียนหัวรถ หรือคลิกเลือก..."
@@ -142,13 +142,13 @@
                                         <div class="crew-suggestions"></div>
                                     </div>
                                 </div>
-                                <p class="{{ $fh }}">เลือกหัวรถหรือพ่วงอย่างน้อยหนึ่งอย่าง — แสดงเฉพาะรถที่ผูกสายงานในภูมิภาคของปลายทาง พิมพ์ค้นหาทะเบียนได้</p>
+                                <p class="{{ $fh }}">ต้องเลือกทั้งหัวรถและพ่วง — แสดงเฉพาะรถที่ผูกสายงานในภูมิภาคของปลายทาง พิมพ์ค้นหาทะเบียนได้</p>
                                 @error('head_car_id')
                                     <p class="{{ $fe }}">{{ $message }}</p>
                                 @enderror
                             </x-transaction-form-field>
 
-                            <x-transaction-form-field label="พ่วง" icon="fa-trailer" for="trailer_search">
+                            <x-transaction-form-field label="พ่วง" icon="fa-trailer" for="trailer_search" :required="true">
                                 <div class="relative" data-crew-select="trailer">
                                     <input type="text" id="trailer_search" autocomplete="off" disabled
                                            placeholder="ค้นหาทะเบียนพ่วง หรือคลิกเลือก..."
@@ -166,7 +166,7 @@
                                         <div class="crew-suggestions"></div>
                                     </div>
                                 </div>
-                                <p class="{{ $fh }}">รายการที่เลือกจะถ่ายขึ้นพ่วงก่อน ถ้าไม่เลือกพ่วงจะถ่ายขึ้นหัวรถ</p>
+                                <p class="{{ $fh }}">รายการที่เลือกจะถ่ายขึ้นพ่วง</p>
                                 @error('trailer_car_id')
                                     <p class="{{ $fe }}">{{ $message }}</p>
                                 @enderror

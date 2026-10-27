@@ -122,17 +122,48 @@ class TransferShipment extends Model
      */
     public function departureBlockers(): array
     {
+        return self::departureBlockersFor(
+            $this->destination_factory_id,
+            $this->head_car_id,
+            $this->trailer_car_id,
+            $this->driver_id,
+        );
+    }
+
+    /**
+     * กฎ "ข้อมูลครบพร้อมออกเดินทาง" ที่เดียว — ใช้ตอนสร้าง แก้ไข ออกเดินทาง และกรองรายการที่คนขับเห็น
+     *
+     * @return array<string, string>
+     */
+    public static function departureBlockersFor(
+        ?int $destinationFactoryId,
+        ?int $headCarId,
+        ?int $trailerCarId,
+        ?int $driverId,
+    ): array {
         $blockers = [];
-        if (! $this->destination_factory_id) {
+        if (! $destinationFactoryId) {
             $blockers['destination'] = 'ต้องระบุโรงกำจัดปลายทางก่อนออกเดินทาง';
         }
-        if (! $this->head_car_id || ! $this->trailer_car_id) {
+        if (! $headCarId || ! $trailerCarId) {
             $blockers['cars'] = 'ต้องระบุหัวและพ่วงก่อนออกเดินทาง';
         }
-        if (! $this->driver_id) {
+        if (! $driverId) {
             $blockers['driver'] = 'ต้องเลือกคนขับทีมลาก (ทีมงานถัดไป) ก่อนออกเดินทาง';
         }
 
         return $blockers;
+    }
+
+    /** เที่ยวร่างที่ข้อมูลครบ (หรือพ้นสถานะร่างแล้ว) — เงื่อนไขเดียวกับ departureBlockersFor ใน SQL */
+    public function scopeReadyForDriver($query)
+    {
+        return $query->where(fn ($q) => $q
+            ->where('status', '!=', TransferShipmentStatus::Draft->value)
+            ->orWhere(fn ($ready) => $ready
+                ->where('destination_factory_id', '>', 0)
+                ->where('head_car_id', '>', 0)
+                ->where('trailer_car_id', '>', 0)
+                ->where('driver_id', '>', 0)));
     }
 }
