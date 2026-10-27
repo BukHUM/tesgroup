@@ -146,7 +146,7 @@
                 <div>
                     <p class="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">ปุ่มเมนูหลัก (ต่อบทบาท)</p>
                     <p class="mb-3 text-xs text-gray-500">
-                        「รายการส่งโรงงานเผา」(<code class="font-mono">factory</code>) กับ「รายการที่โรงกำจัด」(<code class="font-mono">factory_visit</code>) เป็นคนละปุ่ม — เปิดทั้งคู่ได้พร้อมกัน
+                        「ส่งโรงงานเผา」(<code class="font-mono">factory</code>) กับ「ที่โรงกำจัด」(<code class="font-mono">factory_visit</code>) เป็นคนละปุ่ม — เปิดทั้งคู่ได้พร้อมกัน
                         (เจ้าหน้าที่โรงอนุมัติรับมอบ / แก้ไขน้ำหนัก หลังคนขับชั่งทั้งคัน)
                     </p>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
