@@ -30,10 +30,9 @@ void main() {
     );
     expect(find.textContaining('20 ชม.'), findsOneWidget);
     expect(find.textContaining('4 ชม.'), findsOneWidget);
-    expect(
-      find.textContaining('สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ'),
-      findsWidgets,
-    );
+    // การ์ดงานถัดไปมีปุ่มสแกนเข้างาน และบอกว่าเมนูอื่นถูกล็อก
+    expect(find.text('สแกนบัตรเข้างาน'), findsOneWidget);
+    expect(find.text('เมนูอื่นจะเปิดหลังสแกนเข้างาน'), findsOneWidget);
     // When check-in gate locks the menu, the collection list entry is hidden.
     expect(find.textContaining('รวมรายการเก็บขนมูลฝอย'), findsNothing);
     expect(find.text('รายการเก็บขน'), findsNothing);

@@ -1,14 +1,14 @@
 @php
     $globalMenuItems = [
-        'mobile_menu_checkin_prepare_enabled' => ['สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ', 'fa-id-card', 'text-blue-600', 'bg-blue-100', 'checkin_prepare'],
-        'mobile_menu_collection_enabled' => ['รวมรายการเก็บขนมูลฝอย', 'fa-hospital', 'text-purple-600', 'bg-purple-100', 'collection'],
-        'mobile_menu_factory_enabled' => ['รายการส่งมูลฝอยโรงงานเผา', 'fa-industry', 'text-orange-600', 'bg-orange-100', 'factory'],
-        'mobile_menu_factory_visit_enabled' => ['รายการที่โรงกำจัด', 'fa-industry', 'text-rose-600', 'bg-rose-100', 'factory_visit'],
-        'mobile_menu_transfer_hub_enabled' => ['คิวศูนย์พัก / ถ่ายขึ้นทบ.', 'fa-warehouse', 'text-violet-600', 'bg-violet-100', 'transfer_hub'],
-        'mobile_menu_transfer_haul_enabled' => ['เที่ยวส่งต่อ (ทีมลาก)', 'fa-truck', 'text-sky-600', 'bg-sky-100', 'transfer_haul'],
-        'mobile_menu_tank_change_enabled' => ['ร้องขอเปลี่ยนข้อมูลถัง', 'fa-pen-to-square', 'text-teal-600', 'bg-teal-100', 'tank_change'],
-        'mobile_menu_first_weight_enabled' => ['เก็บน้ำหนักถังครั้งแรก', 'fa-weight-scale', 'text-emerald-600', 'bg-emerald-100', 'first_weight'],
-        'mobile_menu_end_of_day_enabled' => ['ปิดงาน / คืนอุปกรณ์', 'fa-moon', 'text-indigo-600', 'bg-indigo-100', 'end_of_day'],
+        'mobile_menu_checkin_prepare_enabled' => ['สแกนเข้างาน', 'fa-id-card', 'text-blue-600', 'bg-blue-100', 'checkin_prepare'],
+        'mobile_menu_collection_enabled' => ['รายการเก็บขน', 'fa-hospital', 'text-purple-600', 'bg-purple-100', 'collection'],
+        'mobile_menu_factory_enabled' => ['ส่งโรงงานเผา', 'fa-industry', 'text-orange-600', 'bg-orange-100', 'factory'],
+        'mobile_menu_factory_visit_enabled' => ['ที่โรงกำจัด', 'fa-weight-scale', 'text-rose-600', 'bg-rose-100', 'factory_visit'],
+        'mobile_menu_transfer_hub_enabled' => ['คิวศูนย์พัก', 'fa-warehouse', 'text-violet-600', 'bg-violet-100', 'transfer_hub'],
+        'mobile_menu_transfer_haul_enabled' => ['เที่ยวส่งต่อ', 'fa-truck', 'text-sky-600', 'bg-sky-100', 'transfer_haul'],
+        'mobile_menu_tank_change_enabled' => ['ขอเปลี่ยนข้อมูลถัง', 'fa-pen-to-square', 'text-teal-600', 'bg-teal-100', 'tank_change'],
+        'mobile_menu_first_weight_enabled' => ['ชั่งถังครั้งแรก', 'fa-database', 'text-emerald-600', 'bg-emerald-100', 'first_weight'],
+        'mobile_menu_end_of_day_enabled' => ['ปิดงาน', 'fa-moon', 'text-indigo-600', 'bg-indigo-100', 'end_of_day'],
     ];
 
     $menuKeyToGlobal = collect($globalMenuItems)->mapWithKeys(fn ($meta, $field) => [$meta[4] => $field])->all();

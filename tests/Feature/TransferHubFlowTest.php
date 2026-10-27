@@ -19,6 +19,7 @@ use App\Models\TransferLoad;
 use App\Models\TransferShipment;
 use App\Models\User;
 use App\Models\WasteType;
+use App\Services\Mobile\MobileHomeNextActionSummary;
 use App\Services\TransactionCollectionStatusService;
 use App\Services\TransactionWriteGuard;
 use App\Services\Transfer\TransferHubService;
@@ -1399,6 +1400,71 @@ final class TransferHubFlowTest extends TestCase
             ->postJson('/api/mobile/transfer-hub/shipments/'.$shipment->id, ['action' => 'save', 'note' => 'ทดสอบ'])
             ->assertOk();
         $this->assertSame('ทดสอบ', $shipment->fresh()->note);
+    }
+
+    public function test_home_next_action_summary_returns_driver_active_shipment(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$driver, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 45.5);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $driver->id);
+
+        $outsider = User::query()->create([
+            'uname' => 'other_'.Str::random(5),
+            'full_name' => 'คนขับอื่น',
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+
+        $trailer = $this->ensureCar('TR-NA-'.Str::random(3), VehicleKind::Trailer);
+        $head = $this->ensureCar('HD-NA-'.Str::random(3), VehicleKind::Head10w);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางหน้าแรก',
+            'full_name' => 'ปลายทางหน้าแรก',
+            'can_receive_transfer' => false,
+            'can_dispose' => true,
+        ]);
+        $load = $service->createLoad($tx->fresh(), (int) $trailer->id, 45.5, (int) $driver->id);
+        $this->assertTrue($load['ok'], $load['message']);
+        $created = $service->createShipment(
+            [(int) $load['load']->id],
+            (int) $hub->id,
+            (int) $dest->id,
+            (int) $head->id,
+            (int) $trailer->id,
+            (int) $driver->id,
+            null,
+            (int) $driver->id,
+            '97/69',
+        );
+        $this->assertTrue($created['ok'], $created['message']);
+
+        $summary = app(MobileHomeNextActionSummary::class);
+        $notDone = ['total' => 3, 'in_progress' => 1, 'remaining' => 1];
+
+        // คนขับเห็นเที่ยวที่ยังไม่ปิดของตัวเอง พร้อมข้อมูลที่การ์ดใช้
+        $mine = $summary->forUser($driver, $notDone);
+        $this->assertNotNull($mine['active_transfer_shipment']);
+        $this->assertSame('draft', $mine['active_transfer_shipment']['status']);
+        $this->assertSame('ปลายทางหน้าแรก', $mine['active_transfer_shipment']['destination']);
+        $this->assertSame(1, $mine['active_transfer_shipment']['items_count']);
+        $this->assertSame(45.5, $mine['active_transfer_shipment']['manifest_total_kg']);
+        // งานวันนี้ยังไม่ครบ → ไม่ต้องนับอุปกรณ์ค้าง
+        $this->assertNull($mine['end_day_pending_equipment']);
+
+        // คนอื่นไม่เห็นเที่ยวนี้
+        $this->assertNull($summary->forUser($outsider, $notDone)['active_transfer_shipment']);
+
+        // ปิดเที่ยวแล้ว → ไม่แสดงบนหน้าแรก
+        $shipment = $created['shipment'];
+        $this->assertTrue($service->markDeparted($shipment, (int) $driver->id)['ok']);
+        $this->assertTrue($service->completeWithNonWeights($shipment->fresh(), 20.0, 25.0, (int) $driver->id)['ok']);
+        $this->assertNull($summary->forUser($driver, $notDone)['active_transfer_shipment']);
     }
 
     public function test_transaction_detail_shows_transfer_chain_and_linkage(): void

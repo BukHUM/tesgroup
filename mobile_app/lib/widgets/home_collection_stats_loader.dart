@@ -69,6 +69,12 @@ HomeCollectionStatsSnapshot homeCollectionStatsSnapshotFromApiRow(
           'pending_collection_cancel_requests',
         ) ??
         0,
+    hospitalsDue: readHomeCollectionStatsInt(m, 'hospitals_due') ?? 0,
+    activeShipment: HomeActiveShipment.fromMap(m['active_transfer_shipment']),
+    endDayPendingEquipment: readHomeCollectionStatsInt(
+      m,
+      'end_day_pending_equipment',
+    ),
     updatedAt: DateTime.now(),
   );
 }

@@ -117,7 +117,11 @@ class MobileHomeCollectionStatsService
             'factory_approved_visits_today' => $factoryOps['approved_today'],
             'pending_collection_cancel_requests' => app(CollectionCancelRequestService::class)
                 ->pendingCountForUser($user),
-        ];
+        ] + app(MobileHomeNextActionSummary::class)->forUser($user, [
+            'total' => $total,
+            'in_progress' => $inProgress,
+            'remaining' => $remaining,
+        ]);
     }
 
     /**
@@ -390,6 +394,8 @@ class MobileHomeCollectionStatsService
             'pending_factory_approval_transactions' => 0,
             'factory_approved_visits_today' => 0,
             'pending_collection_cancel_requests' => 0,
+            'active_transfer_shipment' => null,
+            'end_day_pending_equipment' => null,
         ];
     }
 }

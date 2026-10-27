@@ -1,5 +1,64 @@
 import 'package:flutterapp/cache/mobile_cache_store.dart';
 
+/// เที่ยวส่งต่อที่ยังไม่ปิดของคนขับ (จาก `active_transfer_shipment` ใน gethomecollectionstats)
+class HomeActiveShipment {
+  const HomeActiveShipment({
+    required this.shipmentId,
+    required this.tripLabel,
+    required this.status,
+    required this.statusLabel,
+    this.destination,
+    this.headCarNo,
+    this.trailerCarNo,
+    this.itemsCount = 0,
+    this.manifestTotalKg,
+  });
+
+  final int shipmentId;
+  final String tripLabel;
+  final String status;
+  final String statusLabel;
+  final String? destination;
+  final String? headCarNo;
+  final String? trailerCarNo;
+  final int itemsCount;
+  final double? manifestTotalKg;
+
+  static HomeActiveShipment? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = int.tryParse(raw['shipment_id']?.toString() ?? '') ?? 0;
+    if (id < 1) return null;
+    String? text(String key) {
+      final v = raw[key]?.toString().trim() ?? '';
+      return v.isEmpty ? null : v;
+    }
+
+    return HomeActiveShipment(
+      shipmentId: id,
+      tripLabel: text('trip_label') ?? '#$id',
+      status: text('status') ?? '',
+      statusLabel: text('status_label') ?? '',
+      destination: text('destination'),
+      headCarNo: text('head_car_no'),
+      trailerCarNo: text('trailer_car_no'),
+      itemsCount: int.tryParse(raw['items_count']?.toString() ?? '') ?? 0,
+      manifestTotalKg: double.tryParse(raw['manifest_total_kg']?.toString() ?? ''),
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'shipment_id': shipmentId,
+        'trip_label': tripLabel,
+        'status': status,
+        'status_label': statusLabel,
+        'destination': destination,
+        'head_car_no': headCarNo,
+        'trailer_car_no': trailerCarNo,
+        'items_count': itemsCount,
+        'manifest_total_kg': manifestTotalKg,
+      };
+}
+
 class HomeCollectionStatsSnapshot {
   HomeCollectionStatsSnapshot({
     required this.statDate,
@@ -18,6 +77,9 @@ class HomeCollectionStatsSnapshot {
     this.pendingFactoryApprovalTransactions = 0,
     this.factoryApprovedVisitsToday = 0,
     this.pendingCollectionCancelRequests = 0,
+    this.hospitalsDue = 0,
+    this.activeShipment,
+    this.endDayPendingEquipment,
   });
 
   final String statDate;
@@ -36,6 +98,13 @@ class HomeCollectionStatsSnapshot {
   final int pendingFactoryApprovalTransactions;
   final int factoryApprovedVisitsToday;
   final int pendingCollectionCancelRequests;
+  final int hospitalsDue;
+
+  /// null = ไม่มีเที่ยวส่งต่อที่ยังไม่ปิด
+  final HomeActiveShipment? activeShipment;
+
+  /// null = เซิร์ฟเวอร์ไม่ได้นับ (งานวันนี้ยังไม่ครบ)
+  final int? endDayPendingEquipment;
 
   bool get isCacheable =>
       isMobileSuperUser || (isEmployeeScoped && userId > 0);
@@ -55,12 +124,14 @@ class HomeCollectionStatsSnapshot {
         'overdue': overdue,
         'scheduled_due': scheduledDue,
         'pending_backlog': pendingBacklog,
-        'hospitals_due': scheduledDue,
+        'hospitals_due': hospitalsDue,
         'pending_factory_approval_visits': pendingFactoryApprovalVisits,
         'pending_factory_approval_transactions':
             pendingFactoryApprovalTransactions,
         'factory_approved_visits_today': factoryApprovedVisitsToday,
         'pending_collection_cancel_requests': pendingCollectionCancelRequests,
+        'active_transfer_shipment': activeShipment?.toMap(),
+        'end_day_pending_equipment': endDayPendingEquipment,
       };
 
   factory HomeCollectionStatsSnapshot.fromMap(
@@ -91,6 +162,10 @@ class HomeCollectionStatsSnapshot {
           i('pending_factory_approval_transactions'),
       factoryApprovedVisitsToday: i('factory_approved_visits_today'),
       pendingCollectionCancelRequests: i('pending_collection_cancel_requests'),
+      hospitalsDue: i('hospitals_due'),
+      activeShipment: HomeActiveShipment.fromMap(m['active_transfer_shipment']),
+      endDayPendingEquipment:
+          int.tryParse(m['end_day_pending_equipment']?.toString() ?? ''),
       updatedAt: updatedAt,
     );
   }

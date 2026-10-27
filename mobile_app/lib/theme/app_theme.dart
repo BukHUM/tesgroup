@@ -295,3 +295,57 @@ class AppGradients {
     AppTheme.primary400,
   );
 }
+
+/// สีหน้าแรก (การ์ดงานถัดไป + เมนูจัดกลุ่ม) — ดู docs/mockups/home-next-action/README.md
+class AppHomeColors {
+  AppHomeColors._();
+
+  // สีจากโลโก้ TES Group (public/logo.png) — ใช้เป็นสีตกแต่ง/เส้น เท่านั้น
+  static const Color logoBlue = Color(0xFF38A3D8);
+  static const Color logoGreen = Color(0xFF88C058);
+  static const Color logoGreenDeep = Color(0xFF58A860);
+
+  /// ฟ้าโลโก้ทำให้เข้ม — ตัวหนังสือขาวบนพื้นนี้ 5.13:1
+  static const Color primary = Color(0xFF1873AD);
+  static const Color primarySoft = Color(0xFFE6F4FB);
+  static const Color primaryLine = Color(0xFFCDE8F6);
+
+  static const Color greenSoft = Color(0xFFEEF7E6);
+  static const Color greenLine = Color(0xFFDCEFCC);
+  static const Color greenText = Color(0xFF2F6B1F);
+  static const Color greenButton = Color(0xFF2F7D3A);
+
+  static const Color warningSoft = Color(0xFFFBF3E4);
+  static const Color warningLine = Color(0xFFECD3A3);
+  static const Color warningAccent = Color(0xFFE0A43A);
+  static const Color warningText = Color(0xFF7A4E08);
+
+  static const Color ink900 = Color(0xFF161B1A);
+  static const Color ink600 = Color(0xFF4B5453);
+  static const Color ink500 = Color(0xFF68716F);
+  static const Color ink300 = Color(0xFFC3C9C9);
+  static const Color ink200 = Color(0xFFDCE0E0);
+  static const Color ink50 = Color(0xFFF6F7F7);
+
+  static const Color dangerSoft = Color(0xFFFCEDEC);
+  static const Color dangerText = Color(0xFF982C24);
+}
+
+/// สีไอคอนต่อเมนู — ชุดเดียวกับหน้าตั้งค่าแอปมือถือบนเว็บ
+/// (resources/views/settings/partials/mobile/tab-home.blade.php)
+class AppMenuColor {
+  const AppMenuColor(this.background, this.foreground);
+
+  final Color background;
+  final Color foreground;
+
+  static const collection = AppMenuColor(Color(0xFFF3E8FF), Color(0xFF9333EA));
+  static const factory = AppMenuColor(Color(0xFFFFEDD5), Color(0xFFEA580C));
+  static const factoryVisit = AppMenuColor(Color(0xFFFFE4E6), Color(0xFFE11D48));
+  static const transferHub = AppMenuColor(Color(0xFFEDE9FE), Color(0xFF7C3AED));
+  static const transferHaul = AppMenuColor(Color(0xFFE0F2FE), Color(0xFF0284C7));
+  static const checkIn = AppMenuColor(Color(0xFFDBEAFE), Color(0xFF2563EB));
+  static const tankChange = AppMenuColor(Color(0xFFCCFBF1), Color(0xFF0D9488));
+  static const firstWeight = AppMenuColor(Color(0xFFD1FAE5), Color(0xFF059669));
+  static const endOfDay = AppMenuColor(Color(0xFFE0E7FF), Color(0xFF4F46E5));
+}

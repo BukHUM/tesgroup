@@ -15,6 +15,8 @@ void main() {
   Future<void> pumpMenu(
     WidgetTester tester, {
     required Map<String, bool> menus,
+    bool needCheckIn = false,
+    Map<String, HomeMenuBadge> badges = const {},
   }) async {
     MobileConfigService.instance.replaceConfigForTesting(
       MobileRemoteConfig(
@@ -34,14 +36,20 @@ void main() {
       ),
     );
 
+    // ในแอปจริงเมนูอยู่ใน CustomScrollView ของหน้าแรก
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
         home: Scaffold(
-          body: HomeMainMenuColumn(
-            userinfo: const {'fullname': 'Admin'},
-            isNeedCheckIN: false,
-            onCheckInResult: (_) {},
+          body: SingleChildScrollView(
+            child: HomeMainMenuColumn(
+              actions: HomeMenuActions(
+                userinfo: const {'fullname': 'Admin'},
+                isNeedCheckIN: needCheckIn,
+                onCheckInResult: (_) {},
+              ),
+              badges: badges,
+            ),
           ),
         ),
       ),
@@ -49,58 +57,139 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('shows factory_visit when both factory and factory_visit enabled',
-      (tester) async {
+  const allOff = {
+    'collection': false,
+    'factory': false,
+    'factory_visit': false,
+    'transfer_hub': false,
+    'transfer_haul': false,
+    'checkin_prepare': false,
+    'tank_change': false,
+    'first_weight': false,
+    'end_of_day': false,
+  };
+
+  testWidgets(
+    'shows factory_visit when both factory and factory_visit enabled',
+    (tester) async {
+      await pumpMenu(
+        tester,
+        menus: {
+          ...allOff,
+          'collection': true,
+          'factory': true,
+          'factory_visit': true,
+          'checkin_prepare': true,
+          'tank_change': true,
+          'first_weight': true,
+          'end_of_day': true,
+        },
+      );
+
+      expect(find.text('ส่งโรงงานเผา'), findsOneWidget);
+      expect(find.text('ที่โรงกำจัด'), findsOneWidget);
+    },
+  );
+
+  testWidgets('hides factory_visit when role layout disables it', (
+    tester,
+  ) async {
     await pumpMenu(
       tester,
-      menus: const {
+      menus: {...allOff, 'collection': true, 'factory': true},
+    );
+
+    expect(find.text('ส่งโรงงานเผา'), findsOneWidget);
+    expect(find.text('ที่โรงกำจัด'), findsNothing);
+  });
+
+  testWidgets('shows factory_visit alone when factory disabled', (
+    tester,
+  ) async {
+    await pumpMenu(tester, menus: {...allOff, 'factory_visit': true});
+
+    expect(find.text('ส่งโรงงานเผา'), findsNothing);
+    expect(find.text('ที่โรงกำจัด'), findsOneWidget);
+  });
+
+  testWidgets('groups follow the day and hide when empty', (tester) async {
+    await pumpMenu(
+      tester,
+      menus: {
+        ...allOff,
         'collection': true,
-        'factory': true,
-        'factory_visit': true,
-        'checkin_prepare': true,
-        'tank_change': true,
-        'first_weight': true,
+        'transfer_haul': true,
         'end_of_day': true,
       },
     );
 
-    expect(find.textContaining('รายการส่งมูลฝอยโรงงานเผา'), findsOneWidget);
-    expect(find.textContaining('รายการที่โรงกำจัด'), findsOneWidget);
+    expect(find.text('งานประจำวัน'), findsOneWidget);
+    expect(find.text('ส่งต่อ'), findsOneWidget);
+    expect(find.text('เริ่มและปิดวัน'), findsOneWidget);
+    // ไม่มีเมนูในกลุ่ม "อื่น ๆ" → ไม่แสดงหัวกลุ่ม
+    expect(find.text('อื่น ๆ'), findsNothing);
+    expect(find.text('เที่ยวส่งต่อ'), findsOneWidget);
+    expect(find.text('คิวศูนย์พัก'), findsNothing);
   });
 
-  testWidgets('hides factory_visit when role layout disables it', (tester) async {
+  testWidgets('shows badges from home stats', (tester) async {
     await pumpMenu(
       tester,
-      menus: const {
-        'collection': true,
-        'factory': true,
-        'factory_visit': false,
-        'checkin_prepare': false,
-        'tank_change': false,
-        'first_weight': false,
-        'end_of_day': false,
+      menus: {...allOff, 'collection': true, 'transfer_haul': true},
+      badges: const {
+        'collection': HomeMenuBadge('ค้าง 2', danger: true),
+        'transfer_haul': HomeMenuBadge('1 เที่ยว'),
       },
     );
 
-    expect(find.textContaining('รายการส่งมูลฝอยโรงงานเผา'), findsOneWidget);
-    expect(find.textContaining('รายการที่โรงกำจัด'), findsNothing);
+    expect(find.text('ค้าง 2'), findsOneWidget);
+    expect(find.text('1 เที่ยว'), findsOneWidget);
   });
 
-  testWidgets('shows factory_visit alone when factory disabled', (tester) async {
+  testWidgets('check-in gate locks the menu', (tester) async {
     await pumpMenu(
       tester,
-      menus: const {
-        'collection': false,
-        'factory': false,
-        'factory_visit': true,
-        'checkin_prepare': false,
-        'tank_change': false,
-        'first_weight': false,
-        'end_of_day': false,
-      },
+      menus: {...allOff, 'collection': true, 'checkin_prepare': true},
+      needCheckIn: true,
     );
 
-    expect(find.textContaining('รายการส่งมูลฝอยโรงงานเผา'), findsNothing);
-    expect(find.textContaining('รายการที่โรงกำจัด'), findsOneWidget);
+    expect(find.text('เมนูอื่นจะเปิดหลังสแกนเข้างาน'), findsOneWidget);
+    expect(find.text('รายการเก็บขน'), findsNothing);
+  });
+
+  testWidgets('menu fits at 360 wide with large text', (tester) async {
+    tester.view.physicalSize = const Size(360, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig.defaults(),
+    );
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 1600),
+          textScaler: TextScaler.linear(2),
+        ),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: HomeMainMenuColumn(
+                actions: HomeMenuActions(
+                  userinfo: const {},
+                  isNeedCheckIN: false,
+                  onCheckInResult: (_) {},
+                ),
+                badges: const {
+                  'collection': HomeMenuBadge('เหลือ 5'),
+                  'end_of_day': HomeMenuBadge('คืน 3 ชิ้น', danger: true),
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

@@ -7,11 +7,11 @@
 >
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
         @foreach([
-            'mobile_menu_collection_enabled' => ['รวมรายการเก็บขนมูลฝอย', 'fa-hospital', 'text-purple-600', 'bg-purple-100'],
-            'mobile_menu_factory_enabled' => ['รายการส่งมูลฝอยโรงงานเผา', 'fa-industry', 'text-orange-600', 'bg-orange-100'],
-            'mobile_menu_checkin_prepare_enabled' => ['สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ', 'fa-id-card', 'text-blue-600', 'bg-blue-100'],
-            'mobile_menu_tank_change_enabled' => ['ร้องขอเปลี่ยนข้อมูลถัง', 'fa-pen-to-square', 'text-teal-600', 'bg-teal-100'],
-            'mobile_menu_first_weight_enabled' => ['เก็บน้ำหนักถังครั้งแรก', 'fa-weight-scale', 'text-emerald-600', 'bg-emerald-100'],
+            'mobile_menu_collection_enabled' => ['รายการเก็บขน', 'fa-hospital', 'text-purple-600', 'bg-purple-100'],
+            'mobile_menu_factory_enabled' => ['ส่งโรงงานเผา', 'fa-industry', 'text-orange-600', 'bg-orange-100'],
+            'mobile_menu_checkin_prepare_enabled' => ['สแกนเข้างาน', 'fa-id-card', 'text-blue-600', 'bg-blue-100'],
+            'mobile_menu_tank_change_enabled' => ['ขอเปลี่ยนข้อมูลถัง', 'fa-pen-to-square', 'text-teal-600', 'bg-teal-100'],
+            'mobile_menu_first_weight_enabled' => ['ชั่งถังครั้งแรก', 'fa-database', 'text-emerald-600', 'bg-emerald-100'],
         ] as $field => [$label, $icon, $iconColor, $iconBg])
             <label class="group flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 transition hover:border-primary-200 hover:shadow-sm">
                 <input type="hidden" name="{{ $field }}" value="0">

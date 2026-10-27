@@ -34,6 +34,17 @@ void main() {
       overdue: 0,
       scheduledDue: 3,
       pendingBacklog: 5,
+      hospitalsDue: 6,
+      endDayPendingEquipment: 2,
+      activeShipment: const HomeActiveShipment(
+        shipmentId: 9,
+        tripLabel: 'TS-2610270001',
+        status: 'departed',
+        statusLabel: 'ออกเดินทางแล้ว',
+        destination: 'โรงกำจัดบางปู',
+        itemsCount: 3,
+        manifestTotalKg: 230.5,
+      ),
       updatedAt: DateTime(2026, 6, 3, 10, 30),
     );
     final again = HomeCollectionStatsSnapshot.fromMap(
@@ -47,5 +58,20 @@ void main() {
     expect(again.remaining, 7);
     expect(again.scheduledDue, 3);
     expect(again.pendingBacklog, 5);
+    // ค่าสำหรับการ์ดงานถัดไป
+    expect(again.hospitalsDue, 6);
+    expect(again.endDayPendingEquipment, 2);
+    expect(again.activeShipment?.tripLabel, 'TS-2610270001');
+    expect(again.activeShipment?.itemsCount, 3);
+    expect(again.activeShipment?.manifestTotalKg, 230.5);
+  });
+
+  test('HomeCollectionStatsSnapshot without next-action fields', () {
+    final again = HomeCollectionStatsSnapshot.fromMap(
+      const {'total': 1},
+      DateTime(2026, 6, 3),
+    );
+    expect(again.activeShipment, isNull);
+    expect(again.endDayPendingEquipment, isNull);
   });
 }

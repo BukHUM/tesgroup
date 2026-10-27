@@ -22,16 +22,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Primary actions (hub label updated from legacy "โรงพยาบาล" wording).
-    expect(find.textContaining('รายการเก็บขน'), findsWidgets);
-    expect(find.textContaining('รายการส่งมูลฝอย'), findsWidgets);
-    expect(find.textContaining('โรงงานเผา'), findsWidgets);
-    expect(
-      find.textContaining('สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ'),
-      findsWidgets,
-    );
-    expect(find.textContaining('ร้องขอเปลี่ยนข้อมูลถัง'), findsWidgets);
-    expect(find.textContaining('เก็บน้ำหนักถังครั้งแรก'), findsWidgets);
+    // ชื่อเมนูหน้าแรกแบบใหม่ (docs/mockups/home-next-action) — ชื่อเดิมย้ายไปบรรทัดรอง
+    expect(find.text('รายการเก็บขน'), findsWidgets);
+    expect(find.text('ส่งโรงงานเผา'), findsWidgets);
+    expect(find.textContaining('รายการส่งมูลฝอยไปโรงงานเผา'), findsWidgets);
+    expect(find.text('สแกนเข้างาน'), findsWidgets);
+    expect(find.text('ขอเปลี่ยนข้อมูลถัง'), findsWidgets);
+    expect(find.text('ชั่งถังครั้งแรก'), findsWidgets);
 
     // Logout moved to end drawer (hamburger).
     await tester.tap(find.byIcon(Icons.menu_rounded));

@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>หน้าแรกแอป — การ์ดงานถัดไป (mockup)</title>
+  <link rel="stylesheet" href="../_shared/tokens.css">
+  <link rel="stylesheet" href="../_shared/ui-kit.css">
+  <style>
+    /* สีจากโลโก้ TES Group (ดึงจาก public/logo.png) */
+    :root {
+      --logo-blue: #38a3d8;        /* ตัว T, S — ใช้เป็นสีตกแต่ง/พื้นอ่อน เท่านั้น (ขาวบนสีนี้ 2.84:1 ไม่ผ่าน) */
+      --logo-green: #88c058;       /* ตัว E */
+      --logo-green-deep: #58a860;
+      --app-primary: #1873ad;      /* ฟ้าโลโก้ทำให้เข้ม — ขาวบนพื้นนี้ 5.13:1 */
+      --app-primary-50: #e6f4fb;
+      --app-primary-100: #cde8f6;
+      --green-50: #eef7e6;
+      --green-100: #dcefcc;
+      --green-700: #2f6b1f;        /* ตัวหนังสือเขียวบนพื้นอ่อน 5.88:1 */
+      --green-btn: #2f7d3a;        /* ขาวบนพื้นนี้ 5.1:1 */
+      --app-font: "Prompt", var(--font-family);
+
+      /* สีไอคอนต่อเมนู = ชุดเดียวกับหน้าตั้งค่าแอปมือถือบนเว็บ (tab-home.blade.php) */
+      --m-collection-bg: #f3e8ff;  --m-collection: #9333ea;  /* purple */
+      --m-factory-bg: #ffedd5;     --m-factory: #ea580c;     /* orange */
+      --m-visit-bg: #ffe4e6;       --m-visit: #e11d48;       /* rose */
+      --m-hub-bg: #ede9fe;         --m-hub: #7c3aed;         /* violet */
+      --m-haul-bg: #e0f2fe;        --m-haul: #0284c7;        /* sky */
+      --m-checkin-bg: #dbeafe;     --m-checkin: #2563eb;     /* blue */
+      --m-tank-bg: #ccfbf1;        --m-tank: #0d9488;        /* teal */
+      --m-weight-bg: #d1fae5;      --m-weight: #059669;      /* emerald */
+      --m-eod-bg: #e0e7ff;         --m-eod: #4f46e5;         /* indigo */
+    }
+    /* เส้นสองสีแบบโลโก้ (ฟ้า | เขียว ชนกัน ไม่ไล่สี) */
+    .brand-stripe { height: 4px; background: linear-gradient(90deg, var(--logo-blue) 0 62%, var(--logo-green) 62% 100%); }
+    body { margin: 0; background: var(--color-ink-100); font-family: var(--app-font); color: var(--color-ink-900); }
+    .review-bar .sep { width: 1px; align-self: stretch; background: var(--color-warning-600); opacity: .4; margin-inline: var(--space-1); }
+    .stage { display: flex; justify-content: center; padding: var(--space-6) var(--space-4) var(--space-12); }
+
+    /* กรอบจอ */
+    .device { width: 360px; background: var(--color-ink-50); border: 1px solid var(--color-ink-300); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
+    body[data-width="768"] .device { width: 768px; }
+    body[data-width="1280"] .device { width: 1280px; }
+    body[data-width="1280"] .content { grid-template-columns: 360px 1fr; align-items: start; }
+    body[data-width="1280"] .greet { grid-column: 1 / -1; }
+    body[data-width="1280"] .groups { grid-column: 2; grid-row: 2 / span 3; grid-template-columns: 1fr 1fr; align-items: start; }
+
+    .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .icon--sm { width: 16px; height: 16px; }
+
+    /* หัวแอป (คงแบบเดิม) */
+    .appbar { display: flex; align-items: center; gap: var(--space-3); height: 56px; padding-inline: var(--space-4); background: var(--color-white); border-bottom: 1px solid var(--color-ink-200); }
+    .logo { height: 30px; width: auto; display: block; }
+    .appbar__title { flex: 1; min-width: 0; line-height: 1.25; }
+    .appbar__title b { display: block; font-size: 15px; }
+    .appbar__title span { font-size: 12px; color: var(--color-ink-500); }
+    .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--app-primary); }
+
+    /* โหมดฝึกอบรม: แถบบางบรรทัดเดียว (เดิมเป็นกล่องสูง) */
+    .training { display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-4); background: var(--color-warning-50); color: var(--color-warning-700); font-size: 13px; font-weight: 500; border-bottom: 1px solid #f0dfbd; }
+
+    .content { padding: var(--space-4); display: grid; gap: var(--space-4); }
+
+    /* แถวทักทาย: รวมการ์ดโปรไฟล์ + นาฬิกา server ให้เหลือบรรทัดเดียว */
+    .greet { display: flex; align-items: center; gap: var(--space-3); }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--app-primary-50); color: var(--app-primary); display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--logo-green); }
+    .greet__text { flex: 1; min-width: 0; line-height: 1.35; }
+    .greet__text b { display: block; font-size: 15px; }
+    .greet__text span { font-size: 12px; color: var(--color-ink-500); }
+    .greet__time { text-align: right; font-size: 12px; color: var(--color-ink-500); line-height: 1.35; }
+    .greet__time b { display: block; font-size: 16px; color: var(--color-ink-900); font-variant-numeric: tabular-nums; }
+
+    /* การ์ดงานถัดไป */
+    .hero { position: relative; overflow: hidden; border-radius: 12px; padding: calc(var(--space-4) + 4px) var(--space-4) var(--space-4); background: var(--app-primary-50); border: 1px solid var(--app-primary-100); display: grid; gap: var(--space-3); min-height: 172px; align-content: start; }
+    .hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--logo-blue) 0 62%, var(--logo-green) 62% 100%); }
+    .hero .hero__eyebrow { color: var(--app-primary); }
+    .hero__eyebrow { font-size: 12px; font-weight: 600; color: var(--color-ink-500); letter-spacing: .2px; }
+    .hero__title { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+    .hero__desc { margin: 0; font-size: 14px; line-height: 1.6; color: var(--color-ink-600); }
+    .hero--primary { background: var(--app-primary); border-color: var(--app-primary); color: var(--color-white); }
+    .hero--primary .hero__eyebrow, .hero--primary .hero__desc { color: rgb(255 255 255 / .9); }
+    .hero--warning { background: var(--color-warning-50); border-color: #ecd3a3; }
+    .hero--warning::before { background: #e0a43a; }
+    .hero--warning .hero__eyebrow { color: var(--color-warning-700); }
+    .hero--success { background: var(--green-50); border-color: var(--green-100); }
+    .hero--success::before { background: var(--logo-green); }
+    .hero--success .hero__eyebrow { color: var(--green-700); }
+    .hero--neutral { background: var(--color-white); border-color: var(--color-ink-200); }
+    .hero--neutral .hero__eyebrow { color: var(--color-ink-500); }
+    .hero__head { display: flex; gap: var(--space-3); align-items: flex-start; }
+    .hero__head .icon { width: 24px; height: 24px; margin-top: 2px; }
+
+    .progress { display: grid; gap: 6px; }
+    .progress__nums { display: flex; align-items: baseline; gap: 6px; }
+    .progress__nums b { font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .progress__nums span { font-size: 14px; color: var(--color-ink-500); }
+    .bar { height: 10px; border-radius: 5px; background: var(--color-white); border: 1px solid var(--app-primary-100); overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--logo-green-deep); border-radius: 5px; }
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+    .fact { padding: var(--space-2); border-radius: var(--radius-md); background: var(--color-white); border-top: 3px solid var(--fact-c, var(--app-primary)); }
+    .fact--doing { --fact-c: var(--logo-blue); }
+    .fact--todo { --fact-c: #e0a43a; }
+    .fact--place { --fact-c: var(--m-collection); }
+    .fact b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .fact span { font-size: 12px; color: var(--color-ink-500); }
+    .fact--warn b { color: var(--color-danger-600); }
+    .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--space-3); font-size: 14px; margin: 0; }
+    .kv dt { color: var(--color-ink-500); }
+    .kv dd { margin: 0; font-weight: 500; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--color-warning-50); color: var(--color-warning-700); border: 1px solid #ecd3a3; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding-inline: var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; font: 600 15px var(--app-font); cursor: pointer; width: 100%; }
+    .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(21 101 192 / .35); }
+    .btn--primary { background: var(--app-primary); color: var(--color-white); }
+    .btn--on-primary { background: var(--color-white); color: var(--app-primary); }
+    .btn--secondary { background: var(--color-white); color: var(--color-ink-800); border-color: var(--color-ink-300); }
+    .btn--success { background: var(--green-btn); color: var(--color-white); }
+    .btn--warning { background: var(--color-warning-700); color: var(--color-white); }
+
+    .lock-note { display: flex; gap: var(--space-2); align-items: center; font-size: 13px; color: var(--color-ink-500); padding-inline: var(--space-1); }
+
+    /* skeleton สูงเท่าการ์ดจริง — layout ไม่กระโดด */
+    .sk { background: linear-gradient(90deg, var(--color-ink-100) 0%, var(--color-ink-50) 50%, var(--color-ink-100) 100%); background-size: 200% 100%; border-radius: 6px; animation: sk 1.2s ease-in-out infinite; }
+    @keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+    /* เมนู */
+    .groups { display: grid; gap: var(--space-4); }
+    body[data-width="768"] .groups { grid-template-columns: 1fr 1fr; align-items: start; }
+    .group h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); font-size: 13px; font-weight: 600; color: var(--color-ink-600); padding-inline: var(--space-1); }
+    .group h2::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--g-c, var(--logo-blue)); }
+    .group--transfer { --g-c: var(--logo-green); }
+    .group--day { --g-c: var(--m-eod); }
+    .group--other { --g-c: var(--color-ink-300); }
+    .rows { display: grid; gap: var(--space-2); }
+    .row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: 10px var(--space-3); background: var(--color-white); border: 1px solid var(--color-ink-200); border-radius: 10px; text-decoration: none; color: inherit; }
+    .row:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(21 101 192 / .35); }
+    .row__icon { width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--ic-bg, var(--app-primary-50)); color: var(--ic, var(--app-primary)); display: grid; place-items: center; flex: none; }
+    .m-collection { --ic-bg: var(--m-collection-bg); --ic: var(--m-collection); }
+    .m-factory    { --ic-bg: var(--m-factory-bg);    --ic: var(--m-factory); }
+    .m-visit      { --ic-bg: var(--m-visit-bg);      --ic: var(--m-visit); }
+    .m-hub        { --ic-bg: var(--m-hub-bg);        --ic: var(--m-hub); }
+    .m-haul       { --ic-bg: var(--m-haul-bg);       --ic: var(--m-haul); }
+    .m-checkin    { --ic-bg: var(--m-checkin-bg);    --ic: var(--m-checkin); }
+    .m-tank       { --ic-bg: var(--m-tank-bg);       --ic: var(--m-tank); }
+    .m-weight     { --ic-bg: var(--m-weight-bg);     --ic: var(--m-weight); }
+    .m-eod        { --ic-bg: var(--m-eod-bg);        --ic: var(--m-eod); }
+    .row__text { flex: 1; min-width: 0; line-height: 1.35; }
+    .row__text b { display: block; font-size: 15px; font-weight: 600; }
+    .row__text span { display: block; font-size: 13px; color: var(--color-ink-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row > .icon { color: var(--color-ink-400); }
+    .badge { min-width: 24px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; text-align: center; background: var(--app-primary-50); color: var(--app-primary); }
+    .badge--danger { background: var(--color-danger-50); color: var(--color-danger-700); }
+    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+    .tile { display: grid; gap: 6px; padding: var(--space-3); min-height: 84px; background: var(--color-white); border: 1px solid var(--color-ink-200); border-radius: 10px; text-decoration: none; color: inherit; align-content: start; }
+    .tile .row__icon { width: 32px; height: 32px; }
+    .tile b { font-size: 14px; font-weight: 600; line-height: 1.35; }
+
+    /* หมายเหตุสำหรับผู้รีวิว (ไม่ใช่ส่วนของแอป) */
+    .notes { max-width: 760px; margin: 0 auto; padding: 0 var(--space-4) var(--space-12); font-size: 14px; line-height: 1.7; color: var(--color-ink-700); }
+    .notes h2 { font-size: 16px; margin: var(--space-6) 0 var(--space-2); }
+    .notes table { width: 100%; border-collapse: collapse; background: var(--color-white); font-size: 13px; }
+    .notes th, .notes td { border: 1px solid var(--color-ink-200); padding: 6px 8px; text-align: left; vertical-align: top; }
+    .notes code { font-size: 12px; background: var(--color-ink-100); padding: 1px 4px; border-radius: 4px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body data-state="working" data-width="360">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <!-- Lucide icons (ISC licence, lucide.dev) -->
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-hospital" viewBox="0 0 24 24"><path d="M12 6v4"/><path d="M14 14h-4"/><path d="M14 18h-4"/><path d="M14 8h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/></symbol>
+  <symbol id="i-factory" viewBox="0 0 24 24"><path d="M12 16h.01"/><path d="M16 16h.01"/><path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M8 16h.01"/></symbol>
+  <symbol id="i-weight" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><path d="M6.5 8a2 2 0 0 0-1.905 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.925-2.54L19.4 9.5A2 2 0 0 0 17.48 8Z"/></symbol>
+  <symbol id="i-warehouse" viewBox="0 0 24 24"><path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11"/><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z"/><path d="M6 13h12"/><path d="M6 17h12"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-id-card" viewBox="0 0 24 24"><path d="M16 10h2"/><path d="M16 14h2"/><path d="M6.17 15a3 3 0 0 1 5.66 0"/><circle cx="9" cy="11" r="2"/><rect x="2" y="5" width="20" height="14" rx="2"/></symbol>
+  <symbol id="i-file-pen" viewBox="0 0 24 24"><path d="M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M13.378 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+  <symbol id="i-door-open" viewBox="0 0 24 24"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-cylinder" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
+</svg>
+
+<div class="review-bar" role="region" aria-label="เครื่องมือรีวิว mockup (ไม่ใช่ส่วนของแอป)">
+  <strong>สถานการณ์:</strong>
+  <button type="button" data-set-state="before">ก่อนเริ่มงาน</button>
+  <button type="button" data-set-state="working">ระหว่างวัน</button>
+  <button type="button" data-set-state="backlog">มีงานค้างวันก่อน</button>
+  <button type="button" data-set-state="haul">ทีมลาก (ส่งต่อ)</button>
+  <button type="button" data-set-state="done">เก็บครบแล้ว</button>
+  <button type="button" data-set-state="nowork">ไม่มีงานวันนี้</button>
+  <button type="button" data-set-state="loading">กำลังโหลด</button>
+  <button type="button" data-set-state="error">โหลดไม่ได้</button>
+  <span class="sep" aria-hidden="true"></span>
+  <strong>จอ:</strong>
+  <button type="button" data-set-width="360">มือถือ 360</button>
+  <button type="button" data-set-width="768">แท็บเล็ต 768</button>
+  <button type="button" data-set-width="1280">จอใหญ่ 1280</button>
+</div>
+
+<div class="stage">
+  <div class="device" role="application" aria-label="หน้าแรกแอป WTMS">
+    <header class="appbar">
+      <img class="logo" src="../../../../public/logo.png" alt="TES Group">
+      <div class="appbar__title"><b>ระบบขนส่งมูลฝอยติดเชื้อ</b><span>WTMS</span></div>
+      <button class="icon-btn" type="button" aria-label="เปิดเมนู"><svg class="icon"><use href="#i-menu"/></svg></button>
+    </header>
+    <div class="brand-stripe" aria-hidden="true"></div>
+    <div class="training"><svg class="icon icon--sm"><use href="#i-cap"/></svg>โหมดฝึกอบรม — ข้อมูลไม่ถูกบันทึกจริง</div>
+
+    <main class="content">
+      <!-- แถวทักทาย (แทนการ์ดโปรไฟล์ + นาฬิกา) -->
+      <div class="greet">
+        <span class="avatar" aria-hidden="true">ธศ</span>
+        <div class="greet__text"><b>ธนพล ศรีสุข</b><span data-states="before working backlog done nowork loading error">พนักงานขับรถ · สายงาน 3 ปทุมธานี</span><span data-states="haul">พนักงานขับรถ · ทีมลากส่งต่อ</span></div>
+        <div class="greet__time"><b>09:41</b>อ. 27 ต.ค. 2569</div>
+      </div>
+
+      <!-- ===== การ์ดงานถัดไป ===== -->
+
+      <!-- ก่อนเริ่มงาน: isNeedCheckIN -->
+      <section class="hero hero--primary" data-states="before" aria-labelledby="h-before">
+        <div class="hero__eyebrow">ขั้นแรกของวันนี้</div>
+        <h1 class="hero__title" id="h-before">สแกนบัตรเข้างานก่อนเริ่มเก็บขน</h1>
+        <p class="hero__desc">สแกนบัตรพนักงาน แล้วสแกนรถ อุปกรณ์ และถังที่จะนำขึ้นรถ</p>
+        <button class="btn btn--on-primary" type="button"><svg class="icon"><use href="#i-id-card"/></svg>สแกนบัตรเข้างาน</button>
+      </section>
+      <p class="lock-note" data-states="before"><svg class="icon icon--sm"><use href="#i-lock"/></svg>เมนูอื่นจะเปิดหลังสแกนเข้างาน</p>
+
+      <!-- ระหว่างวัน: total / completed / in_progress / remaining / hospitals_due -->
+      <section class="hero" data-states="working" aria-labelledby="h-working">
+        <div class="hero__eyebrow">งานเก็บขนวันนี้</div>
+        <div class="progress">
+          <div class="progress__nums"><b>3</b><span>จาก 8 รายการเสร็จแล้ว</span></div>
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="8" aria-valuenow="3" aria-label="เก็บขนเสร็จแล้ว 3 จาก 8 รายการ"><i style="width:37.5%"></i></div>
+        </div>
+        <div class="facts">
+          <div class="fact fact--doing"><b>1</b><span>กำลังเก็บ</span></div>
+          <div class="fact fact--todo"><b>4</b><span>ยังไม่เริ่ม</span></div>
+          <div class="fact fact--place"><b>5</b><span>รพ. ที่ต้องไป</span></div>
+        </div>
+        <h1 class="hero__title" id="h-working" hidden>งานเก็บขนวันนี้</h1>
+        <button class="btn btn--primary" type="button"><svg class="icon"><use href="#i-hospital"/></svg>ไปที่รายการเก็บขน</button>
+      </section>
+
+      <!-- มีงานค้างจากวันก่อน: pending_backlog > 0 -->
+      <section class="hero hero--warning" data-states="backlog" aria-labelledby="h-backlog">
+        <div class="hero__head">
+          <svg class="icon" style="color:var(--color-warning-700)"><use href="#i-alert"/></svg>
+          <div>
+            <div class="hero__eyebrow">ต้องทำก่อน</div>
+            <h1 class="hero__title" id="h-backlog">มีงานค้างจากวันก่อน 2 รายการ</h1>
+          </div>
+        </div>
+        <p class="hero__desc">ปิดงานค้างให้เสร็จก่อน แล้วจึงเริ่มงานของวันนี้ได้ (วันนี้มี 8 รายการรออยู่)</p>
+        <button class="btn btn--warning" type="button">ดูงานค้าง</button>
+      </section>
+
+      <!-- ทีมลาก: GET shipments (เฉพาะเที่ยวของตัวเอง) -->
+      <section class="hero" data-states="haul" aria-labelledby="h-haul">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div class="hero__eyebrow">เที่ยวส่งต่อของคุณ</div>
+          <span class="pill">รอออกเดินทาง</span>
+        </div>
+        <h1 class="hero__title" id="h-haul">TS-2610270001</h1>
+        <dl class="kv">
+          <dt>ปลายทาง</dt><dd>โรงกำจัดบางปู</dd>
+          <dt>รถ</dt><dd>หัว 70-1234 · พ่วง 70-5678</dd>
+          <dt>บรรทุก</dt><dd>3 รายการ · 230.50 กก.</dd>
+        </dl>
+        <button class="btn btn--primary" type="button"><svg class="icon"><use href="#i-truck"/></svg>เปิดเที่ยวนี้</button>
+      </section>
+
+      <!-- เก็บครบแล้ว: remaining = 0, in_progress = 0 + end-day-status -->
+      <section class="hero hero--success" data-states="done" aria-labelledby="h-done">
+        <div class="hero__head">
+          <svg class="icon" style="color:var(--color-success-700)"><use href="#i-check-circle"/></svg>
+          <div>
+            <div class="hero__eyebrow">เก็บขนครบแล้ว 8/8 รายการ</div>
+            <h1 class="hero__title" id="h-done">ปิดงานและคืนอุปกรณ์</h1>
+          </div>
+        </div>
+        <p class="hero__desc">ยังไม่ได้คืนอุปกรณ์ 3 ชิ้น — สแกนคืนให้ครบก่อนออกจากงาน</p>
+        <button class="btn btn--success" type="button"><svg class="icon"><use href="#i-door-open"/></svg>ปิดงาน / คืนอุปกรณ์</button>
+      </section>
+
+      <!-- ไม่มีงานวันนี้: total = 0 -->
+      <section class="hero hero--neutral" data-states="nowork" aria-labelledby="h-nowork">
+        <div class="hero__eyebrow">งานเก็บขนวันนี้</div>
+        <h1 class="hero__title" id="h-nowork">วันนี้ยังไม่มีงานเก็บขน</h1>
+        <p class="hero__desc">ถ้าคิดว่าควรมีงาน ดึงหน้าจอลงเพื่อโหลดใหม่ หรือแจ้งหัวหน้าสายงาน</p>
+        <button class="btn btn--secondary" type="button"><svg class="icon"><use href="#i-refresh"/></svg>โหลดใหม่</button>
+      </section>
+
+      <!-- กำลังโหลด: skeleton สูงเท่าการ์ดจริง -->
+      <section class="hero hero--neutral" data-states="loading" aria-busy="true" aria-label="กำลังโหลดสถานะงาน">
+        <div class="sk" style="width:40%;height:14px"></div>
+        <div class="sk" style="width:65%;height:28px"></div>
+        <div class="sk" style="height:8px"></div>
+        <div class="sk" style="height:48px"></div>
+      </section>
+
+      <!-- โหลดไม่ได้: เมนูยังใช้ได้ -->
+      <section class="hero hero--neutral" data-states="error" aria-labelledby="h-error">
+        <div class="hero__head">
+          <svg class="icon" style="color:var(--color-ink-500)"><use href="#i-wifi-off"/></svg>
+          <div>
+            <div class="hero__eyebrow">งานเก็บขนวันนี้</div>
+            <h1 class="hero__title" id="h-error">โหลดสถานะงานไม่ได้</h1>
+          </div>
+        </div>
+        <p class="hero__desc">เมนูด้านล่างยังใช้งานได้ตามปกติ</p>
+        <button class="btn btn--secondary" type="button"><svg class="icon"><use href="#i-refresh"/></svg>ลองอีกครั้ง</button>
+      </section>
+
+      <!-- ===== เมนู (จัดกลุ่มตามลำดับงาน) ===== -->
+      <div class="groups" data-states="working backlog haul done nowork loading error">
+
+        <section class="group" data-states="working backlog done nowork loading error" aria-labelledby="g-daily">
+          <h2 id="g-daily">งานประจำวัน</h2>
+          <div class="rows">
+            <a class="row" href="#">
+              <span class="row__icon m-collection"><svg class="icon"><use href="#i-hospital"/></svg></span>
+              <span class="row__text"><b>รายการเก็บขน</b><span>โรงพยาบาลที่ต้องเก็บ</span></span>
+              <span class="badge" data-states="working">เหลือ 5</span>
+              <span class="badge badge--danger" data-states="backlog">ค้าง 2</span>
+              <svg class="icon"><use href="#i-chevron-right"/></svg>
+            </a>
+            <a class="row" href="#">
+              <span class="row__icon m-factory"><svg class="icon"><use href="#i-factory"/></svg></span>
+              <span class="row__text"><b>ส่งโรงงานเผา</b><span>รายการส่งมูลฝอยไปโรงงานเผา</span></span>
+              <svg class="icon"><use href="#i-chevron-right"/></svg>
+            </a>
+            <a class="row" href="#">
+              <span class="row__icon m-visit"><svg class="icon"><use href="#i-weight"/></svg></span>
+              <span class="row__text"><b>ที่โรงกำจัด</b><span>ชั่งน้ำหนักและรับรายการที่โรง</span></span>
+              <svg class="icon"><use href="#i-chevron-right"/></svg>
+            </a>
+          </div>
+        </section>
+
+        <section class="group group--transfer" aria-labelledby="g-transfer">
+          <h2 id="g-transfer">ส่งต่อ</h2>
+          <div class="rows">
+            <a class="row" href="#" data-states="working backlog done nowork loading error">
+              <span class="row__icon m-hub"><svg class="icon"><use href="#i-warehouse"/></svg></span>
+              <span class="row__text"><b>คิวศูนย์พัก</b><span>ถ่ายมูลฝอยขึ้นรถบรรทุก</span></span>
+              <svg class="icon"><use href="#i-chevron-right"/></svg>
+            </a>
+            <a class="row" href="#">
+              <span class="row__icon m-haul"><svg class="icon"><use href="#i-truck"/></svg></span>
+              <span class="row__text"><b>เที่ยวส่งต่อ</b><span>ขนจากศูนย์พักไปโรงกำจัด</span></span>
+              <span class="badge" data-states="haul">1 เที่ยว</span>
+              <svg class="icon"><use href="#i-chevron-right"/></svg>
+            </a>
+          </div>
+        </section>
+
+        <section class="group group--day" aria-labelledby="g-day">
+          <h2 id="g-day">เริ่มและปิดวัน</h2>
+          <div class="rows">
+            <a class="row" href="#">
+              <span class="row__icon m-checkin"><svg class="icon"><use href="#i-id-card"/></svg></span>
+              <span class="row__text"><b>สแกนเข้างาน</b><span>นำรถ อุปกรณ์ และถังขึ้นรถ</span></span>
+              <svg class="icon"><use href="#i-chevron-right"/></svg>
+            </a>
+            <a class="row" href="#">
+              <span class="row__icon m-eod"><svg class="icon"><use href="#i-moon"/></svg></span>
+              <span class="row__text"><b>ปิดงาน</b><span>คืนอุปกรณ์และเช็คเอาท์</span></span>
+              <span class="badge badge--danger" data-states="done">คืน 3 ชิ้น</span>
+              <svg class="icon"><use href="#i-chevron-right"/></svg>
+            </a>
+          </div>
+        </section>
+
+        <section class="group group--other" data-states="working backlog done nowork loading error" aria-labelledby="g-other">
+          <h2 id="g-other">อื่น ๆ</h2>
+          <div class="tiles">
+            <a class="tile" href="#">
+              <span class="row__icon m-tank"><svg class="icon icon--sm"><use href="#i-file-pen"/></svg></span>
+              <b>ขอเปลี่ยนข้อมูลถัง</b>
+            </a>
+            <a class="tile" href="#">
+              <span class="row__icon m-weight"><svg class="icon icon--sm"><use href="#i-cylinder"/></svg></span>
+              <b>ชั่งถังครั้งแรก</b>
+            </a>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>อ่านก่อนรีวิว</h2>
+  <p>เปลี่ยนสถานการณ์และขนาดจอจากแถบด้านบน เมนูที่เห็นในแต่ละสถานการณ์เป็นตัวอย่างของบทบาทหนึ่ง ในแอปจริงจะแสดงตามที่ตั้งไว้ที่ <b>Home ตามบทบาท</b> (เช่น สถานการณ์ “ทีมลาก” เห็นแค่เมนูส่งต่อและเริ่ม/ปิดวัน)</p>
+
+  <h2>การ์ดงานถัดไปเลือกจากอะไร (เรียงตามลำดับความสำคัญ)</h2>
+  <table>
+    <thead><tr><th>#</th><th>เงื่อนไข</th><th>การ์ดที่แสดง</th><th>ข้อมูลจาก</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>ยังไม่สแกนเข้างาน</td><td>สแกนบัตรเข้างาน (ล็อกเมนูอื่นเหมือนเดิม)</td><td>สถานะเช็คอินที่หน้าแรกใช้อยู่แล้ว</td></tr>
+      <tr><td>2</td><td>มีงานค้างวันก่อน</td><td>งานค้าง</td><td><code>gethomecollectionstats</code> → <code>pending_backlog</code></td></tr>
+      <tr><td>3</td><td>บทบาทมีเมนูเที่ยวส่งต่อ และมีเที่ยวที่ยังไม่ปิด</td><td>เที่ยวส่งต่อของคุณ</td><td><code>GET /mobile/transfer-hub/shipments</code></td></tr>
+      <tr><td>4</td><td>ยังมีงานวันนี้</td><td>ความคืบหน้าเก็บขน</td><td><code>total</code>, <code>completed</code>, <code>in_progress</code>, <code>remaining</code>, <code>hospitals_due</code></td></tr>
+      <tr><td>5</td><td>งานวันนี้ครบแล้ว</td><td>ปิดงาน / คืนอุปกรณ์</td><td><code>end-day-status</code> → <code>pending_equipment_count</code></td></tr>
+      <tr><td>6</td><td>ไม่มีงานวันนี้</td><td>ยังไม่มีงาน</td><td><code>total = 0</code></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  // พฤติกรรมของ mockup เท่านั้น
+  (() => {
+    const body = document.body;
+    const apply = () => {
+      const state = body.dataset.state;
+      document.querySelectorAll('[data-states]').forEach((el) => {
+        el.hidden = !el.dataset.states.split(' ').includes(state);
+      });
+      document.querySelectorAll('[data-set-state]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setState === state)));
+      document.querySelectorAll('[data-set-width]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setWidth === body.dataset.width)));
+    };
+    document.querySelectorAll('[data-set-state]').forEach((b) => b.addEventListener('click', () => { body.dataset.state = b.dataset.setState; apply(); }));
+    document.querySelectorAll('[data-set-width]').forEach((b) => b.addEventListener('click', () => { body.dataset.width = b.dataset.setWidth; apply(); }));
+    apply();
+  })();
+</script>
+</body>
+</html>

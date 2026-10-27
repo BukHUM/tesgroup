@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/home/home_checkin_gate.dart';
 import 'package:flutterapp/home/home_drawer_ui.dart';
-import 'package:flutterapp/home/home_checkin_gate_banner.dart';
+import 'package:flutterapp/home/home_greeting_row.dart';
 import 'package:flutterapp/home/home_menu.dart';
+import 'package:flutterapp/home/home_next_action.dart';
+import 'package:flutterapp/home/home_next_action_card.dart';
 import 'package:flutterapp/home/home_server_clock.dart';
+import 'package:flutterapp/home/home_stats_controller.dart';
 import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/offline/offline_legacy_migration.dart';
 import 'package:flutterapp/offline/offline_sync_feedback.dart';
@@ -17,8 +20,6 @@ import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/login/maintenance_session_guard.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
-import 'package:flutterapp/widgets/employee_profile_card.dart';
-import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/home_executive_overview_panel.dart';
 import 'package:flutterapp/widgets/home_factory_ops_stats_panel.dart';
 import 'package:flutterapp/widgets/mobile_demo_banner.dart';
@@ -43,6 +44,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   late Map<String, dynamic> _userinfo;
   bool _profileSynced = false;
   int _homeRefreshToken = 0;
+  late final HomeStatsController _stats;
 
   @override
   void initState() {
@@ -53,6 +55,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         : <String, dynamic>{};
     _profileSynced = _userinfo['avatar_url']?.toString().trim().isNotEmpty == true;
     isNeedCheckIN = homeNeedsCheckIn(_userinfo);
+    _stats = HomeStatsController(userinfo: _userinfo);
     _clock.reset();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -84,6 +87,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     _clock.hasError = false;
     setState(() {});
     _scheduleLocalClockTick();
+    _loadStats();
 
     final gpsFuture = MobileAppPolicy.shouldEnforceGps(_userinfo)
         ? GpsRequirement.ensureEnabled(context, reuseRecentOk: true)
@@ -106,6 +110,12 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       MobileMasterSyncService.instance.syncFromServerIfStale(context),
     );
     unawaited(_flushOfflineEmergencyDrafts());
+  }
+
+  /// สถิติหน้าแรก — ดึงเฉพาะเมื่อบทบาทเปิดการ์ด (widget `collection_stats`)
+  void _loadStats({bool forceRefresh = false}) {
+    if (!mounted || !MobileAppPolicy.showHomeWidget('collection_stats')) return;
+    unawaited(_stats.load(context, forceRefresh: forceRefresh));
   }
 
   Future<void> _flushOfflineEmergencyDrafts() async {
@@ -136,6 +146,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     if (!mounted) return;
     final latest = await loginLoadCachedUserinfo();
     if (latest == null || !mounted) return;
+    _stats.userinfo = latest;
     setState(() {
       _userinfo = latest;
       _profileSynced = true;
@@ -167,6 +178,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _clock.dispose();
+    _stats.dispose();
     super.dispose();
   }
 
@@ -188,6 +200,62 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   Future<void> _refreshEmployeeProfileAfterCheckIn() async {
     // _refreshEmployeeProfile already calls loginRefreshSessionInBackground
     await _refreshEmployeeProfile();
+  }
+
+  HomeMenuActions get _menuActions => HomeMenuActions(
+        userinfo: _userinfo,
+        isNeedCheckIN: isNeedCheckIN,
+        onCheckInResult: _onCheckInResult,
+        // กลับมาหน้าแรก — สถานะงานอาจเปลี่ยน (เช่น ออกเดินทาง/ปิดงาน)
+        onReturn: () => _loadStats(forceRefresh: true),
+      );
+
+  Widget _buildNextActionCard() {
+    final cardEnabled = MobileAppPolicy.showHomeWidget('collection_stats');
+    final kind = resolveHomeNextAction(
+      needsCheckIn: isNeedCheckIN,
+      menus: HomeNextActionMenus(
+        checkIn: MobileAppPolicy.isMenuEnabled('checkin_prepare'),
+        collection: MobileAppPolicy.isMenuEnabled('collection'),
+        transferHaul: MobileAppPolicy.isMenuEnabled('transfer_haul'),
+        endOfDay: MobileAppPolicy.isMenuEnabled('end_of_day'),
+      ),
+      stats: cardEnabled ? _stats.stats : null,
+    );
+    // การ์ดสแกนเข้างานแสดงเสมอ (แทนแถบเตือนเดิม) — การ์ดอื่นคุมด้วย widget collection_stats
+    if (kind != HomeNextActionKind.checkIn && !cardEnabled) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: HomeNextActionCard(
+        kind: kind,
+        stats: _stats.stats,
+        loading: _stats.loading,
+        error: _stats.error,
+        actions: _menuActions,
+        onRetry: () => _loadStats(forceRefresh: true),
+        blockTodayWhenBacklog: MobileConfigService
+            .instance.config.flags.blockTodayWhenBacklogPending,
+      ),
+    );
+  }
+
+  /// ตัวเลขบนปุ่มเมนู — มาจากสถิติชุดเดียวกับการ์ด (ไม่เรียก API เพิ่ม)
+  Map<String, HomeMenuBadge> _menuBadges() {
+    final s = _stats.stats;
+    if (s == null) return const {};
+    final pendingEquipment = s.endDayPendingEquipment ?? 0;
+    return {
+      if (s.pendingBacklog > 0)
+        'collection': HomeMenuBadge('ค้าง ${s.pendingBacklog}', danger: true)
+      else if (s.inProgress + s.remaining > 0)
+        'collection': HomeMenuBadge('เหลือ ${s.inProgress + s.remaining}'),
+      if (s.activeShipment != null)
+        'transfer_haul': const HomeMenuBadge('1 เที่ยว'),
+      if (pendingEquipment > 0)
+        'end_of_day': HomeMenuBadge('คืน $pendingEquipment ชิ้น', danger: true),
+    };
   }
 
   @override
@@ -215,6 +283,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
               ),
             ),
+            const HomeBrandStripe(height: 3),
             const MobileDemoBanner(),
             const MobileOfflineStatusBanner(),
             Expanded(
@@ -227,6 +296,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                   await _clock.fetchFromServer(context);
                   if (mounted) {
                     setState(() => _homeRefreshToken++);
+                    _loadStats(forceRefresh: true);
                   }
                 },
                 child: CustomScrollView(
@@ -252,30 +322,22 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                     SliverToBoxAdapter(
                       child: ListenableBuilder(
                         listenable: MobileConfigService.instance,
-                        builder: (context, _) {
-                          if (!MobileAppPolicy.showHomeWidget('server_clock')) {
-                            return const SizedBox.shrink();
-                          }
-                          return HomeCurrentTimeCard(clock: _clock);
-                        },
+                        builder: (context, _) => HomeGreetingRow(
+                          userinfo: _userinfo,
+                          clock: _clock,
+                          showProfile: MobileAppPolicy.showHomeEmployeeProfile(),
+                          showClock: MobileAppPolicy.showHomeWidget('server_clock'),
+                        ),
                       ),
                     ),
-                    ListenableBuilder(
-                      listenable: MobileConfigService.instance,
-                      builder: (context, _) {
-                        if (!MobileAppPolicy.showHomeWidget('collection_stats')) {
-                          return const SliverToBoxAdapter(child: SizedBox.shrink());
-                        }
-                        return SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: HomeCollectionStatsPanel(
-                              userinfo: _userinfo,
-                              refreshToken: _homeRefreshToken,
-                            ),
-                          ),
-                        );
-                      },
+                    SliverToBoxAdapter(
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          MobileConfigService.instance,
+                          _stats,
+                        ]),
+                        builder: (context, _) => _buildNextActionCard(),
+                      ),
                     ),
                     ListenableBuilder(
                       listenable: MobileConfigService.instance,
@@ -285,7 +347,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         }
                         return SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.only(top: 12),
                             child: HomeFactoryOpsStatsPanel(
                               userinfo: _userinfo,
                               refreshToken: _homeRefreshToken,
@@ -302,7 +364,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         }
                         return SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.only(top: 12),
                             child: HomeExecutiveOverviewPanel(
                               refreshToken: _homeRefreshToken,
                             ),
@@ -310,49 +372,25 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         );
                       },
                     ),
-                    ListenableBuilder(
-                      listenable: MobileConfigService.instance,
-                      builder: (context, _) {
-                        if (!MobileAppPolicy.showHomeEmployeeProfile()) {
-                          return const SliverToBoxAdapter(child: SizedBox.shrink());
-                        }
-                        return SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: EmployeeProfileCard(
-                              userinfo: _userinfo,
-                              avatarSyncPending: !_profileSynced,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    if (isNeedCheckIN)
-                      SliverToBoxAdapter(
-                        child: ListenableBuilder(
-                          listenable: MobileConfigService.instance,
-                          builder: (context, _) => HomeCheckinGateBanner(
-                            userinfo: _userinfo,
-                          ),
-                        ),
-                      ),
-                    ListenableBuilder(
-                      listenable: MobileConfigService.instance,
-                      builder: (context, _) {
-                        if (!MobileAppPolicy.showHomeWidget('menu_tiles')) {
-                          return const SliverToBoxAdapter(child: SizedBox.shrink());
-                        }
-                        return SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 12),
+                    SliverToBoxAdapter(
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          MobileConfigService.instance,
+                          _stats,
+                        ]),
+                        builder: (context, _) {
+                          if (!MobileAppPolicy.showHomeWidget('menu_tiles')) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 16, bottom: 16),
                             child: HomeMainMenuColumn(
-                              userinfo: _userinfo,
-                              isNeedCheckIN: isNeedCheckIN,
-                              onCheckInResult: _onCheckInResult,
+                              actions: _menuActions,
+                              badges: _menuBadges(),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ],
                 ),
