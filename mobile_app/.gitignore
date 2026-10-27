@@ -43,3 +43,22 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# --- Flutter AI Rules Kit / secrets hygiene ---------------------------------
+# Credentials: local only (also protected by docs/credentials/.gitignore)
+/docs/credentials/*
+!/docs/credentials/.gitignore
+!/docs/credentials/README.md
+# Per-machine dart-define files (non-secret, but per environment); templates env/*.json.example are committed
+/env/*.json
+# Signing material — never commit
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+/android/key.properties
+# Release symbols from --split-debug-info (upload privately to the crash tool)
+/build/symbols/
+.env
+.env.*

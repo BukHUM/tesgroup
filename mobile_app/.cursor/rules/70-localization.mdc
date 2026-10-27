@@ -46,11 +46,13 @@ alwaysApply: false
 - Money is `int` satang everywhere in Dart; API decimal strings convert with `Money.parseMinor` / `Money.formatDecimal`.
 - Numbers in tables are end-aligned with tabular figures.
 
-## Text
+## Text — ภาษาไทยที่คนไทยอ่านแล้วเข้าใจทันที
 - All UI text comes from ARB (`AppLocalizations.of(context)`), not hard-coded strings scattered in widgets.
   Exceptions: Thai month names inside `ThaiDate`, provider field names quoted exactly in hints.
-- Validation messages in Thai, naming the field ("กรุณากรอกอีเมล"), shown under the field.
-- Tone: short, clear, polite; avoid machine-translated phrasing; no marketing words.
-- Pagination labels: "ก่อนหน้า", "ถัดไป", "แสดง 1–20 จาก 356 รายการ", "แสดงหน้าละ", "หน้า 3 จาก 12".
+- Validation messages in Thai, naming the field («กรุณากรอกอีเมล»), shown under the field.
+- **เขียนภาษาไทยแบบ native** — สั้น ชัด สุภาพ; ไม่ใช่ประโยคแปลตรงจากอังกฤษ
+  (รายละเอียดและตัวอย่าง: Laravel `.ai/rules/70-localization.md` § Text — ใช้หลักเดียวกันกับแอปมือถือ).
+- ชื่อเมนู / ปุ่ม / hint / empty state: คนขับรถหรือเจ้าหน้าที่สนามอ่านแล้วรู้เรื่องโดยไม่ต้องถาม
+- Pagination labels: «ก่อนหน้า», «ถัดไป», «แสดง 1–20 จาก 356 รายการ», «แสดงหน้าละ», «หน้า 3 จาก 12».
 - Use ARB placeholders for numbers/dates and pass already-formatted strings (ThaiNumber/ThaiDate) so formatting stays DRY.
 - `Info.plist` permission descriptions and store listing text in Thai.

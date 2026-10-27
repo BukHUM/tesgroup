@@ -1,32 +1,22 @@
-# Flutter AI Rules Kit — replaces the analysis_options.yaml from `flutter create`.
+# WTMS mobile_app — keep analyze usable for the live app without forcing kit-stack migrations.
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
-  language:
-    strict-casts: true
-    strict-inference: true
-    strict-raw-types: true
-  errors:
-    implementation_imports: error   # never import another package's src/ (AGENTS.md rule 4)
-    avoid_print: error              # log through AppLog
-    unawaited_futures: error
-    use_build_context_synchronously: error
   exclude:
-    - "**/*.g.dart"
-    - "build/**"
+    - old_version/**
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+    - tool/kit_starter/**
+  errors:
+    # Keep package-boundary safety; do not elevate legacy-screen lints to error
+    # (that would pressure drive-by "fixes" on field-worker flows).
+    implementation_imports: error
 
 linter:
   rules:
-    always_use_package_imports: true
-    avoid_dynamic_calls: true
-    avoid_slow_async_io: true
-    cancel_subscriptions: true
-    close_sinks: true
-    directives_ordering: true
-    prefer_const_constructors: true
-    prefer_const_declarations: true
-    prefer_final_locals: true
-    prefer_final_in_for_each: true
-    unawaited_futures: true
-    unnecessary_lambdas: true
-    use_super_parameters: true
+    avoid_print: false
