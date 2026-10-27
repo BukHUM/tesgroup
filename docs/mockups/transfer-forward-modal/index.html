@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mockup · ส่งต่อรายการ (modal)</title>
+    <!-- Mockup only: CDN builds. The app uses Vite + resources/css/ui-kit.css (same tokens). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+    <style type="text/tailwindcss">
+        @import "tailwindcss";
+        /* Generated from resources/css/ui-kit.css by scripts/sync-mockup-css.php — do not edit inside the markers. */
+        /* ui-kit:start */
+/*
+ * UI kit tokens + component classes (Tailwind CSS v4).
+ * In resources/css/app.css, after `@import "tailwindcss";` add:  @import "./ui-kit.css";
+ * Change tokens here only — never hard-code colours in views.
+ */
+
+@theme {
+    --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+
+    /* One brand colour (deep teal). Replace per project. */
+    --color-brand-50: #eef7f6;
+    --color-brand-100: #d5ecea;
+    --color-brand-500: #2a8a80;
+    --color-brand-600: #1f6f67;
+    --color-brand-700: #195a54;
+
+    /* Neutrals */
+    --color-ink-400: #a1a1aa;
+    --color-ink-500: #71717a;
+    --color-ink-600: #52525b;
+    --color-ink-700: #3f3f46;
+    --color-ink-800: #27272a;
+    --color-ink-900: #18181b;
+    --color-line: #e4e4e7;
+    --color-line-strong: #d4d4d8;
+    --color-surface: #ffffff;
+    --color-surface-muted: #f7f7f8;
+
+    /* Semantic */
+    --color-success-600: #15803d;
+    --color-warning-600: #b45309;
+    --color-danger-500: #e5484d;
+    --color-danger-600: #c62a2f;
+    --color-info-600: #1d4ed8;
+}
+
+@layer base {
+    body {
+        @apply bg-surface-muted font-sans text-[15px] leading-relaxed text-ink-800 antialiased;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .form-label {
+        @apply block text-sm font-medium text-ink-700;
+    }
+
+    .form-hint {
+        @apply text-xs text-ink-500;
+    }
+
+    .form-error {
+        @apply text-xs text-danger-600;
+    }
+
+    /* ONE focus indicator: ring only. The border colour is identical before and after focus. */
+    .form-control {
+        @apply block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink-900 outline-none transition-shadow duration-150 placeholder:text-ink-400;
+    }
+
+    .form-control:focus {
+        @apply border-line-strong ring-2 ring-brand-600/30;
+    }
+
+    .form-control:disabled {
+        @apply cursor-not-allowed bg-surface-muted text-ink-500;
+    }
+
+    .form-control-invalid,
+    .form-control-invalid:focus {
+        @apply border-danger-500;
+    }
+
+    .form-control-invalid:focus {
+        @apply ring-danger-600/20;
+    }
+
+    .btn {
+        @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply bg-brand-600 text-white hover:bg-brand-700;
+    }
+
+    .btn-secondary {
+        @apply border border-line-strong bg-surface text-ink-800 hover:bg-surface-muted;
+    }
+
+    .btn-danger {
+        @apply bg-danger-600 text-white hover:bg-danger-500;
+    }
+
+    .btn-sm {
+        @apply h-8 px-3 text-xs;
+    }
+}
+
+/* ---------- App shell + sidebar ---------- */
+
+/* Scrollable, but no visible scrollbar (wheel / touch / keyboard still work). */
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@layer components {
+    .app-shell {
+        @apply flex min-h-dvh;
+    }
+
+    /* < lg: off-canvas drawer, closed by default */
+    .app-sidebar {
+        @apply fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-line bg-surface transition-transform duration-200 motion-reduce:transition-none;
+    }
+
+    [data-mobile-open="true"] .app-sidebar {
+        @apply translate-x-0;
+    }
+
+    .app-sidebar-overlay {
+        @apply fixed inset-0 z-30 hidden bg-ink-900/30;
+    }
+
+    [data-mobile-open="true"] .app-sidebar-overlay {
+        @apply block lg:hidden;
+    }
+
+    .sidebar-brand {
+        @apply flex h-16 shrink-0 items-center gap-3 overflow-hidden border-b border-line px-4;
+    }
+
+    .sidebar-nav {
+        @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3;
+    }
+
+    .nav-label {
+        @apply min-w-0 truncate;
+    }
+
+    /* Group icons are only needed in the icon rail. */
+    .nav-group-icon {
+        @apply hidden;
+    }
+
+    .nav-sublist {
+        @apply mb-1 space-y-0.5 pb-1;
+    }
+
+    .nav-flyout-title {
+        @apply hidden;
+    }
+
+    /* ≥ lg: in-flow column. "Collapsed" = icon rail (w-16): icons stay visible, labels become tooltips. */
+    @media (width >= 64rem) {
+        .app-sidebar {
+            @apply sticky top-0 h-dvh translate-x-0 transition-[width] duration-200;
+        }
+
+        [data-sidebar-collapsed="true"] .app-sidebar {
+            @apply w-16;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-brand {
+            @apply justify-center px-0;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-brand-text,
+        [data-sidebar-collapsed="true"] .app-sidebar .chevron {
+            @apply hidden;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-nav {
+            @apply px-2;
+        }
+
+        /* Labels leave the layout but stay readable by screen readers. */
+        [data-sidebar-collapsed="true"] .sidebar-nav > ul > li > .nav-link .nav-label,
+        [data-sidebar-collapsed="true"] .nav-group .nav-label {
+            @apply sr-only;
+        }
+
+        [data-sidebar-collapsed="true"] .sidebar-nav > ul > li > .nav-link,
+        [data-sidebar-collapsed="true"] .nav-group {
+            @apply mx-auto mt-1 size-10 justify-center p-0;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-group-icon {
+            @apply block;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-group-active {
+            @apply bg-brand-50 text-brand-700;
+        }
+
+        /* Sub-lists never render inline in the rail — only as a flyout. */
+        [data-sidebar-collapsed="true"] .nav-sublist {
+            display: none !important;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-sublist[data-flyout-open="true"] {
+            display: block !important;
+            @apply fixed left-[4.5rem] top-[var(--flyout-top,4rem)] z-50 m-0 w-60 space-y-0.5 rounded-lg border border-line bg-surface p-1.5 shadow-lg;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-flyout-title {
+            @apply block px-2 pt-1 pb-1.5 text-xs font-medium text-ink-500;
+        }
+
+        [data-sidebar-collapsed="true"] .nav-sublist .nav-link {
+            @apply pl-2;
+        }
+    }
+
+    .nav-group {
+        @apply mt-3 flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-ink-600 hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    /* Shared by sidebar groups and panels: rotates when its button is expanded. */
+    .chevron {
+        @apply size-3.5 shrink-0 text-ink-400 transition-transform duration-150 motion-reduce:transition-none;
+    }
+
+    [aria-expanded="true"] > .chevron {
+        @apply rotate-90;
+    }
+
+    .nav-link {
+        @apply flex items-center gap-2.5 rounded-md px-2 py-2 text-sm text-ink-700 hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .nav-group + ul .nav-link {
+        @apply pl-4;
+    }
+
+    .nav-link-active {
+        @apply bg-brand-50 font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-700;
+    }
+}
+
+/* ---------- Tabs, panels, hints (settings-type pages) ---------- */
+
+@layer components {
+    .tabs {
+        @apply -mb-px flex gap-1 overflow-x-auto border-b border-line;
+    }
+
+    .tab {
+        @apply shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm whitespace-nowrap text-ink-600 hover:text-ink-900 focus-visible:rounded-t-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .tab-active {
+        @apply border-brand-600 font-medium text-ink-900;
+    }
+
+    .panel {
+        @apply rounded-lg border border-line bg-surface;
+    }
+
+    .panel-header {
+        @apply flex w-full items-center gap-3 rounded-lg px-4 py-4 text-left hover:bg-surface-muted/60 sm:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600/40;
+    }
+
+    .panel-title {
+        @apply block text-[15px] font-semibold text-ink-900;
+    }
+
+    .panel-description {
+        @apply mt-0.5 block text-sm text-ink-500;
+    }
+
+    .panel-body {
+        @apply space-y-5 border-t border-line px-4 py-5 sm:px-5;
+    }
+
+    .hint {
+        @apply flex gap-3 rounded-md border border-line bg-surface-muted px-4 py-3 text-sm leading-relaxed text-ink-700;
+    }
+
+    .hint-steps ol {
+        @apply list-decimal space-y-1 pl-5;
+    }
+
+    .external-link {
+        @apply inline-flex max-w-full flex-wrap items-center gap-x-1.5 text-sm font-medium text-brand-700 underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40;
+    }
+
+    .badge {
+        @apply inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-medium;
+    }
+
+    .badge-muted {
+        @apply bg-surface-muted text-ink-500;
+    }
+
+    .badge-success {
+        @apply bg-brand-50 text-success-600;
+    }
+
+    .badge-warning {
+        @apply bg-amber-50 text-warning-600;
+    }
+}
+
+/* ---------- Page gutter, dropdown, user menu ---------- */
+
+@layer components {
+    /* ONE horizontal gutter for header AND main, so their edges line up. No max-width on the page. */
+    .page-gutter {
+        @apply px-4 sm:px-6 lg:px-8;
+    }
+
+    .dropdown-menu {
+        @apply absolute right-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface py-1 shadow-lg;
+    }
+
+    .dropdown-item {
+        @apply flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-700 hover:bg-surface-muted hover:text-ink-900 focus-visible:bg-surface-muted focus-visible:text-ink-900 focus-visible:outline-none;
+    }
+
+    .dropdown-item-danger {
+        @apply text-danger-600 hover:text-danger-600 focus-visible:text-danger-600;
+    }
+
+    .dropdown-divider {
+        @apply my-1 border-t border-line;
+    }
+
+    .avatar {
+        @apply grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700;
+    }
+}
+/* ui-kit:end */
+    </style>
+</head>
+<body class="bg-surface-muted">
+<!--
+  Mockup: modal "ส่งต่อรายการ" (หน้า รายการส่งต่อ → แท็บ รอขึ้นรถ)
+  แถบด้านบนใช้สลับ state สำหรับรีวิวเท่านั้น — ไม่มีในแอปจริง
+-->
+<div x-data="forwardMock()" x-init="init()" class="min-h-dvh">
+
+    <!-- ===== แถบสลับ state (เฉพาะ mockup) ===== -->
+    <div class="sticky top-0 z-[60] border-b border-line bg-surface px-4 py-2 text-xs text-ink-600">
+        <div class="scrollbar-none flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+            <span class="font-semibold text-ink-800">State:</span>
+            <template x-for="s in states" :key="s.key">
+                <button type="button" class="rounded-md border px-2 py-1"
+                        :class="state === s.key ? 'border-ink-800 bg-ink-800 text-white' : 'border-line-strong bg-surface hover:bg-surface-muted'"
+                        x-on:click="setState(s.key)" x-text="s.label"></button>
+            </template>
+            <span class="ml-auto hidden xl:inline">ลองย่อหน้าจอเหลือ 360 / 768 px เพื่อดูมุมมองมือถือ/แท็บเล็ต</span>
+        </div>
+    </div>
+
+    <!-- ===== หน้าหลังฉากแบบย่อ ===== -->
+    <div class="p-6">
+        <div class="rounded-lg border border-line bg-surface">
+            <div class="border-b border-line px-6 py-4">
+                <h3 class="text-lg font-semibold text-ink-900">รายการรอขึ้นรถ</h3>
+            </div>
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-line">
+                    <tr><td class="px-6 py-3">TN-2608260007</td><td class="px-6 py-3">โรงพยาบาลเมืองสมุทรปราการ</td><td class="px-6 py-3 text-right tabular-nums">75.50</td><td class="px-6 py-3"><button class="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white" x-on:click="open = true">ส่งต่อ</button></td></tr>
+                    <tr><td class="px-6 py-3">TN-2608260006</td><td class="px-6 py-3">โรงพยาบาลบางพลี</td><td class="px-6 py-3 text-right tabular-nums">58.00</td><td class="px-6 py-3"><button class="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white" x-on:click="open = true">ส่งต่อ</button></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ===== Modal ===== -->
+    <!-- top-11 เฉพาะ mockup: เว้นที่ให้แถบ State · แอปจริงใช้ inset-0 -->
+    <div x-show="open" x-cloak class="fixed inset-x-0 bottom-0 top-11 z-50 flex items-end justify-center sm:items-center sm:p-4"
+         role="dialog" aria-modal="true" aria-labelledby="fwd-title" x-on:keydown.escape.window="open = false">
+        <div class="absolute inset-0 bg-ink-900/50" x-on:click="open = false"></div>
+
+        <!-- มือถือ: แผ่นเต็มจอจากด้านล่าง · ≥ sm: กล่องกลางจอ สูงไม่เกินจอ เลื่อนเฉพาะเนื้อหา -->
+        <div class="relative flex max-h-dvh w-full flex-col rounded-t-xl bg-surface shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-2xl sm:rounded-lg">
+
+            <!-- Header -->
+            <div class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+                <div class="min-w-0">
+                    <h3 id="fwd-title" class="text-base font-semibold text-ink-900">ส่งต่อรายการ TN-2608260007</h3>
+                    <p class="mt-0.5 truncate text-sm text-ink-500">โรงพยาบาลเมืองสมุทรปราการ · รถเก็บ 54-7079</p>
+                </div>
+                <button type="button" class="grid size-9 shrink-0 place-items-center rounded-md text-ink-500 hover:bg-surface-muted hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40" aria-label="ปิด" x-on:click="open = false">
+                    <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                </button>
+            </div>
+
+            <!-- Body (scroll) -->
+            <form class="flex min-h-0 flex-1 flex-col" x-on:submit.prevent="submit()">
+                <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+
+                    <!-- Error จาก server (เปิด modal ค้างไว้พร้อมค่าที่กรอก) -->
+                    <div x-show="state === 'error'" class="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-danger-600" role="alert">
+                        <svg class="mt-0.5 size-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.8v3.6M8 10.8v.1" stroke-linecap="round"/></svg>
+                        <p>บันทึกไม่สำเร็จ — แก้ไขช่องที่มีกรอบแดงแล้วกดบันทึกอีกครั้ง</p>
+                    </div>
+
+                    <!-- สรุปรายการ: ข้อมูลที่ต้องดูประกอบการกรอก -->
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-md bg-surface-muted px-4 py-3 text-sm sm:grid-cols-3">
+                        <div class="col-span-2 min-w-0 sm:col-span-1">
+                            <dt class="text-xs text-ink-500">ศูนย์พัก</dt>
+                            <dd x-show="!editHub" class="flex items-center gap-2">
+                                <span class="truncate font-medium text-ink-900" x-text="hubName"></span>
+                                <button type="button" class="shrink-0 text-xs font-medium text-brand-600 underline-offset-2 hover:underline" x-on:click="editHub = true">เปลี่ยน</button>
+                            </dd>
+                            <dd x-show="editHub" x-cloak class="mt-1">
+                                <select class="form-control" x-model="hub">
+                                    <option value="1">บางปู เอนไวรอนเมนทอล คอมเพล็กซ์</option>
+                                    <option value="2">ศูนย์พักบางนา</option>
+                                </select>
+                                <p class="form-hint mt-1">รายการเก็บขนจะเปลี่ยนศูนย์พักตามนี้ด้วย</p>
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-ink-500">Manifest คงเหลือ</dt>
+                            <dd class="font-medium tabular-nums text-ink-900">75.50 กก.</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-ink-500">รับเข้าศูนย์</dt>
+                            <dd class="text-ink-900">20 ต.ค. 2569 12:59 น.</dd>
+                        </div>
+                    </dl>
+
+                    <!-- ส่วนที่ 1: ถ่ายขึ้นรถ -->
+                    <section aria-labelledby="fwd-s1">
+                        <h4 id="fwd-s1" class="flex items-center gap-2 text-sm font-semibold text-ink-900">
+                            <span class="grid size-5 place-items-center rounded-full bg-ink-800 text-[11px] text-white">1</span>ขึ้นรถคันไหน
+                        </h4>
+
+                        <!-- มีรายการถ่ายขึ้นค้างอยู่แล้ว → ไม่ต้องกรอกซ้ำ -->
+                        <div x-show="state === 'pending'" x-cloak class="mt-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2.5 text-sm text-sky-900">
+                            <p class="font-medium">ถ่ายขึ้นรถไว้แล้ว — ไม่ต้องกรอกน้ำหนักซ้ำ</p>
+                            <p class="mt-0.5 tabular-nums">พ่วง 70-1234 · 40.00 กก. (บันทึกเมื่อ 26 ต.ค. 2569 16:20 น.)</p>
+                        </div>
+
+                        <div x-show="state !== 'pending'" class="mt-3 space-y-4">
+                            <p class="text-sm text-ink-600">เลือก<strong class="font-medium text-ink-800">พ่วง หรือ หัวรถ</strong>อย่างน้อย 1 คัน — ถ้าเลือกทั้งสอง ระบบผูกของไว้กับพ่วง</p>
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label class="form-label mb-1" for="m_trailer">พ่วง</label>
+                                    <select id="m_trailer" class="form-control" x-model="trailer" :class="carError && 'form-control-invalid'">
+                                        <option value="">ไม่ใช้พ่วง</option>
+                                        <optgroup label="ตัวพ่วง">
+                                            <option value="70-1234">70-1234</option>
+                                            <option value="70-5678">70-5678</option>
+                                        </optgroup>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label mb-1" for="m_head">หัวรถ</label>
+                                    <select id="m_head" class="form-control" x-model="head" :class="carError && 'form-control-invalid'">
+                                        <option value="">ไม่ระบุหัวรถ</option>
+                                        <optgroup label="หัวพ่วง"><option value="71-0001">71-0001</option></optgroup>
+                                        <optgroup label="สิบล้อ"><option value="83-4521">83-4521</option></optgroup>
+                                    </select>
+                                </div>
+                            </div>
+                            <p x-show="carError" x-cloak class="form-error -mt-2" id="m_car_err">กรุณาเลือกพ่วงหรือหัวรถอย่างน้อย 1 คัน</p>
+
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label class="form-label mb-1" for="m_weight">น้ำหนักที่ถ่ายขึ้น <span class="text-danger-600">*</span></label>
+                                    <div class="relative">
+                                        <input id="m_weight" type="number" step="0.01" min="0.01" max="75.50" inputmode="decimal"
+                                               class="form-control pr-12 text-right tabular-nums" x-model="weight"
+                                               :class="weightError && 'form-control-invalid'" aria-describedby="m_weight_hint">
+                                        <span class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-sm text-ink-500">กก.</span>
+                                    </div>
+                                    <p id="m_weight_hint" class="mt-1 text-xs" :class="weightError ? 'text-danger-600' : 'text-ink-500'"
+                                       x-text="weightError || 'ไม่เกินยอดคงเหลือ 75.50 กก.'"></p>
+                                    <button type="button" x-show="weight !== '75.50'" class="mt-1 text-xs font-medium text-brand-600 hover:underline" x-on:click="weight = '75.50'">ใช้ยอดคงเหลือทั้งหมด (75.50)</button>
+                                </div>
+                                <div>
+                                    <span class="form-label mb-1">รูปตอนถ่ายขึ้นรถ <span class="font-normal text-ink-500">(ไม่บังคับ)</span></span>
+                                    <label x-show="!photo" class="flex h-[38px] cursor-pointer items-center gap-2 rounded-md border border-dashed border-line-strong px-3 text-sm text-ink-600 hover:bg-surface-muted focus-within:ring-2 focus-within:ring-brand-600/30">
+                                        <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><circle cx="8" cy="8" r="2.2"/></svg>
+                                        ถ่ายรูป / เลือกไฟล์
+                                        <input type="file" accept="image/*" capture="environment" class="sr-only" x-on:change="photo = $event.target.files[0]?.name || ''">
+                                    </label>
+                                    <div x-show="photo" x-cloak class="flex h-[38px] items-center justify-between gap-2 rounded-md border border-line-strong px-3 text-sm">
+                                        <span class="truncate text-ink-800" x-text="photo"></span>
+                                        <button type="button" class="text-xs font-medium text-danger-600 hover:underline" x-on:click="photo = ''">เอาออก</button>
+                                    </div>
+                                    <p class="form-hint mt-1">ไฟล์รูป ไม่เกิน 5 MB</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ส่วนที่ 2: เที่ยวส่งต่อ -->
+                    <section aria-labelledby="fwd-s2" class="border-t border-line pt-5">
+                        <h4 id="fwd-s2" class="flex items-center gap-2 text-sm font-semibold text-ink-900">
+                            <span class="grid size-5 place-items-center rounded-full bg-ink-800 text-[11px] text-white">2</span>เที่ยวส่งต่อ
+                        </h4>
+
+                        <!-- บอกล่วงหน้าว่าจะเปิดเที่ยวใหม่หรือรวมกับเที่ยวที่เปิดอยู่ -->
+                        <div class="mt-3 rounded-md border px-3 py-2.5 text-sm" aria-live="polite"
+                             :class="{
+                                'border-line bg-surface-muted text-ink-600': trip.kind === 'none',
+                                'border-emerald-200 bg-emerald-50 text-emerald-900': trip.kind === 'new',
+                                'border-amber-200 bg-amber-50 text-amber-900': trip.kind === 'merge',
+                             }">
+                            <template x-if="trip.kind === 'none'"><p>เลือกรถก่อน แล้วระบบจะบอกว่าจะเปิดเที่ยวใหม่ หรือรวมกับเที่ยวที่เปิดอยู่</p></template>
+                            <template x-if="trip.kind === 'new'"><p>จะเปิด<strong class="font-medium">เที่ยวใหม่</strong>ให้ <span x-text="trip.car"></span></p></template>
+                            <template x-if="trip.kind === 'merge'">
+                                <div>
+                                    <p><span x-text="trip.car"></span> มีเที่ยว <strong class="font-medium">TS-2610270001</strong> ที่ยังไม่ออกเดินทาง — รายการนี้จะ<strong class="font-medium">รวมเข้าเที่ยวนั้น</strong></p>
+                                    <p class="mt-0.5 tabular-nums text-amber-800">ตอนนี้มี 3 รายการ · 182.00 กก. · <a href="#" class="font-medium underline underline-offset-2">ดูเที่ยว</a></p>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label class="form-label mb-1" for="m_driver">เจ้าหน้าที่ขนส่ง</label>
+                                <template x-if="trip.kind !== 'merge'">
+                                    <select id="m_driver" class="form-control">
+                                        <option value="">ยังไม่ระบุ</option>
+                                        <option>สมชาย ใจดี</option>
+                                        <option>วีระ ทองคำ</option>
+                                    </select>
+                                </template>
+                                <template x-if="trip.kind === 'merge'">
+                                    <div class="form-control bg-surface-muted text-ink-700">สมชาย ใจดี <span class="text-xs text-ink-500">(ตามเที่ยวเดิม)</span></div>
+                                </template>
+                                <p class="form-hint mt-1">ใส่ภายหลังได้ แต่ต้องระบุก่อนออกเดินทาง</p>
+                            </div>
+                            <div>
+                                <label class="form-label mb-1" for="m_dest">โรงกำจัดปลายทาง</label>
+                                <select id="m_dest" class="form-control">
+                                    <option value="">ยังไม่ระบุ</option>
+                                    <option>เบตเตอร์ เวิลด์ กรีน (ลำพูน)</option>
+                                    <option>เอสซีจี (แก่งคอย)</option>
+                                </select>
+                                <p class="form-hint mt-1">ถ้ายังไม่รู้ ค่อยใส่ตอนจัดเที่ยว</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Footer ติดล่างเสมอ -->
+                <div class="flex flex-col-reverse gap-2 border-t border-line px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p class="text-xs text-ink-500 sm:text-sm" x-text="footerSummary"></p>
+                    <div class="flex gap-2">
+                        <button type="button" class="btn btn-secondary h-10 flex-1 sm:flex-none" x-on:click="open = false">ยกเลิก</button>
+                        <button type="submit" class="btn h-10 flex-1 bg-emerald-600 text-white hover:bg-emerald-700 sm:flex-none" :disabled="submitting">
+                            <svg x-show="submitting" x-cloak class="size-4 animate-spin motion-reduce:animate-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2a6 6 0 1 0 6 6" stroke-linecap="round"/></svg>
+                            <span x-text="submitting ? 'กำลังบันทึก…' : submitLabel"></span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function forwardMock() {
+    return {
+        states: [
+            { key: 'new', label: 'ปกติ · เปิดเที่ยวใหม่' },
+            { key: 'merge', label: 'รวมเที่ยวที่เปิดอยู่' },
+            { key: 'pending', label: 'ถ่ายขึ้นไว้แล้ว' },
+            { key: 'empty', label: 'ยังไม่เลือกรถ' },
+            { key: 'error', label: 'บันทึกไม่ผ่าน' },
+            { key: 'submitting', label: 'กำลังบันทึก' },
+        ],
+        state: 'new',
+        open: true,
+        editHub: false,
+        hub: '1',
+        trailer: '70-5678',
+        head: '',
+        weight: '75.50',
+        photo: '',
+        submitting: false,
+        carError: false,
+        weightError: '',
+        init() {},
+        get hubName() { return this.hub === '1' ? 'บางปู เอนไวรอนเมนทอล คอมเพล็กซ์' : 'ศูนย์พักบางนา'; },
+        // ในแอปจริง: เทียบกับเที่ยวสถานะ draft ของศูนย์พักนี้ (เงื่อนไขเดียวกับ TransferHubService::attachLoadsToShipment)
+        get trip() {
+            const car = this.state === 'pending' ? '70-1234' : (this.trailer || this.head);
+            if (!car) return { kind: 'none' };
+            const label = (this.state === 'pending' || this.trailer) ? 'พ่วง ' + car : 'หัวรถ ' + car;
+            return { kind: car === '70-1234' ? 'merge' : 'new', car: label };
+        },
+        get submitLabel() {
+            if (this.trip.kind === 'merge') return 'ส่งต่อ · รวมเข้า TS-2610270001';
+            if (this.trip.kind === 'new') return 'ส่งต่อ · เปิดเที่ยวใหม่';
+            return 'บันทึกส่งต่อ';
+        },
+        get footerSummary() {
+            if (this.trip.kind === 'none') return 'ยังไม่ได้เลือกรถ';
+            const kg = this.state === 'pending' ? '40.00' : (this.weight || '0');
+            return kg + ' กก. → ' + this.trip.car;
+        },
+        setState(key) {
+            this.state = key; this.open = true; this.submitting = false;
+            this.carError = false; this.weightError = ''; this.editHub = false;
+            this.trailer = '70-5678'; this.head = ''; this.weight = '75.50';
+            if (key === 'merge') this.trailer = '70-1234';
+            if (key === 'empty') { this.trailer = ''; this.head = ''; }
+            if (key === 'error') { this.weight = '80.00'; this.weightError = 'เกินยอดคงเหลือ — ใส่ได้ไม่เกิน 75.50 กก.'; }
+            if (key === 'submitting') this.submitting = true;
+        },
+        submit() {
+            this.carError = this.state !== 'pending' && !this.trailer && !this.head;
+            const w = parseFloat(this.weight);
+            this.weightError = this.state === 'pending' ? '' : (!w || w <= 0 ? 'กรุณาใส่น้ำหนักมากกว่า 0' : (w > 75.5 ? 'เกินยอดคงเหลือ — ใส่ได้ไม่เกิน 75.50 กก.' : ''));
+            if (this.carError || this.weightError) return;
+            this.submitting = true;
+        },
+    };
+}
+</script>
+</body>
+</html>

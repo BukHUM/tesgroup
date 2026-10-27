@@ -9,6 +9,7 @@ import panel from '../components/panel';
 import sidebar from '../components/sidebar';
 import dropdown from '../components/dropdown';
 import copyValue from '../components/copy-value';
+import transferForward from '../components/transfer-forward';
 
 window.Alpine = Alpine;
 registerListSearchSuggest(Alpine);
@@ -17,6 +18,7 @@ Alpine.data('panel', panel);
 Alpine.data('sidebar', sidebar);
 Alpine.data('dropdown', dropdown);
 Alpine.data('copyValue', copyValue);
+Alpine.data('transferForward', transferForward);
 
 const MOBILE_BP = 768;
 

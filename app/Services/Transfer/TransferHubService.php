@@ -16,7 +16,9 @@ use App\Models\User;
 use App\Services\TransactionCollectionStatusService;
 use App\Support\FactoryRouteScope;
 use App\Support\TransferShipmentRefNo;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -109,7 +111,7 @@ final class TransferHubService
         int $loadedOntoCarId,
         float $weightKg,
         int $actorId,
-        ?UploadedFile $photo = null,
+        UploadedFile|string|null $photo = null,
     ): array {
         if (! $transaction->isViaTransfer() || ! $transaction->hub_received_at) {
             return ['ok' => false, 'message' => 'รายการยังไม่จบขาเก็บที่ศูนย์พัก'];
@@ -137,10 +139,8 @@ final class TransferHubService
             return ['ok' => false, 'message' => 'ไม่พบทะเบียนรถที่รับของ'];
         }
 
-        $photoPath = null;
-        if ($photo !== null) {
-            $photoPath = $photo->store('transfer-loads', 'local');
-        }
+        // string = path ที่เก็บไว้แล้ว (ส่งต่อหลายรายการใช้รูปเดียวร่วมกัน)
+        $photoPath = $photo instanceof UploadedFile ? $photo->store('transfer-loads', 'local') : $photo;
 
         $load = TransferLoad::query()->create([
             'transaction_id' => $transaction->id,
@@ -169,7 +169,7 @@ final class TransferHubService
         Transaction $transaction,
         array $data,
         int $actorId,
-        ?UploadedFile $photo = null,
+        UploadedFile|string|null $photo = null,
     ): array {
         if (! $transaction->isViaTransfer() || ! $transaction->hub_received_at) {
             return ['ok' => false, 'message' => 'รายการยังไม่จบขาเก็บที่ศูนย์พัก'];
@@ -248,6 +248,115 @@ final class TransferHubService
     }
 
     /**
+     * ส่งต่อหลายรายการพร้อมกัน — รถ/คนขับ/ปลายทางชุดเดียว ทุกรายการเข้าเที่ยวเดียวกัน
+     * (รายการแรกเปิดเที่ยว รายการถัดไปรวมเข้าด้วยกฎรวมเที่ยวร่างเดิม)
+     * แต่ละรายการเป็นหน่วยอิสระ: รายการที่ไม่ผ่านถูก rollback เฉพาะของมัน รายการที่ผ่านยังคงอยู่
+     * ไม่ย้ายศูนย์พัก — รายการที่ศูนย์พักไม่ตรงกับ $data['transfer_factory_id'] ถือว่าไม่ผ่าน
+     *
+     * @param  iterable<Transaction>  $transactions
+     * @param  array<int, float|string|null>  $weights  transaction id => กก. ที่ถ่ายขึ้น (ไม่ใช้กับรายการที่ถ่ายขึ้นรถไว้แล้ว)
+     * @param  array{transfer_factory_id: int, head_car_id: int|null, trailer_car_id: int|null, driver_id: int|null, destination_factory_id: int|null}  $data
+     * @return array{results: list<array{transaction_id: int, ref_no: string, ok: bool, message: string, shipment_id: int|null, trip_label: string|null}>, ok_count: int, fail_count: int}
+     */
+    public function forwardTransactions(
+        iterable $transactions,
+        array $weights,
+        array $data,
+        int $actorId,
+        ?UploadedFile $photo = null,
+    ): array {
+        $transactions = collect($transactions)->values();
+        $hubId = (int) ($data['transfer_factory_id'] ?? 0);
+        $carId = ! empty($data['trailer_car_id']) ? (int) $data['trailer_car_id'] : (! empty($data['head_car_id']) ? (int) $data['head_car_id'] : null);
+
+        $photoPath = null;
+        if ($photo !== null) {
+            $photoPath = $photo->store('transfer-loads', 'local');
+        }
+
+        $results = [];
+        foreach ($transactions as $transaction) {
+            $results[] = $this->forwardOneOfBatch($transaction, $weights, $data, $hubId, $carId, $actorId, $photoPath);
+        }
+
+        // ไม่มีรายการไหนใช้รูป (ผ่านไม่ได้ หรือใช้โหลดที่ถ่ายขึ้นไว้เดิม) → ไม่เก็บไฟล์ค้าง
+        if ($photoPath !== null && ! TransferLoad::query()->where('photo_path', $photoPath)->exists()) {
+            Storage::disk('local')->delete($photoPath);
+        }
+
+        $okCount = count(array_filter($results, fn (array $r) => $r['ok']));
+
+        return ['results' => $results, 'ok_count' => $okCount, 'fail_count' => count($results) - $okCount];
+    }
+
+    /**
+     * @param  array<int, float|string|null>  $weights
+     * @param  array<string, mixed>  $data
+     * @return array{transaction_id: int, ref_no: string, ok: bool, message: string, shipment_id: int|null, trip_label: string|null}
+     */
+    private function forwardOneOfBatch(
+        Transaction $transaction,
+        array $weights,
+        array $data,
+        int $hubId,
+        ?int $carId,
+        int $actorId,
+        ?string $photoPath,
+    ): array {
+        $fail = fn (string $message): array => [
+            'transaction_id' => (int) $transaction->id,
+            'ref_no' => (string) $transaction->ref_no,
+            'ok' => false,
+            'message' => $message,
+            'shipment_id' => null,
+            'trip_label' => null,
+        ];
+
+        if ((int) $transaction->transfer_factory_id !== $hubId) {
+            return $fail('ศูนย์พักของรายการนี้ไม่ตรงกับที่เลือก — เที่ยวหนึ่งส่งได้จากศูนย์พักเดียว');
+        }
+
+        // รายการที่ถ่ายขึ้นรถคันอื่นไว้แล้ว ห้ามเปลี่ยนรถเงียบ ๆ
+        $pendingCarId = $transaction->transferLoads()->active()->unassigned()->orderBy('id')->value('loaded_onto_car_id');
+        if ($pendingCarId !== null && $carId !== null && (int) $pendingCarId !== $carId) {
+            $plate = Car::query()->whereKey($pendingCarId)->value('car_no') ?? $pendingCarId;
+
+            return $fail('รายการนี้ถ่ายขึ้นรถ '.$plate.' ไว้แล้ว — ไม่ตรงกับรถที่เลือก');
+        }
+
+        DB::beginTransaction();
+        try {
+            $result = $this->forwardTransaction(
+                $transaction,
+                $data + ['weight_kg' => (float) ($weights[$transaction->id] ?? 0)],
+                $actorId,
+                $photoPath,
+            );
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            report($e);
+
+            return $fail('บันทึกไม่สำเร็จ ลองอีกครั้ง');
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            DB::rollBack();
+
+            return $fail((string) ($result['message'] ?? 'บันทึกไม่สำเร็จ'));
+        }
+        DB::commit();
+
+        return [
+            'transaction_id' => (int) $transaction->id,
+            'ref_no' => (string) $transaction->ref_no,
+            'ok' => true,
+            'message' => (string) $result['message'],
+            'shipment_id' => isset($result['shipment']) ? (int) $result['shipment']->id : null,
+            'trip_label' => isset($result['shipment']) ? (string) $result['shipment']->trip_label : null,
+        ];
+    }
+
+    /**
      * ผูกรายการถ่ายขึ้นเข้าเที่ยวส่งต่อ: รวมเข้าเที่ยวร่างของพ่วงคันเดียวกันที่ศูนย์เดียวกันถ้ามี
      * ไม่งั้นสร้างเที่ยวใหม่จากรายการเหล่านี้
      *
@@ -263,16 +372,7 @@ final class TransferHubService
         ?int $driverId,
         int $actorId,
     ): array {
-        $existing = TransferShipment::query()
-            ->where('transfer_factory_id', $hubId)
-            ->where('status', TransferShipmentStatus::Draft->value)
-            ->when(
-                $trailerCarId,
-                fn ($q) => $q->where('trailer_car_id', $trailerCarId),
-                fn ($q) => $q->where('head_car_id', $headCarId)->whereNull('trailer_car_id'),
-            )
-            ->latest('id')
-            ->first();
+        $existing = $this->findMergeableDraft($hubId, $trailerCarId, $headCarId);
 
         if ($existing) {
             DB::transaction(function () use ($existing, $loads, $destinationFactoryId, $headCarId, $driverId, $actorId) {
@@ -330,6 +430,32 @@ final class TransferHubService
             'load' => $loads[0] ?? null,
             'joined_existing' => false,
         ];
+    }
+
+    /**
+     * เที่ยวร่างที่รับรายการส่งต่อเพิ่มได้ (ยังไม่ออกเดินทาง) — ใหม่สุดก่อน
+     * ใช้ทั้งตอนบันทึกและพรีวิวใน modal ส่งต่อ ให้เงื่อนไขตรงกันเสมอ
+     *
+     * @return Builder<TransferShipment>
+     */
+    public function mergeableDraftsQuery(): Builder
+    {
+        return TransferShipment::query()
+            ->where('status', TransferShipmentStatus::Draft->value)
+            ->orderByDesc('id');
+    }
+
+    /** พ่วงคันเดียวกัน (หรือหัวรถเดียวกันเมื่อไม่มีพ่วง) ที่ศูนย์พักเดียวกัน */
+    public function findMergeableDraft(int $hubId, ?int $trailerCarId, ?int $headCarId): ?TransferShipment
+    {
+        return $this->mergeableDraftsQuery()
+            ->where('transfer_factory_id', $hubId)
+            ->when(
+                $trailerCarId,
+                fn ($q) => $q->where('trailer_car_id', $trailerCarId),
+                fn ($q) => $q->where('head_car_id', $headCarId)->whereNull('trailer_car_id'),
+            )
+            ->first();
     }
 
     /** คำนวณน้ำหนัก Manifest หัว/พ่วงของเที่ยวใหม่จากรายการที่ถ่ายขึ้นทั้งหมด */

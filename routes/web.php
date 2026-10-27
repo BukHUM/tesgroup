@@ -287,6 +287,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/receive/{transaction}', [TransferHubController::class, 'receive'])->whereNumber('transaction')->name('receive');
             Route::post('/loads', [TransferHubController::class, 'storeLoad'])->name('loads.store');
             Route::post('/transactions/{transaction}/forward', [TransferHubController::class, 'forward'])->whereNumber('transaction')->name('forward');
+            Route::post('/forward-batch', [TransferHubController::class, 'forwardBatch'])->name('forward-batch');
             Route::get('/report', [TransferHubController::class, 'report'])->name('report');
         });
     });

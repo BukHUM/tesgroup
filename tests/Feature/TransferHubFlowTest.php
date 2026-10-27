@@ -814,6 +814,304 @@ final class TransferHubFlowTest extends TestCase
         $show->assertSee('href="'.route('transfer-hub.yard', ['tab' => 'shipments']).'"', false);
     }
 
+    public function test_forward_modal_previews_draft_trip_and_keeps_input_after_failed_save(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        [$user, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 40.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $user->id);
+
+        $role = Role::query()->create([
+            'name' => 'Xfer Modal '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        // เที่ยวร่างของพ่วงคันหนึ่งที่ศูนย์พักนี้ → modal ต้องได้ข้อมูลไปพรีวิว "รวมเข้าเที่ยวเดิม"
+        $trailer = $this->ensureCar('TR-M-'.Str::random(3), VehicleKind::Trailer);
+        [, $otherTx] = $this->seedViaTransferTransaction(manifestKg: 20.0);
+        $otherTx->transfer_factory_id = $hub->id;
+        $otherTx->save();
+        $service->receiveAtHub($otherTx->fresh(), (int) $user->id);
+        $draft = $service->forwardTransaction($otherTx->fresh(), [
+            'transfer_factory_id' => (int) $hub->id,
+            'head_car_id' => null,
+            'trailer_car_id' => (int) $trailer->id,
+            'driver_id' => null,
+            'destination_factory_id' => null,
+            'weight_kg' => 20.0,
+        ], (int) $user->id);
+        $this->assertTrue($draft['ok'], $draft['message']);
+        $this->assertSame(
+            (int) $draft['shipment']->id,
+            (int) $service->findMergeableDraft((int) $hub->id, (int) $trailer->id, null)?->id,
+        );
+
+        $yard = $this->actingAs($user)->get(route('transfer-hub.yard'));
+        $yard->assertOk();
+        $yard->assertSee('transferForward(', false);
+        $yard->assertSee((string) $draft['shipment']->trip_label);
+        $yard->assertSee('ขึ้นรถคันไหน');
+        $yard->assertSee('เที่ยวส่งต่อ');
+        $yard->assertSee('ใช้ยอดคงเหลือทั้งหมด');
+
+        // แท็บเที่ยวไม่ต้องโหลดข้อมูล modal
+        $shipmentsTab = $this->actingAs($user)->get(route('transfer-hub.yard', ['tab' => 'shipments']));
+        $shipmentsTab->assertOk();
+        $shipmentsTab->assertDontSee('transferForward(', false);
+
+        // บันทึกไม่ผ่าน (น้ำหนักเกิน Manifest) → กลับมาพร้อมค่าเดิม และเปิด modal ของรายการนี้ค้างไว้
+        $failed = $this->actingAs($user)
+            ->from(route('transfer-hub.yard'))
+            ->post(route('transfer-hub.forward', $tx), [
+                'transfer_factory_id' => $hub->id,
+                'trailer_car_id' => $trailer->id,
+                'weight_kg' => 999,
+            ]);
+        $failed->assertRedirect(route('transfer-hub.yard'));
+        $failed->assertSessionHas('error');
+        $failed->assertSessionHasInput('forward_transaction_id', $tx->id);
+        $failed->assertSessionHasInput('weight_kg', 999);
+        $this->assertSame(0, TransferLoad::query()->where('transaction_id', $tx->id)->count());
+
+        $reopened = $this->actingAs($user)
+            ->withSession(['_old_input' => [
+                'forward_transaction_id' => $tx->id,
+                'transfer_factory_id' => $hub->id,
+                'trailer_car_id' => $trailer->id,
+                'weight_kg' => '999',
+            ], 'error' => 'น้ำหนักเกิน Manifest ที่เหลือ'])
+            ->get(route('transfer-hub.yard'));
+        $reopened->assertOk();
+        $reopened->assertSee('บันทึกไม่สำเร็จ: น้ำหนักเกิน Manifest ที่เหลือ');
+        // @js() เข้ารหัส " เป็น \u0022 — ตรวจว่าค่าเดิมกลับมาและเปิด modal ของรายการนี้อัตโนมัติ (ไม่มี _token หลุดไปฝั่ง JS)
+        $reopened->assertSee('\u0022weight_kg\u0022:\u0022999\u0022', false);
+        $reopened->assertSee('autoForward: JSON.parse(\'{\u0022id\u0022:'.$tx->id.',', false);
+        $reopened->assertDontSee('_token\u0022', false);
+    }
+
+    public function test_forward_batch_puts_all_selected_items_into_one_trip_and_merges_next_batch(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0, 30.0, 20.0]);
+        $trailer = $this->ensureCar('TR-B-'.Str::random(3), VehicleKind::Trailer);
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางชุดทดสอบ',
+            'full_name' => 'ปลายทางชุดทดสอบ',
+            'can_dispose' => true,
+        ]);
+
+        // เลือก 2 รายการ — ใบแรกถ่ายขึ้นเต็ม ใบสองถ่ายขึ้นบางส่วน (20 จาก 30)
+        $response = $this->actingAs($user)->post(route('transfer-hub.forward-batch'), [
+            'transfer_factory_id' => $hub->id,
+            'trailer_car_id' => $trailer->id,
+            'driver_id' => $user->id,
+            'destination_factory_id' => $dest->id,
+            'items' => [
+                ['transaction_id' => $txs[0]->id, 'weight_kg' => 50],
+                ['transaction_id' => $txs[1]->id, 'weight_kg' => 20],
+            ],
+        ]);
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+        $response->assertSessionMissing('error');
+
+        $this->assertSame(1, TransferShipment::query()->count(), 'ทุกรายการต้องเข้าเที่ยวเดียวกัน');
+        $shipment = TransferShipment::query()->firstOrFail();
+        $this->assertSame(70.0, (float) $shipment->manifest_total_kg);
+        $this->assertSame((int) $trailer->id, (int) $shipment->trailer_car_id);
+        $this->assertSame((int) $dest->id, (int) $txs[0]->fresh()->factory_id);
+        $this->assertSame(2, TransferLoad::query()->whereNotNull('transfer_shipment_id')->count());
+
+        // ส่วนที่เหลือของใบสอง (10 กก.) ยังอยู่ในรอขึ้นรถ
+        $service = app(TransferHubService::class);
+        $this->assertSame(10.0, $service->remainingManifestKg($txs[1]->fresh()));
+
+        // ชุดถัดไปที่รถคันเดิม → รวมเข้าเที่ยวร่างเดิม ไม่เปิดเที่ยวใหม่
+        $second = $this->actingAs($user)->post(route('transfer-hub.forward-batch'), [
+            'transfer_factory_id' => $hub->id,
+            'trailer_car_id' => $trailer->id,
+            'items' => [
+                ['transaction_id' => $txs[1]->id, 'weight_kg' => 10],
+                ['transaction_id' => $txs[2]->id, 'weight_kg' => 20],
+            ],
+        ]);
+        $second->assertSessionHas('success');
+        $this->assertSame(1, TransferShipment::query()->count());
+        $this->assertSame(100.0, (float) $shipment->fresh()->manifest_total_kg);
+    }
+
+    public function test_forward_batch_saves_valid_items_and_keeps_failed_ones_open_with_reasons(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0, 30.0, 20.0]);
+        $trailer = $this->ensureCar('TR-F-'.Str::random(3), VehicleKind::Trailer);
+        $otherHub = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ศูนย์พักอื่น',
+            'full_name' => 'ศูนย์พักอื่น',
+            'can_receive_transfer' => true,
+            'can_dispose' => true,
+        ]);
+        $txs[2]->transfer_factory_id = $otherHub->id;
+        $txs[2]->save();
+
+        $response = $this->actingAs($user)
+            ->from(route('transfer-hub.yard'))
+            ->post(route('transfer-hub.forward-batch'), [
+                'transfer_factory_id' => $hub->id,
+                'trailer_car_id' => $trailer->id,
+                'items' => [
+                    ['transaction_id' => $txs[0]->id, 'weight_kg' => 50],
+                    ['transaction_id' => $txs[1]->id, 'weight_kg' => 999],
+                    ['transaction_id' => $txs[2]->id, 'weight_kg' => 20],
+                ],
+            ]);
+
+        $response->assertRedirect(route('transfer-hub.yard'));
+        $response->assertSessionHas('success');
+        $response->assertSessionHas('error');
+        $errors = session('forward_batch_errors');
+        $this->assertArrayHasKey($txs[1]->id, $errors);
+        $this->assertStringContainsString('เกิน Manifest', $errors[$txs[1]->id]);
+        $this->assertArrayHasKey($txs[2]->id, $errors);
+        $this->assertStringContainsString('ศูนย์พัก', $errors[$txs[2]->id]);
+        $this->assertArrayNotHasKey($txs[0]->id, $errors);
+
+        // ใบแรกบันทึกแล้ว ใบที่ไม่ผ่านไม่มีโหลดค้าง
+        $this->assertSame(1, TransferLoad::query()->count());
+        $this->assertSame(0, TransferLoad::query()->whereIn('transaction_id', [$txs[1]->id, $txs[2]->id])->count());
+
+        // เปิดหน้าใหม่: modal ค้างเฉพาะ 2 รายการที่ไม่ผ่าน พร้อมเหตุผลรายแถว
+        $reopened = $this->actingAs($user)
+            ->withSession([
+                '_old_input' => session()->get('_old_input'),
+                'forward_batch_errors' => $errors,
+                'error' => 'ยังไม่ผ่าน 2 รายการ',
+                'success' => 'ส่งต่อสำเร็จ 1 รายการ',
+            ])
+            ->get(route('transfer-hub.yard'));
+        $reopened->assertOk();
+        $reopened->assertSee('autoBatch: JSON.parse(\'{\u0022items\u0022:[', false);
+        $reopened->assertSee((string) $txs[1]->ref_no);
+        $reopened->assertSee('เกิน Manifest');
+        $reopened->assertSee('เหลือรายการที่ยังไม่ผ่านด้านล่าง');
+    }
+
+    public function test_forward_batch_validates_input_and_enforces_permission(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0]);
+        $trailer = $this->ensureCar('TR-V-'.Str::random(3), VehicleKind::Trailer);
+
+        // ไม่เลือกรายการ / รายการซ้ำ / เกิน 50 รายการ
+        $this->actingAs($user)->post(route('transfer-hub.forward-batch'), [
+            'transfer_factory_id' => $hub->id,
+            'trailer_car_id' => $trailer->id,
+            'items' => [],
+        ])->assertSessionHasErrors('items');
+
+        $this->actingAs($user)->post(route('transfer-hub.forward-batch'), [
+            'transfer_factory_id' => $hub->id,
+            'trailer_car_id' => $trailer->id,
+            'items' => [
+                ['transaction_id' => $txs[0]->id, 'weight_kg' => 10],
+                ['transaction_id' => $txs[0]->id, 'weight_kg' => 10],
+            ],
+        ])->assertSessionHasErrors('items.1.transaction_id');
+
+        $tooMany = array_fill(0, 51, ['transaction_id' => $txs[0]->id, 'weight_kg' => 1]);
+        $this->actingAs($user)->post(route('transfer-hub.forward-batch'), [
+            'transfer_factory_id' => $hub->id,
+            'trailer_car_id' => $trailer->id,
+            'items' => $tooMany,
+        ])->assertSessionHasErrors('items');
+
+        // ไม่เลือกรถเลย → ทุกรายการไม่ผ่าน ไม่เกิดโหลด/เที่ยว
+        $noCar = $this->actingAs($user)->post(route('transfer-hub.forward-batch'), [
+            'transfer_factory_id' => $hub->id,
+            'items' => [['transaction_id' => $txs[0]->id, 'weight_kg' => 10]],
+        ]);
+        $noCar->assertSessionHas('error');
+        $this->assertSame(0, TransferLoad::query()->count());
+        $this->assertSame(0, TransferShipment::query()->count());
+
+        // ผู้ใช้ที่มีบทบาทแต่ไม่มีสิทธิ์ transactions (ผู้ใช้ไม่มีบทบาทเลย = อนุญาตตามพฤติกรรมเดิมของระบบ)
+        $outsider = User::query()->create([
+            'uname' => 'noperm_'.Str::random(6),
+            'full_name' => 'No Permission',
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+        $outsider->roles()->attach(Role::query()->create([
+            'name' => 'Xfer NoPerm '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => false],
+        ])->id);
+        $this->actingAs($outsider)->post(route('transfer-hub.forward-batch'), [
+            'transfer_factory_id' => $hub->id,
+            'trailer_car_id' => $trailer->id,
+            'items' => [['transaction_id' => $txs[0]->id, 'weight_kg' => 10]],
+        ])->assertForbidden();
+        $this->assertSame(0, TransferLoad::query()->count());
+    }
+
+    public function test_yard_page_renders_selection_column_and_bulk_bar(): void
+    {
+        [$user, $hub, $txs] = $this->seedBatchContext([50.0, 30.0]);
+
+        $page = $this->actingAs($user)->get(route('transfer-hub.yard'));
+        $page->assertOk();
+        $page->assertSee('ส่งต่อที่เลือก');
+        $page->assertSee('ล้างที่เลือก');
+        $page->assertSee('เลือก '.$txs[0]->ref_no);
+        // @js() escape "/" เป็น "\/"
+        $page->assertSee("batchAction: '".str_replace('/', '\\/', route('transfer-hub.forward-batch'))."'", false);
+        // ปุ่มส่งต่อท้ายแถวยังอยู่
+        $page->assertSee('ส่งต่อรายการ');
+    }
+
+    /**
+     * สร้างรายการที่รับเข้าศูนย์พักเดียวกันหลายรายการ + ผู้ใช้ที่มีสิทธิ์ transactions
+     *
+     * @param  list<float>  $manifests
+     * @return array{0: User, 1: Factory, 2: list<Transaction>}
+     */
+    private function seedBatchContext(array $manifests): array
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+
+        $service = app(TransferHubService::class);
+        [$user, $first, $hub] = $this->seedViaTransferTransaction(manifestKg: $manifests[0]);
+        $service->receiveAtHub($first, (int) $user->id);
+        $txs = [$first->fresh()];
+
+        foreach (array_slice($manifests, 1) as $kg) {
+            [, $tx] = $this->seedViaTransferTransaction(manifestKg: $kg);
+            $tx->transfer_factory_id = $hub->id;
+            $tx->save();
+            $service->receiveAtHub($tx->fresh(), (int) $user->id);
+            $txs[] = $tx->fresh();
+        }
+
+        $role = Role::query()->create([
+            'name' => 'Xfer Batch '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+
+        return [$user, $hub, $txs];
+    }
+
     public function test_forward_reuses_pending_load_without_creating_new_load(): void
     {
         if (! SchemaCache::hasTable('tb_transfer_load')) {

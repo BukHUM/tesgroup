@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\TransferShipmentStatus;
+use App\Http\Requests\ForwardTransactionsRequest;
 use App\Models\Car;
 use App\Models\Factory;
 use App\Models\Transaction;
@@ -17,6 +18,8 @@ use App\Services\Transfer\TransferHubService;
 use App\Support\FactoryRouteScope;
 use App\Support\PerPage;
 use App\Support\TabSelection;
+use App\Support\ThaiDate;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -78,28 +81,6 @@ final class TransferHubController extends Controller
         $backlogOptionsQuery = clone $query;
         $transactions = $query->paginate(PerPage::fromRequest($request))->withQueryString();
 
-        // เมื่อเลือกจากหน้าต่างเพิ่มรายการส่งต่อ ให้เปิดหน้าต่างเตรียมส่งต่อของรายการนั้นอัตโนมัติ
-        $autoForward = null;
-        $forwardTransactionId = (int) $request->input('forward_transaction_id', 0);
-        if ($forwardTransactionId > 0) {
-            $forwardTx = (clone $backlogOptionsQuery)->where('id', $forwardTransactionId)->first();
-            if ($forwardTx) {
-                $remainingKg = $this->hub->remainingManifestKg($forwardTx);
-                $pendingLoads = $forwardTx->transferLoads
-                    ->filter(fn ($load) => ! $load->inactive && empty($load->transfer_shipment_id));
-                $autoForward = [
-                    'action' => route('transfer-hub.forward', $forwardTx),
-                    'refNo' => $forwardTx->ref_no,
-                    'hubId' => (string) ($forwardTx->transfer_factory_id ?? ''),
-                    'weightKg' => $remainingKg > 0 ? number_format($remainingKg, 2, '.', '') : '',
-                    'hasPending' => $pendingLoads->isNotEmpty(),
-                    'pendingText' => $pendingLoads
-                        ->map(fn ($load) => ($load->loadedOntoCar?->car_no ?? '—').' '.number_format((float) $load->weight_kg, 2).' กก.')
-                        ->implode(' · '),
-                ];
-            }
-        }
-
         $cars = Car::query()->active()->excludingSentinel()->orderBy('car_no')->get(['id', 'car_no', 'vehicle_kind']);
         $destinations = Factory::query()->active()->where('can_dispose', true)->orderBy('shot_name')->get();
 
@@ -129,18 +110,49 @@ final class TransferHubController extends Controller
             'backlog' => 'รอขึ้นรถ ('.$groupCounts['backlog'].')',
             'shipments' => 'รอส่งไปศูนย์กำจัด ('.($groupCounts['draft'] + $groupCounts['in_transit'] + $groupCounts['completed']).')',
         ];
+        $tab = TabSelection::resolve($tabs, $request->input('tab'));
+
+        // ข้อมูล modal ส่งต่อใช้เฉพาะแท็บรอขึ้นรถ
+        $forwardPayloads = collect();
+        $autoForward = null;
+        $autoBatch = null;
+        $mergeableDrafts = [];
+        if ($tab === 'backlog') {
+            $forwardPayloads = $transactions->getCollection()
+                ->mapWithKeys(fn (Transaction $tx) => [$tx->id => $this->forwardPayload($tx)]);
+
+            // เปิด modal อัตโนมัติ: เลือกมาจากหน้าเพิ่มรายการส่งต่อ หรือบันทึกไม่ผ่าน (เปิดค้างพร้อมค่าที่กรอก)
+            $forwardTransactionId = (int) ($request->old('forward_transaction_id') ?: $request->input('forward_transaction_id', 0));
+            if ($forwardTransactionId > 0) {
+                $autoForward = $forwardPayloads->get($forwardTransactionId);
+                if ($autoForward === null) {
+                    $forwardTx = (clone $backlogOptionsQuery)->where('id', $forwardTransactionId)->first();
+                    $autoForward = $forwardTx ? $this->forwardPayload($forwardTx) : null;
+                }
+            }
+
+            $mergeableDrafts = $this->mergeableDraftsForPreview($hubs->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+            // ส่งต่อหลายรายการบางส่วนไม่ผ่าน: เปิด modal ค้างเฉพาะรายการที่ไม่ผ่าน (อาจอยู่คนละหน้ากับหน้าปัจจุบัน)
+            if ($request->old('forward_batch')) {
+                $autoBatch = $this->restoreBatchModal($request, $backlogOptionsQuery, $forwardPayloads);
+            }
+        }
 
         return view('transfer-hub.yard', [
             'hubs' => $hubs,
             'hubId' => $hubId,
             'transactions' => $transactions,
+            'forwardPayloads' => $forwardPayloads,
             'autoForward' => $autoForward,
+            'autoBatch' => $autoBatch,
+            'mergeableDrafts' => $mergeableDrafts,
             'cars' => $cars,
             'destinations' => $destinations,
             'drivers' => $this->haulDrivers(),
             'recentShipments' => $recentShipments,
             'tabs' => $tabs,
-            'tab' => TabSelection::resolve($tabs, $request->input('tab')),
+            'tab' => $tab,
             'groupCounts' => $groupCounts,
         ]);
     }
@@ -398,6 +410,110 @@ final class TransferHubController extends Controller
      *
      * @return Collection<int, User>
      */
+    /**
+     * ค่าที่ใช้เปิด modal ส่งต่อหลายรายการค้างไว้หลังบันทึกบางส่วนไม่ผ่าน (เหลือเฉพาะรายการที่ไม่ผ่าน + เหตุผลรายแถว)
+     *
+     * @param  Builder<Transaction>  $backlogQuery
+     * @param  Collection<int, array<string, mixed>>  $pagePayloads
+     * @return array<string, mixed>|null
+     */
+    private function restoreBatchModal(Request $request, $backlogQuery, Collection $pagePayloads): ?array
+    {
+        $old = collect($request->old('items', []))->keyBy(fn ($item) => (int) ($item['transaction_id'] ?? 0));
+        $errors = (array) session('forward_batch_errors', []);
+        if ($old->isEmpty()) {
+            return null;
+        }
+
+        $missingIds = $old->keys()->reject(fn (int $id) => $pagePayloads->has($id))->all();
+        $extra = $missingIds === []
+            ? collect()
+            : (clone $backlogQuery)->whereIn('id', $missingIds)->get()
+                ->mapWithKeys(fn (Transaction $tx) => [$tx->id => $this->forwardPayload($tx)]);
+
+        $items = $old->map(function (array $item, int $id) use ($pagePayloads, $extra, $errors) {
+            $payload = $pagePayloads->get($id) ?? $extra->get($id);
+            if ($payload === null) {
+                return null; // ถูกส่งต่อจนครบไปแล้วระหว่างนั้น ไม่ต้องแสดงซ้ำ
+            }
+
+            return $payload + ['weight' => (string) ($item['weight_kg'] ?? ''), 'error' => (string) ($errors[$id] ?? '')];
+        })->filter()->values();
+
+        if ($items->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'items' => $items->all(),
+            'form' => collect($request->old())->only(['transfer_factory_id', 'trailer_car_id', 'head_car_id', 'driver_id', 'destination_factory_id'])->all(),
+        ];
+    }
+
+    /**
+     * ข้อมูลที่ modal ส่งต่อใช้ (ปุ่มท้ายแถว + เปิดอัตโนมัติ) — รูปแบบเดียวกันทุกที่
+     *
+     * @return array<string, mixed>
+     */
+    private function forwardPayload(Transaction $tx): array
+    {
+        $remainingKg = $this->hub->remainingManifestKg($tx);
+        $pendingLoads = $tx->transferLoads
+            ->filter(fn (TransferLoad $load) => ! $load->inactive && empty($load->transfer_shipment_id))
+            ->values();
+        $firstPending = $pendingLoads->first();
+
+        return [
+            'id' => (int) $tx->id,
+            'action' => route('transfer-hub.forward', $tx),
+            'refNo' => (string) $tx->ref_no,
+            'hospital' => (string) ($tx->hospital?->hospital_name ?? ''),
+            'carNo' => (string) ($tx->car?->car_no ?? ''),
+            'hubId' => (string) ($tx->transfer_factory_id ?? ''),
+            'hubReceivedAt' => $tx->hub_received_at ? ThaiDate::shortDateTime($tx->hub_received_at) : '',
+            'remainingKg' => number_format($remainingKg, 2, '.', ''),
+            'weightKg' => $remainingKg > 0 ? number_format($remainingKg, 2, '.', '') : '',
+            'hasPending' => $pendingLoads->isNotEmpty(),
+            'pendingCarId' => $firstPending ? (string) $firstPending->loaded_onto_car_id : '',
+            'pendingCarNo' => (string) ($firstPending?->loadedOntoCar?->car_no ?? ''),
+            'pendingKg' => number_format((float) $pendingLoads->sum('weight_kg'), 2, '.', ''),
+            'pendingText' => $pendingLoads
+                ->map(fn (TransferLoad $load) => ($load->loadedOntoCar?->car_no ?? '—').' · '.number_format((float) $load->weight_kg, 2).' กก.')
+                ->implode(' / '),
+        ];
+    }
+
+    /**
+     * เที่ยวร่างทั้งหมดสำหรับพรีวิว "เปิดเที่ยวใหม่ / รวมเข้าเที่ยวเดิม" ใน modal ส่งต่อ
+     * (ใช้เงื่อนไขเดียวกับตอนบันทึก — TransferHubService::findMergeableDraft)
+     *
+     * @param  list<int>  $hubIds
+     * @return list<array<string, mixed>>
+     */
+    private function mergeableDraftsForPreview(array $hubIds): array
+    {
+        return $this->hub->mergeableDraftsQuery()
+            ->whereIn('transfer_factory_id', $hubIds)
+            ->with(['driver:id,full_name,uname', 'destinationFactory:id,shot_name,full_name'])
+            ->withCount('items')
+            ->limit(200)
+            ->get(['id', 'trip_label', 'transfer_factory_id', 'trailer_car_id', 'head_car_id', 'driver_id', 'destination_factory_id', 'manifest_total_kg'])
+            ->map(fn (TransferShipment $shipment) => [
+                'id' => (int) $shipment->id,
+                'label' => (string) $shipment->trip_label,
+                'url' => route('transfer-hub.shipments.show', $shipment),
+                'hubId' => (string) $shipment->transfer_factory_id,
+                'trailerCarId' => $shipment->trailer_car_id ? (string) $shipment->trailer_car_id : '',
+                'headCarId' => $shipment->head_car_id ? (string) $shipment->head_car_id : '',
+                'driver' => (string) ($shipment->driver?->full_name ?: $shipment->driver?->uname ?? ''),
+                'destination' => (string) ($shipment->destinationFactory?->shot_name ?: $shipment->destinationFactory?->full_name ?? ''),
+                'itemCount' => (int) $shipment->items_count,
+                'totalKg' => number_format((float) $shipment->manifest_total_kg, 2),
+            ])
+            ->values()
+            ->all();
+    }
+
     private function haulDrivers()
     {
         $users = User::query()
@@ -476,7 +592,99 @@ final class TransferHubController extends Controller
             $request->file('photo'),
         );
 
-        return back()->with(($result['ok'] ?? false) ? 'success' : 'error', $result['message']);
+        if (! ($result['ok'] ?? false)) {
+            // เปิด modal ค้างไว้พร้อมค่าที่กรอก ไม่ต้องกรอกใหม่ทั้งหมด
+            return back()
+                ->withInput(['forward_transaction_id' => $tx->id] + $request->except('photo'))
+                ->with('error', $result['message']);
+        }
+
+        return back()->with('success', $result['message']);
+    }
+
+    /**
+     * ส่งต่อหลายรายการพร้อมกัน: รถ/คนขับ/ปลายทางชุดเดียว ทุกรายการเข้าเที่ยวเดียวกัน
+     * บางรายการไม่ผ่านได้ — ที่ผ่านบันทึกแล้ว modal เปิดค้างเหลือเฉพาะที่ไม่ผ่านพร้อมเหตุผลรายแถว
+     */
+    public function forwardBatch(ForwardTransactionsRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $items = collect($data['items']);
+        $transactions = Transaction::query()
+            ->whereIn('id', $items->pluck('transaction_id'))
+            ->get()
+            ->keyBy('id');
+
+        $rejected = [];
+        $allowed = [];
+        foreach ($items as $item) {
+            $tx = $transactions->get((int) $item['transaction_id']);
+            if (! $tx || $tx->inactive || ! $request->user()->can('update', $tx)) {
+                $rejected[(int) $item['transaction_id']] = $this->batchFailure($tx, 'ไม่สามารถส่งต่อรายการนี้ได้');
+
+                continue;
+            }
+            $allowed[] = $tx;
+        }
+
+        $outcome = $this->hub->forwardTransactions(
+            $allowed,
+            $items->mapWithKeys(fn (array $item) => [(int) $item['transaction_id'] => $item['weight_kg'] ?? null])->all(),
+            [
+                'transfer_factory_id' => (int) $data['transfer_factory_id'],
+                'head_car_id' => $data['head_car_id'] ?? null,
+                'trailer_car_id' => $data['trailer_car_id'] ?? null,
+                'driver_id' => $data['driver_id'] ?? null,
+                'destination_factory_id' => $data['destination_factory_id'] ?? null,
+            ],
+            (int) $request->user()->id,
+            $request->file('photo'),
+        );
+
+        $results = collect($outcome['results'])->keyBy('transaction_id')->union($rejected);
+        $failed = $items->filter(fn (array $item) => ! ($results[(int) $item['transaction_id']]['ok'] ?? false));
+        $succeeded = $results->where('ok', true);
+
+        if ($failed->isEmpty()) {
+            $trips = $succeeded->pluck('trip_label')->filter()->unique()->implode(', ');
+
+            return back()->with('success', 'ส่งต่อ '.$succeeded->count().' รายการแล้ว'.($trips !== '' ? ' — เที่ยว '.$trips : ''));
+        }
+
+        $redirect = back()
+            ->withInput([
+                'forward_batch' => 1,
+                'transfer_factory_id' => $data['transfer_factory_id'],
+                'trailer_car_id' => $data['trailer_car_id'] ?? null,
+                'head_car_id' => $data['head_car_id'] ?? null,
+                'driver_id' => $data['driver_id'] ?? null,
+                'destination_factory_id' => $data['destination_factory_id'] ?? null,
+                'items' => $failed->values()->all(),
+            ])
+            ->with('forward_batch_errors', $failed->mapWithKeys(fn (array $item) => [
+                (int) $item['transaction_id'] => $results[(int) $item['transaction_id']]['message'],
+            ])->all())
+            ->with('error', 'ยังไม่ผ่าน '.$failed->count().' รายการ — ดูเหตุผลในหน้าต่างส่งต่อ แก้แล้วกดส่งต่ออีกครั้ง');
+
+        if ($succeeded->isNotEmpty()) {
+            $trips = $succeeded->pluck('trip_label')->filter()->unique()->implode(', ');
+            $redirect->with('success', 'ส่งต่อสำเร็จ '.$succeeded->count().' รายการ'.($trips !== '' ? ' — เที่ยว '.$trips : ''));
+        }
+
+        return $redirect;
+    }
+
+    /** @return array{transaction_id: int, ref_no: string, ok: bool, message: string, shipment_id: null, trip_label: null} */
+    private function batchFailure(?Transaction $tx, string $message): array
+    {
+        return [
+            'transaction_id' => (int) ($tx?->id ?? 0),
+            'ref_no' => (string) ($tx?->ref_no ?? ''),
+            'ok' => false,
+            'message' => $message,
+            'shipment_id' => null,
+            'trip_label' => null,
+        ];
     }
 
     public function storeShipment(Request $request): RedirectResponse
