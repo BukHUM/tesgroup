@@ -28,6 +28,7 @@ final class TransferHubService
 {
     public function __construct(
         private readonly TransactionCollectionStatusService $collectionStatus,
+        private readonly TransferScheduleGuard $schedule,
     ) {}
 
     /**
@@ -385,6 +386,18 @@ final class TransferHubService
         $existing = $this->findMergeableDraft($hubId, $trailerCarId, $headCarId);
 
         if ($existing) {
+            $date = optional($existing->shipment_date)->toDateString() ?: now()->toDateString();
+            $conflict = $this->schedule->conflict(
+                $date,
+                ($driverId && ! $existing->driver_id) ? $driverId : null,
+                ($headCarId && ! $existing->head_car_id) ? $headCarId : null,
+                null,
+                (int) $existing->id,
+            );
+            if ($conflict !== null) {
+                return ['ok' => false, 'message' => $conflict['message']];
+            }
+
             DB::transaction(function () use ($existing, $loads, $destinationFactoryId, $headCarId, $driverId, $actorId) {
                 foreach ($loads as $load) {
                     TransferShipmentItem::query()->create([
@@ -409,6 +422,11 @@ final class TransferHubService
                 $existing->save();
                 $this->recalcShipmentManifest($existing);
             });
+
+            $destinationId = (int) ($existing->fresh()->destination_factory_id ?? 0);
+            if ($destinationId > 0) {
+                $this->syncDestinationOnTransactions($existing, $destinationId);
+            }
 
             return [
                 'ok' => true,
@@ -540,6 +558,11 @@ final class TransferHubService
             }
         }
 
+        $scheduleError = $this->schedule->conflict(now()->toDateString(), $driverId, $headCarId, $trailerCarId);
+        if ($scheduleError !== null) {
+            return ['ok' => false, 'message' => $scheduleError['message']];
+        }
+
         return DB::transaction(function () use (
             $loads,
             $transferFactoryId,
@@ -595,7 +618,7 @@ final class TransferHubService
                 $load->save();
 
                 $tx = $load->transaction;
-                if ($tx && $destinationFactoryId && ! $tx->factory_id) {
+                if ($tx && $destinationFactoryId) {
                     $tx->factory_id = $destinationFactoryId;
                     $tx->save();
                 }
@@ -661,6 +684,16 @@ final class TransferHubService
 
         if ($crewError = $this->crewRouteScopeError($destination, $driver, $cars)) {
             return ['ok' => false, 'message' => $crewError];
+        }
+
+        $scheduleError = $this->schedule->conflict(
+            ! empty($data['shipment_date']) ? (string) $data['shipment_date'] : now()->toDateString(),
+            $driverId,
+            $headCarId,
+            $trailerCarId,
+        );
+        if ($scheduleError !== null) {
+            return ['ok' => false, 'message' => $scheduleError['message']];
         }
 
         if ($transactionIds === []) {
@@ -811,7 +844,7 @@ final class TransferHubService
                 $load->save();
             }
 
-            if ($shipment->destination_factory_id && ! $tx->factory_id) {
+            if ($shipment->destination_factory_id) {
                 $tx->factory_id = (int) $shipment->destination_factory_id;
                 $tx->save();
             }
@@ -948,6 +981,22 @@ final class TransferHubService
                 if ($crewError !== null) {
                     return ['ok' => false, 'message' => $crewError];
                 }
+            }
+        }
+
+        $effectiveDate = ($shipmentDate !== null && $shipmentDate !== '' && $shipment->status === TransferShipmentStatus::Draft)
+            ? $shipmentDate
+            : optional($shipment->shipment_date)->toDateString();
+        if ($effectiveDate) {
+            $scheduleError = $this->schedule->conflict(
+                $effectiveDate,
+                $driverId ?? ($shipment->driver_id ? (int) $shipment->driver_id : null),
+                $headCarId ?? ($shipment->head_car_id ? (int) $shipment->head_car_id : null),
+                $trailerCarId ?? ($shipment->trailer_car_id ? (int) $shipment->trailer_car_id : null),
+                (int) $shipment->id,
+            );
+            if ($scheduleError !== null) {
+                return ['ok' => false, 'message' => $scheduleError['message']];
             }
         }
 
@@ -1146,7 +1195,7 @@ final class TransferHubService
             $txIds = $shipment->loads()->pluck('transaction_id')->unique()->filter()->all();
             $transactions = Transaction::query()->whereIn('id', $txIds)->get();
             foreach ($transactions as $tx) {
-                if (! $tx->factory_id) {
+                if ($shipment->destination_factory_id) {
                     $tx->factory_id = $shipment->destination_factory_id;
                     $tx->save();
                 }
@@ -1202,9 +1251,6 @@ final class TransferHubService
 
         Transaction::query()
             ->whereIn('id', $txIds)
-            ->where(function ($q) {
-                $q->whereNull('factory_id')->orWhere('factory_id', 0);
-            })
             ->update(['factory_id' => $destinationFactoryId]);
     }
 

@@ -67,7 +67,7 @@ final class UpdateTransaction
         $this->writeGuard->assertPersonnelOnRequestRoute($request);
 
         $scope = (string) $request->input('edit_scope', 'single');
-        $payload = $this->writeGuard->transactionUpdatePayloadFromRequest($request);
+        $payload = $this->writeGuard->transactionUpdatePayloadFromRequest($request, $transaction);
         $hospital = Hospital::query()
             ->select('id', 'collection_schedule_strict')
             ->findOrFail((int) $request->hospital_id);

@@ -15,11 +15,13 @@ use App\Models\TransferShipment;
 use App\Models\User;
 use App\Services\TransactionUnifiedQueryService;
 use App\Services\Transfer\TransferHubService;
+use App\Services\Transfer\TransferScheduleGuard;
 use App\Support\FactoryRouteScope;
 use App\Support\PerPage;
 use App\Support\TabSelection;
 use App\Support\ThaiDate;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -30,6 +32,7 @@ final class TransferHubController extends Controller
     public function __construct(
         private readonly TransferHubService $hub,
         private readonly TransactionUnifiedQueryService $unifiedQuery,
+        private readonly TransferScheduleGuard $schedule,
     ) {}
 
     public function yardQueue(Request $request): View
@@ -265,6 +268,18 @@ final class TransferHubController extends Controller
      * เลือกโรงกำจัดปลายทางก่อน แล้วคนขับ/หัวรถ/พ่วงจะถูกกรองตามสายงานในภูมิภาคของปลายทาง
      * ศูนย์พักไม่ต้องเลือก — ดึงจากรายการที่รอส่งต่อซึ่งรับเข้าศูนย์พักไว้แล้วตั้งแต่ตอนเก็บขน
      */
+    /** คนขับและรถที่ไม่ว่างในวันที่ส่งต่อ (เที่ยวที่ยังไม่ยกเลิก + รายการเก็บขน) */
+    public function schedule(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Transaction::class);
+        $data = $request->validate([
+            'date' => ['required', 'date'],
+            'except' => ['nullable', 'integer'],
+        ]);
+
+        return response()->json($this->schedule->occupied($data['date'], isset($data['except']) ? (int) $data['except'] : null));
+    }
+
     public function createShipmentForm(Request $request): View
     {
         $this->authorize('viewAny', Transaction::class);

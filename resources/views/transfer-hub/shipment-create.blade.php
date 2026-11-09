@@ -57,6 +57,8 @@
                   drivers: @js($driverItems),
                   heads: @js($headItems),
                   trailers: @js($trailerItems),
+                  scheduleUrl: @js(route('transfer-hub.schedule')),
+                  initialDate: @js(old('shipment_date', now()->toDateString())),
               })">
             @csrf
 
@@ -114,7 +116,7 @@
                                         <div class="crew-suggestions"></div>
                                     </div>
                                 </div>
-                                <p class="{{ $fh }}">แสดงเฉพาะพนักงานขับรถ (501) ที่ผูกสายงานในภูมิภาคของโรงกำจัดปลายทาง — พิมพ์ค้นหาชื่อได้</p>
+                                <p class="{{ $fh }}">แสดงเฉพาะพนักงานขับรถ (501) ที่ผูกสายงานในภูมิภาคของโรงกำจัดปลายทาง และว่างในวันที่ส่งต่อ — พิมพ์ค้นหาชื่อได้</p>
                                 @error('driver_id')
                                     <p class="{{ $fe }}">{{ $message }}</p>
                                 @enderror
@@ -142,7 +144,7 @@
                                         <div class="crew-suggestions"></div>
                                     </div>
                                 </div>
-                                <p class="{{ $fh }}">ต้องเลือกทั้งหัวรถและพ่วง — แสดงเฉพาะรถที่ผูกสายงานในภูมิภาคของปลายทาง พิมพ์ค้นหาทะเบียนได้</p>
+                                <p class="{{ $fh }}">ต้องเลือกทั้งหัวรถและพ่วงที่ว่างในวันที่ส่งต่อ — แสดงเฉพาะรถที่ผูกสายงานในภูมิภาคของปลายทาง พิมพ์ค้นหาทะเบียนได้</p>
                                 @error('head_car_id')
                                     <p class="{{ $fe }}">{{ $message }}</p>
                                 @enderror

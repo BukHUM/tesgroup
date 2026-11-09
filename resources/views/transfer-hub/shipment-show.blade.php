@@ -99,6 +99,9 @@
                   drivers: @js($driverItems),
                   heads: @js($headItems),
                   trailers: @js($trailerItems),
+                  scheduleUrl: @js(route('transfer-hub.schedule')),
+                  exceptId: {{ (int) $shipment->id }},
+                  initialDate: @js(optional($shipment->shipment_date)->toDateString() ?: now()->toDateString()),
               })"
               @endif>
             @csrf

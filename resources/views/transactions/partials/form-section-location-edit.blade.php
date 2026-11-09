@@ -38,6 +38,8 @@
         @enderror
     </x-transaction-form-field>
 
+    <div>
+    <div id="destination_factory_block">
     <x-transaction-form-field label="โรงกำจัดมูลฝอย" icon="fa-industry" :required="true" for="factory_search">
         <div class="relative">
             <input type="text" id="factory_search" name="factory_search"
@@ -59,13 +61,15 @@
         <p id="factory_route_hint" class="{{ $fh }} mt-1.5 hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
             <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกโรงพยาบาลก่อน
         </p>
-        <p id="factory_all_hint" class="{{ $fh }} mt-1.5 hidden rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sky-950">
-            <i class="fas fa-info-circle mr-1"></i>โหมดพักศูนย์ขนถ่าย — เลือกโรงกำจัดปลายทางได้ทุกแห่ง ไม่จำกัดสายงาน/ภูมิภาค (เว้นว่างไว้ก่อนได้ ระบุตอนสร้างเที่ยวส่งต่อ)
-        </p>
         @error('factory_id')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror
     </x-transaction-form-field>
+    </div>
+    <p id="destination_factory_deferred" class="mt-7 hidden rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+        <i class="fas fa-info-circle mr-1"></i>โหมดพักศูนย์ขนถ่ายไม่ได้เลือกโรงกำจัดปลายทางตรงนี้ — ระบุตอนสร้างรายการส่งต่อ
+    </p>
+    </div>
 </div>
 
 <div id="hospital_workflow_block" class="mt-6 hidden space-y-6">

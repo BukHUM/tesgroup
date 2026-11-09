@@ -9,6 +9,7 @@ use App\Models\Factory;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Transaction;
+use App\Models\TransferLoad;
 use App\Models\User;
 use App\Support\SchemaCache;
 use Carbon\Carbon;
@@ -72,7 +73,8 @@ final class TransactionWriteGuard
             $payload['transfer_factory_id'] = $mode === 'via_transfer' && $request->filled('transfer_factory_id')
                 ? (int) $request->transfer_factory_id
                 : null;
-            if ($mode === 'via_transfer' && ! $request->filled('factory_id')) {
+            // โหมดพักศูนย์ไม่ได้เลือกโรงกำจัดปลายทางตอนเก็บขน — ปลายทางมาจากเที่ยวส่งต่อเท่านั้น
+            if ($mode === 'via_transfer') {
                 $payload['factory_id'] = null;
             }
         }
@@ -89,7 +91,7 @@ final class TransactionWriteGuard
     /**
      * @return array<string, mixed>
      */
-    public function transactionUpdatePayloadFromRequest(Request $request): array
+    public function transactionUpdatePayloadFromRequest(Request $request, ?Transaction $existing = null): array
     {
         $payload = array_merge($this->transactionPayloadFromRequest($request), [
             'doc_date' => $request->doc_date,
@@ -105,7 +107,31 @@ final class TransactionWriteGuard
 
         unset($payload['ref_no'], $payload['created_by']);
 
+        // รายการที่เที่ยวส่งต่อกำหนดปลายทางแล้ว ไม่ให้หน้าแก้รายการเก็บขนเขียนทับหรือล้าง
+        if (($payload['delivery_mode'] ?? null) === 'via_transfer') {
+            if ($existing !== null && $this->destinationOwnedByShipment($existing)) {
+                unset($payload['factory_id']);
+            } else {
+                $payload['factory_id'] = null;
+            }
+        }
+
         return $payload;
+    }
+
+    /** เที่ยวส่งต่อที่ยังไม่ยกเลิกเป็นเจ้าของโรงกำจัดปลายทางของรายการนี้ */
+    private function destinationOwnedByShipment(Transaction $transaction): bool
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            return false;
+        }
+
+        return TransferLoad::query()
+            ->where('transaction_id', $transaction->id)
+            ->where('inactive', 0)
+            ->whereNotNull('transfer_shipment_id')
+            ->whereHas('shipment', fn ($query) => $query->where('inactive', 0)->where('status', '!=', 'cancelled'))
+            ->exists();
     }
 
     /**

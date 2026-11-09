@@ -278,6 +278,7 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('transfer-hub')->name('transfer-hub.')->group(function () {
             Route::get('/yard', [TransferHubController::class, 'yardQueue'])->name('yard');
             Route::get('/shipments', [TransferHubController::class, 'shipments'])->name('shipments');
+            Route::get('/schedule', [TransferHubController::class, 'schedule'])->name('schedule');
             Route::get('/shipments/create', [TransferHubController::class, 'createShipmentForm'])->name('shipments.create');
             Route::post('/shipments/create', [TransferHubController::class, 'storeShipmentWithItems'])->name('shipments.create.store');
             Route::get('/shipments/{shipment}', [TransferHubController::class, 'showShipment'])->whereNumber('shipment')->name('shipments.show');

@@ -187,7 +187,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const hospitalHint = document.getElementById('hospital_route_hint');
     const factorySearch = document.getElementById('factory_search');
     const factoryHint = document.getElementById('factory_route_hint');
-    const factoryAllHint = document.getElementById('factory_all_hint');
+    const destinationFactoryBlock = document.getElementById('destination_factory_block');
+    const destinationFactoryDeferred = document.getElementById('destination_factory_deferred');
     const factoryHidden = document.getElementById('factory_id');
     const transferFactorySearch = document.getElementById('transfer_factory_search');
     const transferFactoryHint = document.getElementById('transfer_factory_route_hint');
@@ -1073,7 +1074,7 @@ document.addEventListener('DOMContentLoaded', function() {
             addIssue('โรงพยาบาล', 'กรุณาเลือกโรงพยาบาลในสายงานที่เลือก', 'hospital_search');
         }
 
-        if (!factoryHidden || !String(factoryHidden.value || '').trim()) {
+        if (!isViaTransferMode() && (!factoryHidden || !String(factoryHidden.value || '').trim())) {
             addIssue('โรงกำจัดมูลฝอย', 'กรุณาเลือกโรงกำจัดที่อนุญาตสำหรับโรงพยาบาลและสายงานนี้', 'factory_search');
         }
 
@@ -1307,7 +1308,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         if (hospitalHint) hospitalHint.classList.toggle('hidden', hasRoute || TX_HOSPITAL_LOCKED);
         if (factoryHint) factoryHint.classList.toggle('hidden', hasHospital || viaTransferMode);
-        if (factoryAllHint) factoryAllHint.classList.toggle('hidden', !viaTransferMode);
+        syncDeferredDestination();
         if (transferFactoryHint) transferFactoryHint.classList.toggle('hidden', hasHospital);
         if (personnelHint) personnelHint.classList.toggle('hidden', hasRoute);
         if (driverSearch) driverSearch.disabled = !hasRoute;
@@ -1950,6 +1951,21 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function isViaTransferMode() {
         return !!deliveryModeSelect && deliveryModeSelect.value === 'via_transfer';
+    }
+
+    /** โหมดพักศูนย์ไม่ให้เลือกโรงกำจัดปลายทางในหน้านี้ และไม่ส่งค่าเดิมไปกับฟอร์ม */
+    function syncDeferredDestination() {
+        const via = isViaTransferMode();
+        if (destinationFactoryBlock) destinationFactoryBlock.classList.toggle('hidden', via);
+        if (destinationFactoryDeferred) destinationFactoryDeferred.classList.toggle('hidden', !via);
+        if (!factoryHidden) return;
+        if (via) {
+            factoryHidden.removeAttribute('required');
+            factoryHidden.value = '';
+            if (factorySearch) factorySearch.value = '';
+        } else {
+            factoryHidden.setAttribute('required', 'required');
+        }
     }
 
     /**

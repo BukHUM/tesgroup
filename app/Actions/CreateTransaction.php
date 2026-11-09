@@ -188,7 +188,7 @@ final class CreateTransaction
                 $this->seriesService->createMetadata(
                     $seriesId,
                     (int) $request->hospital_id,
-                    (int) $request->factory_id,
+                    (string) $request->input('delivery_mode') === 'via_transfer' ? null : (int) $request->factory_id,
                     (int) $request->route_parent_zone_id,
                     $repeatFrequency,
                     $flexSchedule,

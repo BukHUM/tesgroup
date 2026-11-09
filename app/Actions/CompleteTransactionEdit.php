@@ -40,7 +40,7 @@ final class CompleteTransactionEdit
         $beforeState = $this->history->captureState($transaction);
 
         $transaction->update(array_merge(
-            $this->writeGuard->transactionUpdatePayloadFromRequest($request),
+            $this->writeGuard->transactionUpdatePayloadFromRequest($request, $transaction),
             [
                 'edit_by' => auth()->id(),
                 'update_by' => auth()->id(),

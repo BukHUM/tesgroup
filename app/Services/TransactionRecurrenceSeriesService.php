@@ -24,7 +24,7 @@ class TransactionRecurrenceSeriesService
     public function createMetadata(
         string $seriesId,
         int $hospitalId,
-        int $factoryId,
+        ?int $factoryId,
         ?int $routeParentZoneId,
         string $frequency,
         ?array $schedule,

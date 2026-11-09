@@ -7,11 +7,16 @@
  *
  *   import shipmentCrewForm from './components/shipment-crew-form'
  *   Alpine.data('shipmentCrewForm', shipmentCrewForm)
+ *
+ * scheduleUrl + exceptId: โหลดคนขับ/รถที่ไม่ว่างในวันที่ส่งต่อ แล้วกันไม่ให้เลือก
+ * initialDate: ใช้เมื่อหน้าแก้ไขล็อกวันที่ไว้ (ไม่มีช่อง shipment_date)
  */
-export default ({ destRoutes = {}, destRegions = {}, drivers = [], heads = [], trailers = [] } = {}) => ({
+export default ({ destRoutes = {}, destRegions = {}, drivers = [], heads = [], trailers = [], scheduleUrl = '', exceptId = null, initialDate = '' } = {}) => ({
     destId: '',
     regionLabel: '—',
     searches: [],
+    busyDriverIds: [],
+    busyCarIds: [],
 
     init() {
         this.destId = this.$refs.destination?.value ?? ''
@@ -21,6 +26,27 @@ export default ({ destRoutes = {}, destRegions = {}, drivers = [], heads = [], t
             this.setupSearch('trailer', trailers),
         ].filter(Boolean)
         this.applyFilter()
+        const dateInput = document.getElementById('shipment_date')
+        dateInput?.addEventListener('change', () => this.refreshSchedule())
+        this.refreshSchedule()
+    },
+
+    async refreshSchedule() {
+        const date = document.getElementById('shipment_date')?.value || initialDate
+        if (!scheduleUrl || !date) return
+        const url = new URL(scheduleUrl, window.location.origin)
+        url.searchParams.set('date', date)
+        if (exceptId) url.searchParams.set('except', String(exceptId))
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            if (!response.ok) return
+            const data = await response.json()
+            this.busyDriverIds = (data.driver_ids || []).map(String)
+            this.busyCarIds = (data.car_ids || []).map(String)
+            this.searches.forEach((search) => search.applyBusy())
+        } catch (_) {
+            // เซิร์ฟเวอร์ยังตรวจซ้ำตอนบันทึก ถ้ารายการไม่ว่างโหลดไม่ได้จึงไม่ล็อกฟอร์ม
+        }
     },
 
     /** เรียกเมื่อเปลี่ยนปลายทาง */
@@ -37,6 +63,7 @@ export default ({ destRoutes = {}, destRegions = {}, drivers = [], heads = [], t
     },
 
     setupSearch(key, items) {
+        const component = this
         const wrap = this.$root.querySelector(`[data-crew-select="${key}"]`)
         if (!wrap) return null
         const input = wrap.querySelector('input[type="text"]')
@@ -51,6 +78,11 @@ export default ({ destRoutes = {}, destRegions = {}, drivers = [], heads = [], t
             if (allowed === null) return true
             if (allowed === undefined) return false
             return (item.route_ids || []).some((id) => allowed.includes(Number(id)))
+        }
+
+        const isBusy = (item) => {
+            const ids = key === 'driver' ? component.busyDriverIds : component.busyCarIds
+            return ids.includes(String(item.id))
         }
 
         const close = () => dropdown.classList.add('hidden')
@@ -75,17 +107,23 @@ export default ({ destRoutes = {}, destRegions = {}, drivers = [], heads = [], t
                     header.textContent = item.group
                     list.appendChild(header)
                 }
+                const busy = isBusy(item)
                 const btn = document.createElement('button')
                 btn.type = 'button'
-                btn.className = 'block w-full px-3 py-2 text-left text-sm text-gray-800 transition-colors hover:bg-primary-50'
-                    + (String(item.id) === hidden.value ? ' bg-primary-50 font-medium' : '')
-                btn.textContent = item.label
-                btn.addEventListener('click', () => {
-                    hidden.value = item.id
-                    selectedLabel = item.label
-                    input.value = item.label
-                    close()
-                })
+                btn.disabled = busy
+                btn.className = 'block w-full px-3 py-2 text-left text-sm transition-colors '
+                    + (busy
+                        ? 'cursor-not-allowed text-gray-400'
+                        : 'text-gray-800 hover:bg-primary-50' + (String(item.id) === hidden.value ? ' bg-primary-50 font-medium' : ''))
+                btn.textContent = busy ? `${item.label} — มีคิววันนี้แล้ว` : item.label
+                if (!busy) {
+                    btn.addEventListener('click', () => {
+                        hidden.value = item.id
+                        selectedLabel = item.label
+                        input.value = item.label
+                        close()
+                    })
+                }
                 list.appendChild(btn)
             })
         }
@@ -142,6 +180,15 @@ export default ({ destRoutes = {}, destRegions = {}, drivers = [], heads = [], t
             if (!wrap.contains(event.target)) close()
         })
 
-        return { setAllowed }
+        const applyBusy = () => {
+            if (hidden.value && isBusy({ id: hidden.value })) {
+                hidden.value = ''
+                selectedLabel = ''
+                input.value = ''
+            }
+            if (!dropdown.classList.contains('hidden')) render()
+        }
+
+        return { setAllowed, applyBusy }
     },
 })
