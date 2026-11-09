@@ -101,8 +101,9 @@
         ])
         <p id="hospital_times_source_hint" class="{{ $fh }} mt-2 hidden text-emerald-800"></p>
     </div>
+</div>
 
-    <div id="recurrence_block" class="rounded-lg border border-gray-100 bg-gray-50/50 p-4">
+<div id="recurrence_block" class="mt-6 rounded-lg border border-gray-100 bg-gray-50/50 p-4">
         <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
             <input type="checkbox" id="repeat_enabled" name="repeat_enabled" value="1"
                    class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
@@ -162,5 +163,4 @@
         @error('repeat_batch')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror
-    </div>
 </div>

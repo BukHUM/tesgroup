@@ -2095,6 +2095,14 @@ final class TransferHubFlowTest extends TestCase
         $create->assertOk();
         $create->assertSee('destination_factory_deferred', false);
         $create->assertSee('ไม่ได้เลือกโรงกำจัดปลายทางตรงนี้', false);
+        $create->assertSee('สร้างรายการซ้ำล่วงหน้า', false);
+        $dom = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($create->getContent());
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(0, $xpath->query('//*[@id="hospital_workflow_block"]//*[@id="recurrence_block"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@id="recurrence_block"]')->length);
 
         $shipment = $this->actingAs($user)->get(route('transfer-hub.shipments.create'));
         $shipment->assertOk();
