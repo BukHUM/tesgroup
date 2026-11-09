@@ -106,7 +106,7 @@
                                 </div>
                             @endif
                             <div class="text-sm text-gray-900">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุโรงพยาบาล' }}</div>
-                            <div class="text-sm text-gray-500">{{ $transaction->factory->full_name ?? 'ไม่ระบุโรงงาน' }}</div>
+                            <div class="text-sm text-gray-500">{{ $transaction->factory?->full_name ?: 'ไม่ระบุโรงงาน' }}</div>
                         </td>
                     @endunless
                     <td class="px-6 py-4">

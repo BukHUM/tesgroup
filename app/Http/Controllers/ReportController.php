@@ -628,7 +628,7 @@ class ReportController extends Controller
                             $transaction->display_ref_no,
                             $transaction->doc_date->format('d/m/Y'),
                             $transaction->hospital->hospital_name ?? 'ไม่ระบุ',
-                            $transaction->factory->full_name ?? 'ไม่ระบุ',
+                            $transaction->factory?->full_name ?? 'ไม่ระบุ',
                             $transaction->wasteType->waste_name ?? 'ไม่ระบุ',
                             $transaction->driver->full_name ?? 'ไม่ระบุ',
                             $transaction->car->car_no ?? 'ไม่ระบุ',

@@ -1927,6 +1927,69 @@ final class TransferHubFlowTest extends TestCase
         $this->assertSame((int) $driverA->id, (int) TransferShipment::query()->findOrFail($shipmentId)->driver_id);
     }
 
+    public function test_via_transfer_store_without_destination_does_not_crash(): void
+    {
+        if (! SchemaCache::hasColumn('tb_transaction', 'delivery_mode')) {
+            $this->markTestSkipped('delivery_mode column missing');
+        }
+
+        $suffix = Str::random(4);
+        $region = ParentZone::query()->create([
+            'inactive' => 0,
+            'parent_id' => null,
+            'parent_zone_name' => 'ภาคทดสอบ '.$suffix,
+        ]);
+        $route = ParentZone::query()->create([
+            'inactive' => 0,
+            'parent_id' => $region->id,
+            'parent_zone_name' => 'สายทดสอบ '.$suffix,
+        ]);
+        $officer = $this->makeRouteUser('store_via', $route);
+        $hospital = Hospital::query()->create([
+            'inactive' => 0,
+            'hospital_name' => 'รพ.ทดสอบบันทึก '.$suffix,
+            'parent_zone_id' => $route->id,
+        ]);
+        $hub = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ศูนย์พัก '.$suffix,
+            'full_name' => 'ศูนย์พัก '.$suffix,
+            'parent_zone_id' => $route->id,
+            'can_receive_transfer' => true,
+            'can_dispose' => true,
+        ]);
+        $wasteType = WasteType::query()->create([
+            'inactive' => 0,
+            'waste_name' => 'ขยะทดสอบ '.$suffix,
+        ]);
+
+        $response = $this->actingAs($officer)->post(route('transactions.store'), [
+            'doc_date' => now()->toDateString(),
+            'route_parent_zone_id' => $route->id,
+            'hospital_id' => $hospital->id,
+            'delivery_mode' => 'via_transfer',
+            'transfer_factory_id' => $hub->id,
+            'driver_id' => $officer->id,
+            'waste_type_id' => $wasteType->id,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'trip_no' => 1,
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertRedirect();
+
+        $tx = Transaction::query()->where('hospital_id', $hospital->id)->first();
+        $this->assertNotNull($tx);
+        $this->assertNull($tx->factory_id);
+        $this->assertSame((int) $hub->id, (int) $tx->transfer_factory_id);
+
+        $this->actingAs($officer)
+            ->get(route('transactions.show', $tx))
+            ->assertOk()
+            ->assertSee('ยังไม่ระบุ — ระบุตอนสร้างรายการส่งต่อ', false);
+    }
+
     public function test_via_transfer_create_ignores_destination_and_shipment_overwrites_it(): void
     {
         if (! SchemaCache::hasTable('tb_transfer_load')) {

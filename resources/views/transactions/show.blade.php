@@ -54,7 +54,15 @@
                         <p class="font-medium">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุ' }}</p>
                     </x-transaction-show-field>
                     <x-transaction-show-field label="โรงกำจัดมูลฝอย" icon="fa-industry">
-                        <p class="font-medium">{{ $transaction->factory->full_name ?? 'ไม่ระบุ' }}</p>
+                        <p class="font-medium">
+                            @if ($transaction->factory)
+                                {{ $transaction->factory->full_name ?: 'ไม่ระบุ' }}
+                            @elseif ($transaction->isViaTransfer())
+                                ยังไม่ระบุ — ระบุตอนสร้างรายการส่งต่อ
+                            @else
+                                ไม่ระบุ
+                            @endif
+                        </p>
                     </x-transaction-show-field>
                     <x-transaction-show-field label="ทะเบียนรถ" icon="fa-truck">
                         <p>{{ ($transaction->car && ! $transaction->car->isSentinel()) ? $transaction->car->car_no : 'ไม่ระบุ' }}</p>

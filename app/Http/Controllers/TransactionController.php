@@ -308,23 +308,29 @@ class TransactionController extends Controller
         $occurrences = $result['occurrences'];
 
         $transaction = $created[0];
-        $factory = Factory::find($transaction->factory_id);
+        $factoryName = $transaction->factory_id
+            ? Factory::query()->whereKey($transaction->factory_id)->value('full_name')
+            : null;
+        $factoryName = is_string($factoryName) && $factoryName !== '' ? $factoryName : null;
         $count = count($created);
         $message = $count > 1
             ? "สร้างรายการล่วงหน้า {$count} รายการ (ชุดเดียวกัน) เรียบร้อยแล้ว"
             : 'เพิ่มรายการเรียบร้อยแล้ว';
+        $detail = $count > 1
+            ? "สร้าง {$count} รายการจาก {$hospital->hospital_name} ถึง ".Carbon::parse($occurrences[array_key_last($occurrences)]['doc_date'])->format('d/m/Y')
+            : ($factoryName !== null
+                ? "รายการขนส่ง #{$transaction->ref_no} จาก {$hospital->hospital_name} ไป {$factoryName}"
+                : "รายการขนส่ง #{$transaction->ref_no} จาก {$hospital->hospital_name} (พักศูนย์ขนถ่าย ยังไม่ระบุโรงกำจัดปลายทาง)");
 
         app(NotificationDispatcherService::class)->dispatch(
             'transaction_created',
             $count > 1 ? 'สร้างรายการล่วงหน้าหลายรอบ' : 'รายการใหม่ถูกสร้าง',
-            $count > 1
-                ? "สร้าง {$count} รายการจาก {$hospital->hospital_name} ถึง ".Carbon::parse($occurrences[array_key_last($occurrences)]['doc_date'])->format('d/m/Y')
-                : "รายการขนส่ง #{$transaction->ref_no} จาก {$hospital->hospital_name} ไป {$factory->full_name}",
+            $detail,
             [
                 'transaction_id' => $transaction->id,
                 'ref_no' => $transaction->ref_no,
                 'hospital_name' => $hospital->hospital_name,
-                'factory_name' => $factory->full_name,
+                'factory_name' => $factoryName ?? '',
                 'batch_count' => $count,
                 'recurrence_series_id' => $seriesId,
             ],
