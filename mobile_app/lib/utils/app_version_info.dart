@@ -16,9 +16,9 @@ class AppVersionInfo {
 
   /// Keep in sync with `pubspec.yaml` `version:` when PackageInfo omits build.
   static const String pubspecVersion = '1.0.2';
-  static const String pubspecBuild = '5';
+  static const String pubspecBuild = '6';
 
-  /// Play Console / pubspec: `1.0.2+5` → `1.0.2 (5)`.
+  /// Play Console / pubspec: `1.0.2+6` → `1.0.2 (6)`.
   String get displayLabel => formatDisplayLabel(version, buildNumber);
 
   static String formatDisplayLabel(String version, [String buildNumber = '']) {

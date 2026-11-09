@@ -2,7 +2,7 @@ name: flutterapp
 description: T.E.S. mobile application (upgraded SDK).
 publish_to: 'none'
 
-version: 1.0.2+5
+version: 1.0.2+6
 
 environment:
   sdk: ^3.9.0
