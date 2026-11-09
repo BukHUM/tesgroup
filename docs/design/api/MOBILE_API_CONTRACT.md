@@ -68,12 +68,26 @@
 
 | Method | Path | Auth | หมายเหตุ |
 |--------|------|------|----------|
-| `GET` | `/api/mobile/transfer-hub/yard-queue` | Sanctum | คิวตกค้างหน้าลาน + loads รอรวมเที่ยว (+ hubs/cars) |
-| `POST` | `/api/mobile/transfer-hub/receive` | Sanctum | จบขาเก็บที่ศูนย์ (`hub_received_at`) — ไม่ตั้ง `completed_at` |
-| `POST` | `/api/mobile/transfer-hub/loads` | Sanctum | ถ่ายขึ้นทบ. (`loaded_onto_car_id`, `weight_kg`, optional `photo`) |
+| `GET` | `/api/mobile/transfer-hub/yard-queue` | Sanctum | คิวตกค้างหน้าลาน (`yard`) + loads รอรวมเที่ยว (`unassigned_loads`) — กรองตามสายงานที่ผู้ใช้ดูแล (Admin เห็นทุกสาย) + hubs/cars |
+| `POST` | `/api/mobile/transfer-hub/receive` | Sanctum | จบขาเก็บที่ศูนย์ (`hub_received_at`) — ไม่ตั้ง `completed_at` — นอกสายงาน → 422 |
+| `POST` | `/api/mobile/transfer-hub/loads` | Sanctum | ถ่ายขึ้นทบ. (`loaded_onto_car_id`, `weight_kg`, optional `photo`) — นอกสายงาน → 422 |
 | `GET` | `/api/mobile/transfer-hub/shipments` | Sanctum | รายการเที่ยวส่งต่อ |
-| `POST` | `/api/mobile/transfer-hub/shipments` | Sanctum | สร้างเที่ยวจาก `load_ids` |
-| `PATCH`/`POST` | `/api/mobile/transfer-hub/shipments/{id}` | Sanctum | `action`: `save` \| `depart` \| `arrive` \| `complete` (+ NON หัว/พ่วง) |
+| `POST` | `/api/mobile/transfer-hub/shipments` | Sanctum | สร้างเที่ยวจาก `load_ids` — คนขับ/หัว/พ่วงต้องผูกสายงานในภูมิภาคของปลายทาง มิฉะนั้น → 422 |
+| `PATCH`/`POST` | `/api/mobile/transfer-hub/shipments/{id}` | Sanctum | `action`: `save` \| `depart` \| `arrive` \| `complete` (+ NON หัว/พ่วง) — ถ้าส่งปลายทาง/คนขับ/หัว/พ่วง ต้องผ่านกฎภูมิภาคเดียวกับการสร้าง → 422 |
+
+**ประเภทรถ (`vehicle_kind`)** ค่าที่ส่งมาใน `cars[]` และ `unassigned_loads[]`:
+
+| ค่า `vehicle_kind` | `vehicle_kind_label` (ภาษาไทย) |
+|---|---|
+| `pickup` | กระบะ |
+| `truck_4w` | บรรทุก 4 ล้อ |
+| `truck_6w` | บรรทุก 6 ล้อ |
+| `head_10w` | สิบล้อ |
+| `head` | หัวพ่วง |
+| `trailer` | ตัวพ่วง |
+| `truck` | รถทั่วไป |
+
+แอปต้องแสดง `vehicle_kind_label` (ไม่แสดง `vehicle_kind` ดิบ) — ถ้าเป็น `null` ให้แสดงเฉพาะทะเบียน
 
 Remote config menus: `menu_transfer_hub`, `menu_transfer_haul`
 ลิสต์เก็บเปิดงานคนขับ: exclude TX ที่ `hub_received_at` แล้ว (`MobileOpenTransactionListQuery`)

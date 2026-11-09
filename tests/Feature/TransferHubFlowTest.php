@@ -1738,6 +1738,230 @@ final class TransferHubFlowTest extends TestCase
     /**
      * @return array{0: User, 1: Transaction, 2: Factory}
      */
+    public function test_mobile_yard_queue_and_loads_show_only_officer_work_routes(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+        $this->withoutMiddleware([EnsureMobileMaintenanceMode::class, EnsureMobileMenuAccess::class]);
+
+        [, $routeA, $routeB] = $this->scopeRoutes();
+        $service = app(TransferHubService::class);
+
+        [$seed, $txIn] = $this->seedViaTransferTransaction(manifestKg: 40.0);
+        $service->receiveAtHub($txIn, (int) $seed->id);
+        $txIn->route_parent_zone_id = $routeA->id;
+        $txIn->save();
+
+        [, $txOut, $hub] = $this->seedViaTransferTransaction(manifestKg: 25.0);
+        $service->receiveAtHub($txOut, (int) $seed->id, (int) $hub->id);
+        $txOut->route_parent_zone_id = $routeB->id;
+        $txOut->save();
+
+        $head = $this->ensureCar('HD-Y-'.Str::random(3), VehicleKind::Head10w);
+        $loadIn = $service->createLoad($txIn->fresh(), (int) $head->id, 20.0, (int) $seed->id);
+        $loadOut = $service->createLoad($txOut->fresh(), (int) $head->id, 10.0, (int) $seed->id);
+        $this->assertTrue($loadIn['ok'] && $loadOut['ok']);
+
+        $queue = fn (User $user) => $this->actingAs($user, 'sanctum')
+            ->getJson('/api/mobile/transfer-hub/yard-queue')
+            ->assertOk()
+            ->json('data');
+
+        // เจ้าหน้าที่สายงาน A เห็นเฉพาะรายการสายงานตัวเอง
+        $officerQueue = $queue($this->makeRouteUser('mb_officer', $routeA));
+        $this->assertContains($txIn->id, array_column($officerQueue['yard'], 'transaction_id'));
+        $this->assertNotContains($txOut->id, array_column($officerQueue['yard'], 'transaction_id'));
+        $this->assertContains($loadIn['load']->id, array_column($officerQueue['unassigned_loads'], 'load_id'));
+        $this->assertNotContains($loadOut['load']->id, array_column($officerQueue['unassigned_loads'], 'load_id'));
+
+        // Super Admin ยังเห็นทุกสาย
+        $adminQueue = $queue($this->makeRouteUser('mb_admin', $routeA, admin: true));
+        $this->assertContains($txIn->id, array_column($adminQueue['yard'], 'transaction_id'));
+        $this->assertContains($txOut->id, array_column($adminQueue['yard'], 'transaction_id'));
+    }
+
+    public function test_mobile_receive_and_load_are_blocked_outside_officer_work_route(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+        $this->withoutMiddleware([EnsureMobileMaintenanceMode::class, EnsureMobileMenuAccess::class]);
+
+        [, $routeA, $routeB] = $this->scopeRoutes();
+        $service = app(TransferHubService::class);
+        $officer = $this->makeRouteUser('mb_officer2', $routeA);
+        $head = $this->ensureCar('HD-R-'.Str::random(3), VehicleKind::Head10w);
+
+        // รับเข้าศูนย์พักนอกสายงาน → ปฏิเสธ และยังไม่ถูกบันทึก
+        [$seed, $txOut] = $this->seedViaTransferTransaction(manifestKg: 25.0);
+        $txOut->route_parent_zone_id = $routeB->id;
+        $txOut->save();
+        $this->actingAs($officer, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/receive', ['transaction_id' => $txOut->id])
+            ->assertStatus(422)
+            ->assertJsonPath('fnsuccess', 'false');
+        $this->assertNull($txOut->fresh()->hub_received_at);
+
+        // ถ่ายขึ้นรถของรายการนอกสายงาน → ปฏิเสธ และไม่มี load
+        $service->receiveAtHub($txOut->fresh(), (int) $seed->id);
+        $this->actingAs($officer, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/loads', [
+                'transaction_id' => $txOut->id,
+                'loaded_onto_car_id' => $head->id,
+                'weight_kg' => 10,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('fnsuccess', 'false');
+        $this->assertSame(0, TransferLoad::query()->where('transaction_id', $txOut->id)->count());
+
+        // รายการในสายงานของตัวเอง → ทำได้ตามปกติ
+        [, $txIn] = $this->seedViaTransferTransaction(manifestKg: 25.0);
+        $txIn->route_parent_zone_id = $routeA->id;
+        $txIn->save();
+        $this->actingAs($officer, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/receive', ['transaction_id' => $txIn->id])
+            ->assertOk()
+            ->assertJsonPath('fnsuccess', 'true');
+        $this->actingAs($officer, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/loads', [
+                'transaction_id' => $txIn->id,
+                'loaded_onto_car_id' => $head->id,
+                'weight_kg' => 10,
+            ])
+            ->assertOk();
+    }
+
+    public function test_mobile_yard_queue_sends_thai_vehicle_kind_labels(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+        $this->withoutMiddleware([EnsureMobileMaintenanceMode::class, EnsureMobileMenuAccess::class]);
+
+        [$seed, $tx] = $this->seedViaTransferTransaction(manifestKg: 40.0);
+        $service = app(TransferHubService::class);
+        $service->receiveAtHub($tx, (int) $seed->id);
+        $head = $this->ensureCar('HD-L-'.Str::random(3), VehicleKind::Head10w);
+        $this->assertTrue($service->createLoad($tx->fresh(), (int) $head->id, 20.0, (int) $seed->id)['ok']);
+
+        $queue = $this->actingAs($seed, 'sanctum')
+            ->getJson('/api/mobile/transfer-hub/yard-queue')
+            ->assertOk()
+            ->json('data');
+
+        $car = collect($queue['cars'])->firstWhere('car_no', $head->car_no);
+        $this->assertSame('head_10w', $car['vehicle_kind']);
+        $this->assertSame('สิบล้อ', $car['vehicle_kind_label']);
+
+        $load = collect($queue['unassigned_loads'])->firstWhere('car_no', $head->car_no);
+        $this->assertSame('สิบล้อ', $load['vehicle_kind_label']);
+    }
+
+    public function test_mobile_shipment_rejects_crew_outside_destination_region(): void
+    {
+        if (! SchemaCache::hasTable('tb_transfer_load')) {
+            $this->markTestSkipped('transfer hub tables not migrated');
+        }
+        $this->withoutMiddleware([EnsureMobileMaintenanceMode::class, EnsureMobileMenuAccess::class]);
+
+        [$regionA, $routeA, $routeB] = $this->scopeRoutes();
+        $service = app(TransferHubService::class);
+
+        [$seed, $tx, $hub] = $this->seedViaTransferTransaction(manifestKg: 40.0);
+        $service->receiveAtHub($tx, (int) $seed->id);
+        $tx->route_parent_zone_id = $routeA->id;
+        $tx->save();
+
+        $officer = $this->makeRouteUser('mb_officer3', $routeA);
+        $driverA = $this->makeRouteUser('mb_driver_a', $routeA);
+        $driverB = $this->makeRouteUser('mb_driver_b', $routeB);
+
+        $trailer = $this->ensureCar('TR-M-'.Str::random(3), VehicleKind::Trailer);
+        $trailer->parentZones()->attach($routeA->id);
+        $head = $this->ensureCar('HD-M-'.Str::random(3), VehicleKind::Head10w);
+        $head->parentZones()->attach($routeA->id);
+
+        $dest = Factory::query()->create([
+            'inactive' => 0,
+            'shot_name' => 'ปลายทางมือถือ '.Str::random(3),
+            'full_name' => 'ปลายทางมือถือ '.Str::random(3),
+            'can_dispose' => true,
+            'parent_zone_id' => $regionA->id,
+        ]);
+
+        $load = $service->createLoad($tx->fresh(), (int) $trailer->id, 40.0, (int) $officer->id);
+        $this->assertTrue($load['ok'], $load['message']);
+
+        $payload = fn (int $driverId) => [
+            'transfer_factory_id' => $hub->id,
+            'destination_factory_id' => $dest->id,
+            'driver_id' => $driverId,
+            'head_car_id' => $head->id,
+            'trailer_car_id' => $trailer->id,
+            'load_ids' => [$load['load']->id],
+        ];
+
+        // คนขับนอกภูมิภาคของโรงกำจัด → สร้างเที่ยวไม่ได้ และรายการยังว่าง
+        $this->actingAs($officer, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/shipments', $payload((int) $driverB->id))
+            ->assertStatus(422)
+            ->assertJsonPath('fnsuccess', 'false');
+        $this->assertSame(0, TransferShipment::query()->count());
+
+        // คนขับในภูมิภาคเดียวกัน → สร้างได้
+        $created = $this->actingAs($officer, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/shipments', $payload((int) $driverA->id))
+            ->assertOk()
+            ->json('data');
+        $shipmentId = (int) $created['shipment_id'];
+
+        // แก้เปลี่ยนเป็นคนขับนอกภูมิภาคผ่านมือถือ → ปฏิเสธ คนขับเดิมไม่เปลี่ยน
+        $this->actingAs($officer, 'sanctum')
+            ->postJson('/api/mobile/transfer-hub/shipments/'.$shipmentId, [
+                'action' => 'save',
+                'driver_id' => $driverB->id,
+            ])
+            ->assertStatus(422);
+        $this->assertSame((int) $driverA->id, (int) TransferShipment::query()->findOrFail($shipmentId)->driver_id);
+    }
+
+    /** @return array{0: ParentZone, 1: ParentZone, 2: ParentZone} [ภาค A, สายงาน A (ในภาค A), สายงาน B (ภาคอื่น)] */
+    private function scopeRoutes(): array
+    {
+        $suffix = Str::random(4);
+        $regionA = ParentZone::query()->create(['inactive' => 0, 'parent_id' => null, 'parent_zone_name' => 'ภาคสายงาน '.$suffix]);
+        $routeA = ParentZone::query()->create(['inactive' => 0, 'parent_id' => $regionA->id, 'parent_zone_name' => 'สายงาน A '.$suffix]);
+        $regionB = ParentZone::query()->create(['inactive' => 0, 'parent_id' => null, 'parent_zone_name' => 'ภาค B '.$suffix]);
+        $routeB = ParentZone::query()->create(['inactive' => 0, 'parent_id' => $regionB->id, 'parent_zone_name' => 'สายงาน B '.$suffix]);
+
+        return [$regionA, $routeA, $routeB];
+    }
+
+    /** ผู้ใช้สำหรับทดสอบ: ผูกสายงาน (ถ้ามี) และเป็น Admin หรือเจ้าหน้าที่ทั่วไป */
+    private function makeRouteUser(string $tag, ?ParentZone $route = null, bool $admin = false): User
+    {
+        $user = User::query()->create([
+            'uname' => $tag.'_'.Str::random(5),
+            'full_name' => $tag,
+            'email' => Str::random(8).'@example.com',
+            'password' => bcrypt('password'),
+            'inactive' => 0,
+        ]);
+        $role = Role::query()->create([
+            'name' => $admin ? 'Admin' : 'Mobile Route Officer '.Str::random(4),
+            'inactive' => 0,
+            'hierarchy_level' => 1000,
+            'web_permissions' => ['transactions' => true],
+        ]);
+        $user->roles()->attach($role->id);
+        if ($route !== null) {
+            $user->workRoutes()->attach($route->id);
+        }
+
+        return $user;
+    }
+
     private function seedViaTransferTransaction(float $manifestKg = 10.0): array
     {
         $user = User::query()->create([

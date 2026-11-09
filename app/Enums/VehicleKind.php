@@ -61,6 +61,12 @@ enum VehicleKind: string
         return $value !== null && $value !== '' ? self::tryFrom($value) : null;
     }
 
+    /** ป้ายภาษาไทยของค่าที่เก็บในฐานข้อมูล (null ถ้ายังไม่กำหนดหรือค่าไม่รู้จัก) */
+    public static function labelOf(?string $value): ?string
+    {
+        return self::tryFromValue($value)?->label();
+    }
+
     public function canReceiveTransferLoad(): bool
     {
         return true;

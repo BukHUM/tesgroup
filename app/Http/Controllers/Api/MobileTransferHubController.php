@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Enums\TransferShipmentStatus;
+use App\Enums\VehicleKind;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Models\Car;
@@ -14,6 +15,7 @@ use App\Models\TransferLoad;
 use App\Models\TransferShipment;
 use App\Services\Factory\FactoryVisitService;
 use App\Services\Mobile\MobileAuthUserResolver;
+use App\Services\TransactionUnifiedQueryService;
 use App\Services\Transfer\TransferHubService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +27,7 @@ final class MobileTransferHubController extends Controller
 
     public function __construct(
         private readonly TransferHubService $hub,
+        private readonly TransactionUnifiedQueryService $unifiedQuery,
     ) {}
 
     private function actorId(Request $request): int
@@ -59,14 +62,20 @@ final class MobileTransferHubController extends Controller
     public function yardQueue(Request $request): JsonResponse
     {
         $hubId = (int) $request->input('transfer_factory_id', 0);
+        $user = MobileAuthUserResolver::toUser($request->user());
+        $transactionTable = (new Transaction)->getTable();
 
-        $transactions = Transaction::query()
+        // รายการหน้าลาน/ถ่ายขึ้นรถ: เจ้าหน้าที่เห็นเฉพาะสายงานที่ดูแล (Super Admin เห็นทั้งหมด)
+        $yardQuery = Transaction::query()
             ->with(['hospital:id,hospital_name', 'car:id,car_no', 'driver:id,full_name,uname'])
             ->where('inactive', 0)
             ->where('delivery_mode', 'via_transfer')
             ->whereNotNull('hub_received_at')
             ->whereNull('completed_at')
-            ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
+            ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId));
+        $this->unifiedQuery->applyWorkRouteScope($yardQuery, $user, $transactionTable);
+
+        $transactions = $yardQuery
             ->orderByDesc('hub_received_at')
             ->limit(100)
             ->get()
@@ -87,6 +96,7 @@ final class MobileTransferHubController extends Controller
             ->active()
             ->unassigned()
             ->when($hubId > 0, fn ($q) => $q->where('transfer_factory_id', $hubId))
+            ->whereHas('transaction', fn (Builder $tx) => $this->unifiedQuery->applyWorkRouteScope($tx, $user, $transactionTable))
             ->with(['loadedOntoCar:id,car_no,vehicle_kind', 'transaction:id,ref_no'])
             ->orderByDesc('loaded_at')
             ->limit(100)
@@ -98,9 +108,19 @@ final class MobileTransferHubController extends Controller
                 'loaded_onto_car_id' => $load->loaded_onto_car_id,
                 'car_no' => $load->loadedOntoCar?->car_no,
                 'vehicle_kind' => $load->loadedOntoCar?->vehicle_kind,
+                'vehicle_kind_label' => VehicleKind::labelOf($load->loadedOntoCar?->vehicle_kind),
                 'weight_kg' => (float) $load->weight_kg,
                 'transfer_factory_id' => $load->transfer_factory_id,
                 'loaded_at' => optional($load->loaded_at)?->toIso8601String(),
+            ]);
+
+        $cars = Car::query()->active()->excludingSentinel()
+            ->get(['id', 'car_no', 'vehicle_kind'])
+            ->map(fn (Car $car) => [
+                'id' => $car->id,
+                'car_no' => $car->car_no,
+                'vehicle_kind' => $car->vehicle_kind,
+                'vehicle_kind_label' => VehicleKind::labelOf($car->vehicle_kind),
             ]);
 
         return $this->mobileJsonResponse([
@@ -110,8 +130,7 @@ final class MobileTransferHubController extends Controller
                 'unassigned_loads' => $loads,
                 'hubs' => Factory::query()->active()
                     ->get(['id', 'shot_name', 'full_name']),
-                'cars' => Car::query()->active()->excludingSentinel()
-                    ->get(['id', 'car_no', 'vehicle_kind']),
+                'cars' => $cars,
             ],
             'message' => '',
         ]);

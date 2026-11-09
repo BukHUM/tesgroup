@@ -78,6 +78,10 @@ final class TransferHubService
             ];
         }
 
+        if ($scopeError = $this->actorRouteScopeError([$transaction], $actorId)) {
+            return ['ok' => false, 'message' => $scopeError];
+        }
+
         if (! $transaction->hospital_checked_out_at) {
             return ['ok' => false, 'message' => 'กรุณาเช็คเอาท์จากโรงพยาบาลก่อนจบขาเก็บที่ศูนย์พัก'];
         }
@@ -121,6 +125,10 @@ final class TransferHubService
 
         if ($transaction->completed_at) {
             return ['ok' => false, 'message' => 'รายการเสร็จสิ้นแล้ว'];
+        }
+
+        if ($scopeError = $this->actorRouteScopeError([$transaction], $actorId)) {
+            return ['ok' => false, 'message' => $scopeError];
         }
 
         if ($weightKg <= 0) {
@@ -513,10 +521,22 @@ final class TransferHubService
             return ['ok' => false, 'message' => 'ศูนย์พักไม่ถูกต้อง'];
         }
 
+        $scopeError = $this->actorRouteScopeError(
+            $loads->map(fn (TransferLoad $load) => $load->transaction)->filter()->values()->all(),
+            $actorId,
+        );
+        if ($scopeError !== null) {
+            return ['ok' => false, 'message' => $scopeError];
+        }
+
         if ($destinationFactoryId) {
             $dest = Factory::query()->active()->find($destinationFactoryId);
             if (! $dest || $dest->can_dispose === false) {
                 return ['ok' => false, 'message' => 'โรงกำจัดปลายทางไม่ถูกต้อง'];
+            }
+            $crewError = $this->scopedCrewError($dest, $driverId, $headCarId, $trailerCarId);
+            if ($crewError !== null) {
+                return ['ok' => false, 'message' => $crewError];
             }
         }
 
@@ -639,15 +659,8 @@ final class TransferHubService
             $cars[$label] = $car;
         }
 
-        // คนขับและรถต้องผูกสายงานในภูมิภาคเดียวกับโรงกำจัดปลายทาง
-        $routeIds = FactoryRouteScope::routeIdsForFactory($destination);
-        if (! FactoryRouteScope::userMatches($routeIds, $driver)) {
-            return ['ok' => false, 'message' => 'คนขับรถที่เลือกไม่ได้ผูกสายงานในภูมิภาคของโรงกำจัดปลายทางนี้'];
-        }
-        foreach ($cars as $label => $car) {
-            if (! FactoryRouteScope::carMatches($routeIds, $car)) {
-                return ['ok' => false, 'message' => $label.'ที่เลือกไม่ได้ผูกสายงานในภูมิภาคของโรงกำจัดปลายทางนี้'];
-            }
+        if ($crewError = $this->crewRouteScopeError($destination, $driver, $cars)) {
+            return ['ok' => false, 'message' => $crewError];
         }
 
         if ($transactionIds === []) {
@@ -844,6 +857,46 @@ final class TransferHubService
         return null;
     }
 
+    /**
+     * คนขับและรถต้องผูกสายงานในภูมิภาคเดียวกับโรงกำจัดปลายทาง (ใช้ร่วมกันทุกทางที่บันทึกเที่ยว)
+     *
+     * @param  array<string, Car>  $cars  ป้ายชื่อช่อง => รถที่เลือก
+     */
+    private function crewRouteScopeError(Factory $destination, ?User $driver, array $cars): ?string
+    {
+        $routeIds = FactoryRouteScope::routeIdsForFactory($destination);
+        if ($driver !== null && ! FactoryRouteScope::userMatches($routeIds, $driver)) {
+            return 'คนขับรถที่เลือกไม่ได้ผูกสายงานในภูมิภาคของโรงกำจัดปลายทางนี้';
+        }
+
+        foreach ($cars as $label => $car) {
+            if (! FactoryRouteScope::carMatches($routeIds, $car)) {
+                return $label.'ที่เลือกไม่ได้ผูกสายงานในภูมิภาคของโรงกำจัดปลายทางนี้';
+            }
+        }
+
+        return null;
+    }
+
+    /** โหลดคนขับ/รถจาก id (0 หรือ null = ไม่ได้เลือก) แล้วตรวจภูมิภาคกับปลายทาง */
+    private function scopedCrewError(Factory $destination, ?int $driverId, ?int $headCarId, ?int $trailerCarId): ?string
+    {
+        $driver = $driverId ? User::query()->active()->with('workRoutes:id')->find($driverId) : null;
+
+        $cars = [];
+        foreach (['ทะเบียนหัวรถ' => $headCarId, 'พ่วง' => $trailerCarId] as $label => $carId) {
+            if (! $carId) {
+                continue;
+            }
+            $car = Car::query()->active()->excludingSentinel()->with('parentZones:id')->find($carId);
+            if ($car) {
+                $cars[$label] = $car;
+            }
+        }
+
+        return $this->crewRouteScopeError($destination, $driver, $cars);
+    }
+
     /** รหัสรายการเที่ยวถัดไปรูปแบบเดียวกับรายการเก็บขน: TS-yymmddxxxx (ลำดับรายวัน) */
     public function nextRefNo(): string
     {
@@ -879,6 +932,23 @@ final class TransferHubService
         if ($shipment->status === TransferShipmentStatus::Completed
             || $shipment->status === TransferShipmentStatus::Cancelled) {
             return ['ok' => false, 'message' => 'เที่ยวนี้ปิดหรือยกเลิกแล้ว'];
+        }
+
+        // ตรวจทั้งชุดคนขับ/หัว/พ่วง กับปลายทางที่จะมีผลหลังบันทึก (ทั้งฝั่งเว็บและมือถือ)
+        if ($destinationFactoryId !== null || $driverId !== null || $headCarId !== null || $trailerCarId !== null) {
+            $effectiveDestination = Factory::query()->active()->with('regions')
+                ->find($destinationFactoryId ?? $shipment->destination_factory_id);
+            if ($effectiveDestination && $effectiveDestination->can_dispose !== false) {
+                $crewError = $this->scopedCrewError(
+                    $effectiveDestination,
+                    $driverId ?? $shipment->driver_id,
+                    $headCarId ?? $shipment->head_car_id,
+                    $trailerCarId ?? $shipment->trailer_car_id,
+                );
+                if ($crewError !== null) {
+                    return ['ok' => false, 'message' => $crewError];
+                }
+            }
         }
 
         if ($shipmentDate !== null && $shipmentDate !== '') {

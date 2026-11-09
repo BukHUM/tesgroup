@@ -6,6 +6,14 @@ import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+/// ชื่อทะเบียนใน dropdown ถ่ายขึ้นรถ: `ทะเบียน · ประเภท` โดยใช้ป้ายภาษาไทยที่ API ส่งมา
+/// (ไม่มีประเภทแสดงแค่ทะเบียน — ไม่แสดงค่าดิบเช่น head_10w)
+String transferCarOptionLabel(Map<String, dynamic> car) {
+  final carNo = '${car['car_no'] ?? ''}'.trim();
+  final kind = '${car['vehicle_kind_label'] ?? ''}'.trim();
+  return kind.isEmpty ? carNo : '$carNo · $kind';
+}
+
 /// รายการหน้าลาน — รายการที่รับเข้าศูนย์พักแล้วแต่ยังไม่ขึ้นรถ (จัดเที่ยวทำที่เว็บแอป)
 class TransferHubYardPage extends StatefulWidget {
   const TransferHubYardPage({super.key});
@@ -117,9 +125,7 @@ class _TransferHubYardPageState extends State<TransferHubYardPage> {
                         .map(
                           (c) => DropdownMenuItem<int>(
                             value: _readInt(c, 'id'),
-                            child: Text(
-                              '${c['car_no'] ?? ''} (${c['vehicle_kind'] ?? ''})',
-                            ),
+                            child: Text(transferCarOptionLabel(c)),
                           ),
                         )
                         .toList(),
