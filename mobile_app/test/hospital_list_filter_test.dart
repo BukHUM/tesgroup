@@ -33,6 +33,20 @@ void main() {
     expect(out.first.listGroup, 'today');
   });
 
+  test('buddhist doc_date stays in today when it is the same civil day', () {
+    final items = [
+      HospitalsModel(
+        id: 'be',
+        docdate: '2569-11-09',
+        listGroup: 'today',
+      ),
+    ];
+
+    final out = filterHospitalCollectionByServerToday(items, '2026-11-09');
+
+    expect(out.map((e) => e.id), ['be']);
+  });
+
   test('scheduled includes all backlog before server today', () {
     final items = [
       HospitalsModel(

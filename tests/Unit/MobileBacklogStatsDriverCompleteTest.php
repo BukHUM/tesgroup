@@ -361,6 +361,29 @@ class MobileBacklogStatsDriverCompleteTest extends TestCase
         $this->assertSame(0, $buckets['remaining']);
     }
 
+    public function test_hub_received_open_job_is_not_counted_on_collection_cards(): void
+    {
+        Schema::table('tb_transaction', function (Blueprint $table) {
+            $table->timestamp('hub_received_at')->nullable();
+        });
+        SchemaCache::reset();
+
+        $user = $this->makeFactoryOpsUserWithRoute();
+        DB::table('tb_transaction')->where('id', 2)->update([
+            'departure_started_at' => '2026-07-29 08:10:00',
+            'checked_in_at' => '2026-07-29 09:20:00',
+            'hospital_checked_out_at' => '2026-07-29 10:05:00',
+            'hub_received_at' => '2026-07-29 11:00:00',
+        ]);
+
+        $buckets = app(MobileHomeCollectionStatsService::class)
+            ->todayBucketCounts($user, MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES);
+
+        $this->assertSame(0, $buckets['in_progress']);
+        $this->assertSame(0, $buckets['remaining']);
+        $this->assertSame(0, $buckets['completed']);
+    }
+
     public function test_untouched_backlog_row_is_not_counted_as_in_progress(): void
     {
         $user = $this->makeFactoryOpsUserWithRoute();

@@ -147,8 +147,16 @@ class MobileHomeCollectionStatsService
 
         $query = DB::table('tb_transaction')
             ->where('inactive', 0)
-            ->where('hospital_id', '>', 0)
-            ->where(function (Builder $dateScope) use (
+            ->where('hospital_id', '>', 0);
+        if (SchemaCache::hasColumn('tb_transaction', 'hub_received_at')) {
+            // รับเข้าศูนย์พักแล้วหายจากลิสต์เก็บขน — ห้ามนับในการ์ดไม่งั้นมีตัวเลขแต่ไม่มีรายการ
+            // งานที่ปิดวันนี้ (completed_at) ยังนับใน「เสร็จสิ้น」
+            $query->where(function (Builder $stillOnCollectionList): void {
+                $stillOnCollectionList->whereNotNull('completed_at')
+                    ->orWhereNull('hub_received_at');
+            });
+        }
+        $query->where(function (Builder $dateScope) use (
                 $today,
                 $driverDoneSql,
                 $startedSql,

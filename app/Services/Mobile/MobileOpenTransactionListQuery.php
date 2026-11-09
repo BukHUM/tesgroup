@@ -235,8 +235,11 @@ class MobileOpenTransactionListQuery
             '.$this->sqlExcludeHubReceived().'
             AND a.hospital_id > 0
             AND DATE(a.doc_date) <= ?
-            ORDER BY '.$this->sqlHospitalScheduledDuePriority().' DESC,
-                (DATE(a.doc_date) = ?) DESC,
+            ORDER BY (DATE(a.doc_date) = ?) DESC,
+                (a.departure_started_at IS NOT NULL
+                    OR a.checked_in_at IS NOT NULL
+                    OR a.hospital_checked_out_at IS NOT NULL) DESC,
+                '.$this->sqlHospitalScheduledDuePriority().' DESC,
                 a.doc_date ASC
             LIMIT '.self::HOSPITAL_OPEN_LIMIT.'
         ';
@@ -247,7 +250,7 @@ class MobileOpenTransactionListQuery
                 [$today],
                 [$today, $today],
                 $user,
-                'ORDER BY '.$this->sqlHospitalScheduledDuePriority(),
+                'ORDER BY (DATE(a.doc_date) = ?)',
             );
         } elseif ($user !== null && self::appliesWorkRouteListScope($user)) {
             [$sql, $bindings] = $this->appendHospitalWorkRouteScope(
@@ -255,7 +258,7 @@ class MobileOpenTransactionListQuery
                 [$today],
                 [$today, $today],
                 $user,
-                'ORDER BY '.$this->sqlHospitalScheduledDuePriority(),
+                'ORDER BY (DATE(a.doc_date) = ?)',
             );
         } else {
             $bindings = [$today, $today, $today];

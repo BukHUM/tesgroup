@@ -79,4 +79,25 @@ void main() {
     expect(display.remaining, 0);
     expect(display.pendingBacklog, 0);
   });
+
+  test('settled hub with an empty list does not keep API card counts', () {
+    final display = HomeCollectionStatsDisplay();
+
+    display.applyFromListAndApi(
+      listItems: const [],
+      serverToday: '2026-11-09',
+      todayStats: const HubTodayStats(
+        total: 1,
+        completed: 0,
+        inProgress: 1,
+        remaining: 0,
+        scheduledDue: 0,
+        pendingBacklog: 0,
+      ),
+      emptyListUsesApi: false,
+    );
+
+    expect(display.total, 0);
+    expect(display.inProgress, 0);
+  });
 }

@@ -58,10 +58,17 @@ List<HospitalsModel> filterHospitalCollectionByServerToday(
 
 String _normalizeYmd(String raw) {
   final s = raw.trim();
-  if (s.length >= 10) {
-    return s.substring(0, 10);
+  if (s.length < 10) {
+    return '';
   }
-  return '';
+  var ymd = s.substring(0, 10);
+  final year = int.tryParse(ymd.substring(0, 4)) ?? 0;
+  // บางแถวเก็บปี พ.ศ. — เทียบกับ server_today ที่เป็น ค.ศ. ไม่เช่นนั้นรายการถูกตัดทิ้งทั้งที่การ์ดนับอยู่
+  if (year >= 2400) {
+    final gregorian = year - 543;
+    ymd = '${gregorian.toString().padLeft(4, '0')}${ymd.substring(4)}';
+  }
+  return ymd;
 }
 
 /// วันที่เครื่อง (Gregorian) สำหรับเทียบกับ cache

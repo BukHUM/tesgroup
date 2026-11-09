@@ -36,10 +36,20 @@ class HomeCollectionStatsDisplay {
     required List<HospitalsModel> listItems,
     required String serverToday,
     HubTodayStats? todayStats,
+    bool emptyListUsesApi = true,
   }) {
     final api = todayStats;
-    if (listItems.isEmpty && api != null) {
+    if (listItems.isEmpty && api != null && emptyListUsesApi) {
       applyTodayStatsFromApi(api);
+      return;
+    }
+    if (listItems.isEmpty) {
+      total = 0;
+      completed = 0;
+      inProgress = 0;
+      remaining = 0;
+      scheduledDue = 0;
+      pendingBacklog = 0;
       return;
     }
 

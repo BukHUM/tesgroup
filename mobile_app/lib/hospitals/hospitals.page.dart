@@ -659,9 +659,21 @@ class _HospitalsState extends State<Hospitals> {
       MobileCacheUserKey.userIdFromUserinfo(widget.userinfo);
 
   bool _filterNeedsListPrefetch(HospitalStatsFilter? filter) {
-    return filter == HospitalStatsFilter.scheduledDue ||
+    if (filter == HospitalStatsFilter.scheduledDue ||
         filter == HospitalStatsFilter.pendingBacklog ||
-        filter == HospitalStatsFilter.inProgress;
+        filter == HospitalStatsFilter.inProgress) {
+      return true;
+    }
+    if (filter == null || !isTodayStatsFilter(filter)) {
+      return false;
+    }
+    return _expectedCountForFilter(filter) > _loadedCountForFilter(filter);
+  }
+
+  int _loadedCountForFilter(HospitalStatsFilter filter) {
+    return data
+        .where((e) => matchesHospitalStatsFilter(e, _serverToday, filter))
+        .length;
   }
 
   int _expectedCountForFilter(HospitalStatsFilter filter) {
@@ -670,10 +682,16 @@ class _HospitalsState extends State<Hospitals> {
         return _gateScheduledDueCount;
       case HospitalStatsFilter.pendingBacklog:
         return _gatePendingBacklogCount;
+      case HospitalStatsFilter.allToday:
+        return _hubTodayStats?.total ?? widget.homeInProgressCount ?? 0;
+      case HospitalStatsFilter.completed:
+        return _hubTodayStats?.completed ?? 0;
       case HospitalStatsFilter.inProgress:
         return widget.homeInProgressCount ??
             _hubTodayStats?.inProgress ??
             0;
+      case HospitalStatsFilter.remaining:
+        return _hubTodayStats?.remaining ?? 0;
       default:
         return 0;
     }
@@ -687,6 +705,12 @@ class _HospitalsState extends State<Hospitals> {
     }
     var guard = 0;
     while (mounted && _hasMore && !_loadingMore && guard < 40) {
+      if (f != null &&
+          f != HospitalStatsFilter.inProgress &&
+          isTodayStatsFilter(f) &&
+          _loadedCountForFilter(f) >= _expectedCountForFilter(f)) {
+        break;
+      }
       guard++;
       await _loadMore();
     }

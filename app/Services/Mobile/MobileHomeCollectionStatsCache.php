@@ -16,8 +16,8 @@ final class MobileHomeCollectionStatsCache
      */
     public function statsForUser(int $userId, bool $forceRefresh = false): array
     {
-        // v7: เพิ่ม active_transfer_shipment / end_day_pending_equipment (การ์ดงานถัดไป)
-        $key = 'mobile_home_stats:v7:'.$userId.':'.now()->format('Y-m-d');
+        // v8: ไม่นับงานที่รับเข้าศูนย์พักแล้วในการ์ดรายการเก็บขน
+        $key = 'mobile_home_stats:v8:'.$userId.':'.now()->format('Y-m-d');
 
         if ($forceRefresh) {
             $this->forgetForUser($userId);
@@ -31,6 +31,7 @@ final class MobileHomeCollectionStatsCache
     public function forgetForUser(int $userId): void
     {
         $day = now()->format('Y-m-d');
+        Cache::forget('mobile_home_stats:v8:'.$userId.':'.$day);
         Cache::forget('mobile_home_stats:v7:'.$userId.':'.$day);
         Cache::forget('mobile_home_stats:v6:'.$userId.':'.$day);
         Cache::forget('mobile_home_stats:v5:'.$userId.':'.$day);

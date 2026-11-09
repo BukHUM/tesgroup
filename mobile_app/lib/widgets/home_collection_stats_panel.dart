@@ -59,6 +59,8 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       listItems: widget.listItems,
       serverToday: widget.serverToday,
       todayStats: widget.todayStats,
+      // หน้ารายการโหลดจบแล้วยังว่าง — อย่าโชว์เลขจากการ์ดที่ไม่มีแถวให้กด
+      emptyListUsesApi: !(_isEmbeddedHub && widget.listReady),
     );
   }
 
