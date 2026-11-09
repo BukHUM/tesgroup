@@ -1579,6 +1579,18 @@ final class TransferHubFlowTest extends TestCase
         $this->assertSame(90.0, (float) $visit->net_weight_kg);
         $this->assertNull($tx->fresh()->completed_at, 'ยังไม่ปิดรายการก่อนเจ้าหน้าที่อนุมัติ');
         $this->assertSame(TransferShipmentStatus::Arrived, $shipment->fresh()->status);
+        $this->assertSame(FactoryVisitStatus::PENDING_APPROVAL, $visit->status);
+
+        // งานคนขับจบแล้ว — ปุ่มส่งมอบปิด และการ์ดหน้าแรกไม่ยกเที่ยวนี้
+        $afterWeigh = $this->actingAs($driver, 'sanctum')->getJson($url)->assertOk()->json('data');
+        $this->assertFalse($afterWeigh['can_handover']);
+        $this->assertSame(FactoryVisitStatus::PENDING_APPROVAL, $afterWeigh['factory_visit']['status']);
+        $this->actingAs($driver, 'sanctum')->postJson($url.'/handover')->assertStatus(422);
+        $homeSummary = app(MobileHomeNextActionSummary::class)->forUser(
+            $driver,
+            ['total' => 3, 'in_progress' => 1, 'remaining' => 1],
+        );
+        $this->assertNull($homeSummary['active_transfer_shipment']);
 
         // เจ้าหน้าที่โรงกำจัดปลายทางอนุมัติ + เซ็นชื่อ → ปิดรายการและเที่ยว
         $approved = app(FactoryApprovalService::class)->approve(

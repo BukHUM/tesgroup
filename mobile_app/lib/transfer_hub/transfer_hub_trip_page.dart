@@ -125,6 +125,7 @@ class _TransferHubTripPageState extends State<TransferHubTripPage> {
     final action = TransferTripActions.primaryAction(trip);
     final visit = trip['factory_visit'];
     final visitOpen = visit is Map && visit['is_open'] == true;
+    final awaiting = tripAwaitingFactoryApproval(trip);
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,7 +145,17 @@ class _TransferHubTripPageState extends State<TransferHubTripPage> {
               TripStatusChip(style: style),
             ],
           ),
-          if (action != null) ...[
+          if (awaiting) ...[
+            const SizedBox(height: AppTheme.gapMd),
+            Text(
+              'ชั่งทั้งคันครบแล้ว — รอเจ้าหน้าที่โรงกำจัดอนุมัติรับมอบ',
+              style: AppTheme.prompt(
+                fontSize: 13,
+                color: AppHomeColors.ink600,
+                height: 1.5,
+              ),
+            ),
+          ] else if (action != null) ...[
             if (action == TransferTripAction.handover) ...[
               const SizedBox(height: AppTheme.gapMd),
               Text(
@@ -260,17 +271,19 @@ class _TransferHubTripPageState extends State<TransferHubTripPage> {
 
   Widget _progressSection(Map<String, dynamic> trip) {
     final status = '${trip['status'] ?? ''}';
+    final weighDone = tripDriverWeighComplete(trip);
     final reached = switch (status) {
       'draft' => 0,
       'departed' => 1,
-      'arrived' => 2,
-      'completed' => 3,
+      'arrived' => weighDone ? 3 : 2,
+      'completed' => 4,
       _ => 0,
     };
     final steps = <(String, Object?)>[
       ('ออกจากศูนย์พัก', trip['departed_at']),
       ('ถึงโรงกำจัดปลายทาง', trip['arrived_at']),
-      ('ส่งมอบแล้ว', trip['completed_at']),
+      ('ส่งมอบแล้ว', null),
+      ('อนุมัติรับมอบ', trip['completed_at']),
     ];
     return _section('ความคืบหน้า', [
       for (var i = 0; i < steps.length; i++)

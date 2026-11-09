@@ -114,6 +114,32 @@ void main() {
     expect(find.text('ส่งมอบโรงกำจัด'), findsOneWidget);
   });
 
+  testWidgets('weigh-complete trip awaits factory approval without handover', (
+    tester,
+  ) async {
+    final trip = _trip(
+      status: 'arrived',
+      canHandover: false,
+      visit: {
+        'id': 5,
+        'status': 'pending_approval',
+        'is_open': true,
+        'tare_weight_kg': 30.0,
+        'net_weight_kg': 90.0,
+      },
+    );
+    expect(tripDriverWeighComplete(trip), isTrue);
+    expect(tripNeedsDriverAction(trip), isFalse);
+    expect(tripAwaitingFactoryApproval(trip), isTrue);
+    expect(tripIsFinished(trip), isFalse);
+    expect(tripStatusStyle(trip).label, 'ส่งมอบแล้ว (รออนุมัติ)');
+
+    await pumpCard(tester, trip);
+    expect(find.text('ส่งมอบแล้ว (รออนุมัติ)'), findsOneWidget);
+    expect(find.text('ส่งมอบโรงกำจัด'), findsNothing);
+    expect(find.textContaining('ชั่งได้ 90.00 กก.'), findsOneWidget);
+  });
+
   testWidgets('completed trip has no action and shows weighed weight', (
     tester,
   ) async {
@@ -223,6 +249,43 @@ void main() {
       find.text('น้ำหนักที่ชั่งได้จะแสดงหลังส่งมอบที่โรงกำจัดปลายทาง'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('detail page after weigh waits for factory approval', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: TransferHubTripPage(
+          shipmentId: 9,
+          initial: _trip(
+            status: 'arrived',
+            canHandover: false,
+            visit: {
+              'id': 5,
+              'status': 'pending_approval',
+              'is_open': true,
+              'gross_weight_kg': 120.0,
+              'tare_weight_kg': 30.0,
+              'net_weight_kg': 90.0,
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('ส่งมอบแล้ว (รออนุมัติ)'), findsOneWidget);
+    expect(find.text('ส่งมอบโรงกำจัด'), findsNothing);
+    expect(
+      find.textContaining('รอเจ้าหน้าที่โรงกำจัดอนุมัติรับมอบ'),
+      findsOneWidget,
+    );
+    expect(find.text('อนุมัติรับมอบ'), findsOneWidget);
+    expect(find.text('ส่งมอบแล้ว'), findsWidgets);
   });
 
   testWidgets('haul page has the new title and no NON weighing', (

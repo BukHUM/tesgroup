@@ -84,7 +84,8 @@ class _TransferHubHaulPageState extends State<TransferHubHaulPage> {
 
   @override
   Widget build(BuildContext context) {
-    final active = _items.where((t) => !tripIsFinished(t)).toList();
+    final active = _items.where(tripNeedsDriverAction).toList();
+    final awaiting = _items.where(tripAwaitingFactoryApproval).toList();
     final finished = _items.where(tripIsFinished).toList();
 
     return TesScreenScaffold(
@@ -152,6 +153,21 @@ class _TransferHubHaulPageState extends State<TransferHubHaulPage> {
                     onAction: (action) => _run(trip, action),
                   ),
                   const SizedBox(height: AppTheme.gapLg),
+                ],
+                if (awaiting.isNotEmpty) ...[
+                  const SizedBox(height: AppTheme.gapMd),
+                  _heading(
+                    'รอโรงกำจัดอนุมัติ ${awaiting.length} รายการ',
+                    AppHomeColors.warningText,
+                  ),
+                  for (final trip in awaiting) ...[
+                    TransferTripCard(
+                      trip: trip,
+                      onOpen: () => _open(trip),
+                      onAction: (_) {},
+                    ),
+                    const SizedBox(height: AppTheme.gapLg),
+                  ],
                 ],
                 if (finished.isNotEmpty) ...[
                   const SizedBox(height: AppTheme.gapMd),

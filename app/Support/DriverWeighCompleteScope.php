@@ -12,14 +12,6 @@ use Illuminate\Database\Query\Builder;
  */
 final class DriverWeighCompleteScope
 {
-    /** @var list<string> */
-    private const DONE_STATUSES = [
-        FactoryVisitStatus::TARE_WEIGHED,
-        FactoryVisitStatus::PENDING_APPROVAL,
-        FactoryVisitStatus::APPROVED,
-        FactoryVisitStatus::CLOSED,
-    ];
-
     /**
      * SQL fragment — จริงเมื่อคนขับชั่งทั้งคันเสร็จแล้ว ('0' เมื่อยังไม่มีตารางโรงกำจัด)
      */
@@ -34,7 +26,7 @@ final class DriverWeighCompleteScope
 
         $statuses = implode(',', array_map(
             static fn (string $s): string => "'".$s."'",
-            self::DONE_STATUSES,
+            FactoryVisitStatus::driverWeighCompleteStatuses(),
         ));
 
         return "EXISTS (

@@ -17,6 +17,7 @@ use App\Services\Factory\FactoryVisitService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\TransactionUnifiedQueryService;
 use App\Services\Transfer\TransferHubService;
+use App\Support\FactoryVisitStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -275,6 +276,10 @@ final class MobileTransferHubController extends Controller
     {
         $visit = $s->factoryVisit;
         $visitOpen = $visit !== null && $visit->isOpen();
+        $weighComplete = $visit !== null && FactoryVisitStatus::isWeighingComplete(
+            (string) $visit->status,
+            $visit->tare_weight_kg,
+        );
 
         return [
             'shipment_id' => $s->id,
@@ -295,8 +300,9 @@ final class MobileTransferHubController extends Controller
             'departed_at' => $s->departed_at?->toIso8601String(),
             'arrived_at' => $s->arrived_at?->toIso8601String(),
             'completed_at' => $s->completed_at?->toIso8601String(),
-            // ส่งมอบโรงกำจัดได้เมื่อออกเดินทางแล้ว และยังไม่ปิด (กดซ้ำ = กลับเข้ารอบที่เปิดอยู่)
-            'can_handover' => in_array($s->status, [TransferShipmentStatus::Departed, TransferShipmentStatus::Arrived], true),
+            // ส่งมอบได้เมื่อออกเดินทางแล้ว และคนขับยังชั่งทั้งคันไม่ครบ (กดซ้ำ = กลับเข้ารอบที่เปิดอยู่)
+            'can_handover' => in_array($s->status, [TransferShipmentStatus::Departed, TransferShipmentStatus::Arrived], true)
+                && ! $weighComplete,
             'factory_visit' => $visit === null ? null : [
                 'id' => (int) $visit->id,
                 'status' => (string) $visit->status,

@@ -11,6 +11,23 @@ class TripStatusStyle {
   final Color foreground;
 }
 
+/// สถานะรอบที่คนขับชั่งทั้งคันครบแล้ว — ตรงกับ FactoryVisitStatus::driverWeighCompleteStatuses
+const _driverWeighCompleteStatuses = <String>{
+  'tare_weighed',
+  'pending_approval',
+  'approved',
+  'closed',
+};
+
+/// คนขับชั่งทั้งคันครบแล้ว (รออนุมัติโรง) — งานคนขับจบแล้วแม้เที่ยวยังไม่ completed
+bool tripDriverWeighComplete(Map<String, dynamic> trip) {
+  final visit = trip['factory_visit'];
+  if (visit is! Map) return false;
+  final tare = visit['tare_weight_kg'];
+  if (tare != null && '$tare'.trim().isNotEmpty) return true;
+  return _driverWeighCompleteStatuses.contains('${visit['status'] ?? ''}');
+}
+
 TripStatusStyle tripStatusStyle(Map<String, dynamic> trip) {
   final status = '${trip['status'] ?? ''}';
   final visit = trip['factory_visit'];
@@ -29,6 +46,13 @@ TripStatusStyle tripStatusStyle(Map<String, dynamic> trip) {
         AppHomeColors.primary,
       );
     case 'arrived':
+      if (tripDriverWeighComplete(trip)) {
+        return const TripStatusStyle(
+          'ส่งมอบแล้ว (รออนุมัติ)',
+          AppHomeColors.greenSoft,
+          AppHomeColors.greenText,
+        );
+      }
       return TripStatusStyle(
         visitOpen ? 'กำลังส่งมอบ' : 'ถึงปลายทางแล้ว',
         AppHomeColors.primarySoft,
@@ -55,9 +79,20 @@ TripStatusStyle tripStatusStyle(Map<String, dynamic> trip) {
   }
 }
 
+/// โรงอนุมัติแล้วหรือยกเลิก — กลุ่ม «ส่งมอบแล้ว»
 bool tripIsFinished(Map<String, dynamic> trip) {
   final status = '${trip['status'] ?? ''}';
   return status == 'completed' || status == 'cancelled';
+}
+
+/// คนขับยังต้องทำต่อ (ออกเดินทาง / ชั่งทั้งคัน) — กลุ่ม «ต้องดำเนินการ»
+bool tripNeedsDriverAction(Map<String, dynamic> trip) {
+  return !tripIsFinished(trip) && !tripDriverWeighComplete(trip);
+}
+
+/// ชั่งครบแล้วรอโรงอนุมัติ — กลุ่ม «รอโรงกำจัดอนุมัติ»
+bool tripAwaitingFactoryApproval(Map<String, dynamic> trip) {
+  return !tripIsFinished(trip) && tripDriverWeighComplete(trip);
 }
 
 /// น้ำหนักเป็นกก. ทศนิยม 2 ตำแหน่ง — null แสดง "—"

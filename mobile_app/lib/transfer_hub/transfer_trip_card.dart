@@ -24,11 +24,15 @@ class TransferTripCard extends StatelessWidget {
     final style = tripStatusStyle(trip);
     final items = tripItems(trip);
     final finished = tripIsFinished(trip);
+    final awaiting = tripAwaitingFactoryApproval(trip);
     final action = TransferTripActions.primaryAction(trip);
     final destination = '${trip['destination'] ?? ''}'.trim();
     final driver = '${trip['driver_name'] ?? ''}'.trim();
-    final weight = finished && trip['non_total_kg'] != null
-        ? 'ชั่งได้ ${formatTripKg(trip['non_total_kg'])}'
+    final visit = trip['factory_visit'];
+    final visitNet = visit is Map ? visit['net_weight_kg'] : null;
+    final weighedKg = trip['non_total_kg'] ?? visitNet;
+    final weight = (finished || awaiting) && weighedKg != null
+        ? 'ชั่งได้ ${formatTripKg(weighedKg)}'
         : formatTripKg(trip['manifest_total_kg'] ?? tripItemsKg(trip));
 
     return Material(

@@ -411,12 +411,20 @@ class FactoryVisitService
 
         if ($shipment->factory_visit_id) {
             $existing = FactoryVisit::query()->where('inactive', 0)->find((int) $shipment->factory_visit_id);
-            if ($existing !== null && $existing->isOpen()) {
-                return [
-                    'ok' => true,
-                    'message' => 'ดำเนินการชั่งต่อจากรอบที่เปิดอยู่',
-                    'visit' => $this->presenter->listItem($existing),
-                ];
+            if ($existing !== null) {
+                if (FactoryVisitStatus::isWeighingComplete((string) $existing->status, $existing->tare_weight_kg)) {
+                    return [
+                        'ok' => false,
+                        'message' => 'ชั่งทั้งคันครบแล้ว — รอเจ้าหน้าที่โรงกำจัดอนุมัติรับมอบ',
+                    ];
+                }
+                if ($existing->isOpen()) {
+                    return [
+                        'ok' => true,
+                        'message' => 'ดำเนินการชั่งต่อจากรอบที่เปิดอยู่',
+                        'visit' => $this->presenter->listItem($existing),
+                    ];
+                }
             }
         }
 

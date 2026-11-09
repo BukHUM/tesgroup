@@ -88,6 +88,22 @@ final class FactoryVisitStatus
     }
 
     /**
+     * สถานะรอบที่คนขับชั่งทั้งคันครบแล้ว (รออนุมัติ / อนุมัติ / ปิด)
+     * ใช้ร่วมกับ DriverWeighCompleteScope และเที่ยวส่งต่อ
+     *
+     * @return list<string>
+     */
+    public static function driverWeighCompleteStatuses(): array
+    {
+        return [
+            self::TARE_WEIGHED,
+            self::PENDING_APPROVAL,
+            self::APPROVED,
+            self::CLOSED,
+        ];
+    }
+
+    /**
      * Driver finished gross → unload → tare in the factory visit wizard.
      */
     public static function isWeighingComplete(?string $status, mixed $tareWeightKg): bool
@@ -96,12 +112,7 @@ final class FactoryVisitStatus
             return true;
         }
 
-        return in_array((string) $status, [
-            self::TARE_WEIGHED,
-            self::PENDING_APPROVAL,
-            self::APPROVED,
-            self::CLOSED,
-        ], true);
+        return in_array((string) $status, self::driverWeighCompleteStatuses(), true);
     }
 
     /**

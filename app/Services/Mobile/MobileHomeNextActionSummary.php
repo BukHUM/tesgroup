@@ -7,6 +7,7 @@ namespace App\Services\Mobile;
 use App\Enums\TransferShipmentStatus;
 use App\Models\TransferShipment;
 use App\Models\User;
+use App\Support\FactoryVisitStatus;
 use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 
@@ -54,6 +55,8 @@ final class MobileHomeNextActionSummary
             return null;
         }
 
+        $doneStatuses = FactoryVisitStatus::driverWeighCompleteStatuses();
+
         $shipment = TransferShipment::query()
             ->active()
             ->where('driver_id', $userId)
@@ -62,6 +65,16 @@ final class MobileHomeNextActionSummary
                 TransferShipmentStatus::Departed->value,
                 TransferShipmentStatus::Arrived->value,
             ])
+            // คนขับชั่งทั้งคันครบแล้ว = งานคนขับจบ รอโรงอนุมัติ — ไม่ยกมาเป็นงานค้างหน้าแรก
+            ->where(function ($query) use ($doneStatuses): void {
+                $query->whereNull('factory_visit_id')
+                    ->orWhereDoesntHave('factoryVisit', function ($visit) use ($doneStatuses): void {
+                        $visit->where(function ($weighDone) use ($doneStatuses): void {
+                            $weighDone->whereNotNull('tare_weight_kg')
+                                ->orWhereIn('status', $doneStatuses);
+                        });
+                    });
+            })
             ->with(['headCar:id,car_no', 'trailerCar:id,car_no', 'destinationFactory:id,shot_name,full_name'])
             ->withCount(['loads as items_count' => fn ($query) => $query
                 ->active()
