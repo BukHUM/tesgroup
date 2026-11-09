@@ -428,14 +428,6 @@ class HosptransectionActions {
       'weigh_loop.queue_done',
       'saved=$savedCount skipped=$skippedCount total=${queue.length}',
     );
-    if (!isMounted() || !context.mounted) return;
-    await Services().alertOK(
-      context,
-      'จบคิวชั่ง',
-      'บันทึก $savedCount ถัง'
-          '${skippedCount > 0 ? ' · ข้าม $skippedCount' : ''}'
-          ' จากคิว ${queue.length} ใบ',
-    );
   }
 
   /// สแกนต่อเนื่องเพื่อสร้างคิวชั่ง (validate อย่างเดียว — ยังไม่บันทึกน้ำหนัก)

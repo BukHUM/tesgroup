@@ -256,14 +256,6 @@ class _BagWeighPageState extends State<BagWeighPage> {
         _savedLines = lines.isNotEmpty ? lines : _savedLines;
         _lastRoundWeightKg = weightRaw;
       });
-      final summary = BagWeighRoundSummary.fromLines(_savedLines);
-      Services().flushBarAlert(
-        context,
-        'บันทึกรายการนี้แล้ว',
-        'รวม ${summary.totalRounds} รายการ · ${Services().fnnum(summary.totalWeightKg.toString(), 2)} กก. — ชั่งรายการถัดไปได้',
-        5,
-        false,
-      );
     } catch (e) {
       if (!mounted) return;
       await Services().alertOK(context, 'ผิดพลาด', 'ไม่สามารถบันทึกได้ — ลองใหม่อีกครั้ง');
