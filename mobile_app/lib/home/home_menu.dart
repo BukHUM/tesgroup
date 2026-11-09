@@ -11,6 +11,7 @@ import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
 import 'package:flutterapp/hospitals/hospitals.page.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/widgets/tes_group_heading.dart';
 import 'package:flutterapp/transfer_hub/transfer_hub_haul_page.dart';
 import 'package:flutterapp/transfer_hub/transfer_hub_yard_page.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
@@ -324,32 +325,8 @@ class _HomeMenuGroup extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: AppTheme.gapMd),
-            child: Row(
-              children: [
-                Container(
-                  width: 4,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: AppTheme.gapMd),
-                Flexible(
-                  child: Text(
-                    title,
-                    style: AppTheme.prompt(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppHomeColors.ink600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          TesGroupHeading(title: title, accent: accent),
+          const SizedBox(height: AppTheme.gapMd),
           if (compactGrid)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,32 +348,6 @@ class _HomeMenuGroup extends StatelessWidget {
             ],
         ],
       ),
-    );
-  }
-}
-
-class _HomeMenuIcon extends StatelessWidget {
-  const _HomeMenuIcon({
-    required this.icon,
-    required this.color,
-    this.size = 40,
-  });
-
-  final IconData icon;
-  final AppMenuColor color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: color.background,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-      ),
-      alignment: Alignment.center,
-      child: Icon(icon, size: size * 0.45, color: color.foreground),
     );
   }
 }
@@ -436,7 +387,7 @@ class _HomeMenuRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
-                _HomeMenuIcon(icon: icon, color: color),
+                TesTintedIcon(icon: icon, color: color),
                 const SizedBox(width: AppTheme.gapLg),
                 Expanded(
                   child: Column(
@@ -537,7 +488,7 @@ class _HomeMenuTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _HomeMenuIcon(icon: icon, color: color, size: 32),
+                TesTintedIcon(icon: icon, color: color, size: 32),
                 const SizedBox(height: 6),
                 Text(
                   title,

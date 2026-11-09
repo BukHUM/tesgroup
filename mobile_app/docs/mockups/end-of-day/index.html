@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ปิดงาน / คืนอุปกรณ์ (mockup)</title>
+  <link rel="stylesheet" href="../_shared/tokens.css">
+  <link rel="stylesheet" href="../_shared/ui-kit.css">
+  <style>
+    /* สีชุดเดียวกับหน้าแรก (home-next-action) — AppHomeColors */
+    :root {
+      --logo-blue: #38a3d8;
+      --logo-green: #88c058;
+      --app-primary: #1873ad;
+      --app-primary-50: #e6f4fb;
+      --app-primary-100: #cde8f6;
+      --green-50: #eef7e6;
+      --green-100: #dcefcc;
+      --green-700: #2f6b1f;
+      --green-btn: #2f7d3a;
+      --warn-50: #fbf3e4;
+      --warn-line: #ecd3a3;
+      --warn-accent: #e0a43a;
+      --warn-text: #7a4e08;
+      --m-eod-bg: #e0e7ff;  --m-eod: #4f46e5;
+      --m-car-bg: #e0f2fe;  --m-car: #0284c7;
+      --m-eq-bg: #ccfbf1;   --m-eq: #0d9488;
+      --app-font: "Prompt", var(--font-family);
+    }
+    body { margin: 0; background: var(--color-ink-100); font-family: var(--app-font); color: var(--color-ink-900); }
+    .review-bar .sep { width: 1px; align-self: stretch; background: var(--color-warning-600); opacity: .4; margin-inline: var(--space-1); }
+    .stage { display: flex; justify-content: center; padding: var(--space-6) var(--space-4) var(--space-12); }
+
+    .device { position: relative; width: 360px; min-height: 720px; background: var(--color-ink-50); border: 1px solid var(--color-ink-300); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
+    body[data-width="768"] .device { width: 768px; }
+    body[data-width="1280"] .device { width: 1280px; }
+    body[data-width="768"] .lists, body[data-width="1280"] .lists { grid-template-columns: 1fr 1fr; align-items: start; }
+    body[data-width="1280"] .content { grid-template-columns: 400px 1fr; align-items: start; }
+    body[data-width="1280"] .greet { grid-column: 1 / -1; }
+    body[data-width="1280"] .lists { grid-column: 2; grid-row: 2 / span 2; }
+
+    .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .icon--sm { width: 16px; height: 16px; }
+
+    .appbar { display: flex; align-items: center; gap: var(--space-3); height: 56px; padding-inline: var(--space-2); background: var(--color-white); border-bottom: 1px solid var(--color-ink-200); }
+    .appbar b { flex: 1; font-size: 17px; font-weight: 600; }
+    .icon-btn { width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--app-primary); }
+    .brand-stripe { height: 4px; background: linear-gradient(90deg, var(--logo-blue) 0 62%, var(--logo-green) 62% 100%); }
+    .training { display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-4); background: var(--color-warning-50); color: var(--color-warning-700); font-size: 13px; font-weight: 500; border-bottom: 1px solid #f0dfbd; }
+
+    .content { padding: var(--space-4); display: grid; gap: var(--space-4); }
+
+    .greet { display: flex; align-items: center; gap: var(--space-3); }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--app-primary-50); color: var(--app-primary); display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--logo-green); }
+    .greet__text { flex: 1; min-width: 0; line-height: 1.35; }
+    .greet__text b { display: block; font-size: 15px; }
+    .greet__text span { font-size: 12px; color: var(--color-ink-500); }
+
+    /* การ์ดสถานะ — โครงเดียวกับการ์ดงานถัดไปบนหน้าแรก */
+    .hero { position: relative; overflow: hidden; border-radius: 12px; padding: calc(var(--space-4) + 4px) var(--space-4) var(--space-4); display: grid; gap: var(--space-3); align-content: start; border: 1px solid; }
+    .hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; }
+    .hero__head { display: flex; gap: var(--space-3); align-items: flex-start; }
+    .hero__head .icon { width: 24px; height: 24px; margin-top: 2px; }
+    .hero__eyebrow { font-size: 12px; font-weight: 600; }
+    .hero__title { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+    .hero__desc { margin: 0; font-size: 14px; line-height: 1.6; color: var(--color-ink-600); }
+    .hero--warning { background: var(--warn-50); border-color: var(--warn-line); }
+    .hero--warning::before { background: var(--warn-accent); }
+    .hero--warning .hero__eyebrow, .hero--warning .hero__head .icon { color: var(--warn-text); }
+    .hero--success { background: var(--green-50); border-color: var(--green-100); }
+    .hero--success::before { background: var(--logo-green); }
+    .hero--success .hero__eyebrow, .hero--success .hero__head .icon { color: var(--green-700); }
+    .hero--neutral { background: var(--color-white); border-color: var(--color-ink-200); }
+    .hero--neutral .hero__eyebrow, .hero--neutral .hero__head .icon { color: var(--color-ink-500); }
+
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+    .fact { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-white); border-top: 3px solid var(--fact-c); }
+    .fact--eq { --fact-c: var(--m-car); }
+    .fact--emp { --fact-c: var(--m-eod); }
+    .fact b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .fact span { font-size: 12px; color: var(--color-ink-500); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding-inline: var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; font: 600 15px var(--app-font); cursor: pointer; width: 100%; }
+    .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(21 101 192 / .35); }
+    .btn--success { background: var(--green-btn); color: var(--color-white); }
+    .btn--secondary { background: var(--color-white); color: var(--color-ink-800); border-color: var(--color-ink-300); }
+    .btn--busy { opacity: .7; cursor: progress; }
+    .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .4); border-top-color: var(--color-white); animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .note { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-ink-500); }
+    .note .icon { margin-top: 2px; }
+
+    /* รายการที่ยังค้าง — หัวข้อแบบกลุ่มเมนูบนหน้าแรก */
+    .lists { display: grid; gap: var(--space-4); }
+    .group h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--color-ink-600); padding-inline: var(--space-1); }
+    .group h2::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--g-c); }
+    .group--eq { --g-c: var(--m-car); }
+    .group--emp { --g-c: var(--m-eod); }
+    .group h2 .count { margin-left: auto; font-weight: 500; color: var(--color-ink-500); }
+    .group__hint { margin: 0 0 var(--space-2); padding-inline: var(--space-1); font-size: 12px; color: var(--color-ink-500); }
+    .rows { display: grid; gap: var(--space-2); margin-bottom: var(--space-2); }
+    .row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 8px var(--space-3); background: var(--color-white); border: 1px solid var(--color-ink-200); border-radius: 10px; }
+    .row__icon { width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--ic-bg); color: var(--ic); display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 600; }
+    .ic-car { --ic-bg: var(--m-car-bg); --ic: var(--m-car); }
+    .ic-eq  { --ic-bg: var(--m-eq-bg);  --ic: var(--m-eq); }
+    .ic-emp { --ic-bg: var(--m-eod-bg); --ic: var(--m-eod); }
+    .row__text { flex: 1; min-width: 0; line-height: 1.35; }
+    .row__text b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row__text span { font-size: 12px; color: var(--color-ink-500); }
+    .tag { padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--warn-50); color: var(--warn-text); white-space: nowrap; }
+    .done-line { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-3); border: 1px dashed var(--color-ink-300); border-radius: 10px; font-size: 14px; color: var(--green-700); background: var(--color-white); margin-bottom: var(--space-2); }
+
+    .sk { background: var(--color-ink-100); border-radius: 6px; }
+
+    /* แผ่นยืนยันก่อนปิดงาน */
+    .scrim { position: absolute; inset: 0; background: rgb(22 27 26 / .45); display: flex; align-items: flex-end; justify-content: center; }
+    .confirm-sheet { width: 100%; max-width: 480px; background: var(--color-white); border-radius: 16px 16px 0 0; padding: var(--space-3) var(--space-4) var(--space-4); display: grid; gap: var(--space-3); }
+    body[data-width="1280"] .scrim, body[data-width="768"] .scrim { align-items: center; }
+    body[data-width="1280"] .confirm-sheet, body[data-width="768"] .confirm-sheet { border-radius: 12px; }
+    .confirm-sheet__grip { width: 36px; height: 4px; border-radius: 2px; background: var(--color-ink-300); margin: 0 auto; }
+    .confirm-sheet h2 { margin: 0; font-size: 18px; font-weight: 600; }
+    .confirm-sheet p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--color-ink-600); }
+    .confirm-sheet ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+    .confirm-sheet li { display: flex; gap: var(--space-2); align-items: center; }
+    .confirm-sheet li span { color: var(--color-ink-500); font-size: 12px; min-width: 64px; }
+    .confirm-sheet__actions { display: grid; gap: var(--space-2); }
+
+    .notes { max-width: 760px; margin: 0 auto; padding: 0 var(--space-4) var(--space-12); font-size: 14px; line-height: 1.7; color: var(--color-ink-700); }
+    .notes h2 { font-size: 16px; margin: var(--space-6) 0 var(--space-2); }
+    .notes table { width: 100%; border-collapse: collapse; background: var(--color-white); font-size: 13px; }
+    .notes th, .notes td { border: 1px solid var(--color-ink-200); padding: 6px 8px; text-align: left; vertical-align: top; }
+    .notes code { font-size: 12px; background: var(--color-ink-100); padding: 1px 4px; border-radius: 4px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body data-state="pending" data-width="360">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <!-- Lucide icons (ISC licence, lucide.dev) -->
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
+  <symbol id="i-id-card" viewBox="0 0 24 24"><path d="M16 10h2"/><path d="M16 14h2"/><path d="M6.17 15a3 3 0 0 1 5.66 0"/><circle cx="9" cy="11" r="2"/><rect x="2" y="5" width="20" height="14" rx="2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+</svg>
+
+<div class="review-bar" role="region" aria-label="เครื่องมือรีวิว mockup (ไม่ใช่ส่วนของแอป)">
+  <strong>สถานการณ์:</strong>
+  <button type="button" data-set-state="pending">ยังค้าง (ตามภาพจริง)</button>
+  <button type="button" data-set-state="many">ค้างหลายรายการ</button>
+  <button type="button" data-set-state="ready">คืนครบแล้ว</button>
+  <button type="button" data-set-state="confirm">ยืนยันปิดงาน</button>
+  <button type="button" data-set-state="busy">กำลังปิดงาน</button>
+  <button type="button" data-set-state="loading">กำลังโหลด</button>
+  <button type="button" data-set-state="error">โหลดไม่ได้</button>
+  <span class="sep" aria-hidden="true"></span>
+  <strong>จอ:</strong>
+  <button type="button" data-set-width="360">มือถือ 360</button>
+  <button type="button" data-set-width="768">แท็บเล็ต 768</button>
+  <button type="button" data-set-width="1280">จอใหญ่ 1280</button>
+</div>
+
+<div class="stage">
+  <div class="device" role="application" aria-label="หน้าปิดงาน">
+    <header class="appbar">
+      <button class="icon-btn" type="button" aria-label="กลับ"><svg class="icon"><use href="#i-back"/></svg></button>
+      <b>ปิดงาน</b>
+    </header>
+    <div class="brand-stripe" aria-hidden="true"></div>
+    <div class="training"><svg class="icon icon--sm"><use href="#i-cap"/></svg>โหมดฝึกอบรม — ข้อมูลไม่ถูกบันทึกจริง</div>
+
+    <main class="content">
+      <!-- แถวทักทายเดียวกับหน้าแรก (แทนการ์ดโปรไฟล์ใหญ่) -->
+      <div class="greet">
+        <span class="avatar" aria-hidden="true">นค</span>
+        <div class="greet__text"><b>นายคนขับ คนที่หนึ่ง</b><span>พนักงานขับรถ · สาย 01 - สมุทรปราการ</span></div>
+      </div>
+
+      <!-- ===== การ์ดสถานะ + ปุ่มหลัก ===== -->
+
+      <!-- ยังค้าง: pending_equipment_count + pending_employee_count > 0 -->
+      <section class="hero hero--warning" data-states="pending many confirm busy" aria-labelledby="h-pending">
+        <div class="hero__head">
+          <svg class="icon"><use href="#i-moon"/></svg>
+          <div>
+            <div class="hero__eyebrow">ขั้นสุดท้ายของวันนี้</div>
+            <h1 class="hero__title" id="h-pending" data-states="pending confirm busy">ยังไม่ได้เช็คเอาท์ 2 รายการ</h1>
+            <h1 class="hero__title" data-states="many">ยังไม่ได้เช็คเอาท์ 8 รายการ</h1>
+          </div>
+        </div>
+        <div class="facts">
+          <div class="fact fact--eq"><b data-states="pending confirm busy">1</b><b data-states="many">5</b><span>รถและอุปกรณ์</span></div>
+          <div class="fact fact--emp"><b data-states="pending confirm busy">1</b><b data-states="many">3</b><span>พนักงาน</span></div>
+        </div>
+        <p class="hero__desc">กดปิดงานได้เลย ระบบจะเช็คเอาท์ที่เหลือให้ พร้อมบันทึกพิกัดตอนนี้</p>
+        <button class="btn btn--success" type="button" data-states="pending many confirm"><svg class="icon"><use href="#i-moon"/></svg>ปิดงานวันนี้</button>
+        <button class="btn btn--success btn--busy" type="button" disabled data-states="busy"><span class="spinner" aria-hidden="true"></span>กำลังปิดงาน…</button>
+      </section>
+
+      <!-- คืนครบแล้ว -->
+      <section class="hero hero--success" data-states="ready" aria-labelledby="h-ready">
+        <div class="hero__head">
+          <svg class="icon"><use href="#i-check-circle"/></svg>
+          <div>
+            <div class="hero__eyebrow">เช็คเอาท์ครบแล้ว</div>
+            <h1 class="hero__title" id="h-ready">พร้อมปิดงาน</h1>
+          </div>
+        </div>
+        <p class="hero__desc">รถ อุปกรณ์ และพนักงานเช็คเอาท์ครบแล้ว กดปิดงานเพื่อจบวัน</p>
+        <button class="btn btn--success" type="button"><svg class="icon"><use href="#i-moon"/></svg>ปิดงานวันนี้</button>
+      </section>
+
+      <!-- กำลังโหลด: skeleton สูงเท่าการ์ดจริง -->
+      <section class="hero hero--neutral" data-states="loading" aria-busy="true" aria-label="กำลังโหลดรายการที่ยังไม่เช็คเอาท์">
+        <div class="sk" style="width:40%;height:14px"></div>
+        <div class="sk" style="width:70%;height:24px"></div>
+        <div class="sk" style="height:56px"></div>
+        <div class="sk" style="height:48px"></div>
+      </section>
+
+      <!-- โหลดไม่ได้: ยังปิดงานได้ แต่ไม่บอกว่า "ไม่มีค้าง" -->
+      <section class="hero hero--neutral" data-states="error" aria-labelledby="h-error">
+        <div class="hero__head">
+          <svg class="icon"><use href="#i-wifi-off"/></svg>
+          <div>
+            <div class="hero__eyebrow">ขั้นสุดท้ายของวันนี้</div>
+            <h1 class="hero__title" id="h-error">โหลดรายการที่ยังค้างไม่ได้</h1>
+          </div>
+        </div>
+        <p class="hero__desc">ยังกดปิดงานได้ ระบบจะเช็คเอาท์ทุกอย่างที่ยังค้างให้</p>
+        <button class="btn btn--success" type="button"><svg class="icon"><use href="#i-moon"/></svg>ปิดงานวันนี้</button>
+        <button class="btn btn--secondary" type="button"><svg class="icon"><use href="#i-refresh"/></svg>โหลดอีกครั้ง</button>
+      </section>
+
+      <!-- ===== รายการที่ยังค้าง (สแกนคืนเองได้ ไม่บังคับ) ===== -->
+      <div class="lists" data-states="pending many ready confirm busy">
+        <section class="group group--eq" aria-labelledby="g-eq">
+          <h2 id="g-eq">รถและอุปกรณ์ที่ยังไม่คืน
+            <span class="count" data-states="pending confirm busy">1</span>
+            <span class="count" data-states="many">5</span>
+          </h2>
+          <p class="group__hint" data-states="pending many confirm busy">จะสแกนคืนทีละชิ้นก่อนก็ได้ ไม่บังคับ</p>
+          <div class="rows" data-states="pending confirm busy">
+            <div class="row">
+              <span class="row__icon ic-car"><svg class="icon"><use href="#i-truck"/></svg></span>
+              <span class="row__text"><b>51-5030</b><span>รถเก็บขน</span></span>
+              <span class="tag">ยังไม่คืน</span>
+            </div>
+          </div>
+          <div class="rows" data-states="many">
+            <div class="row"><span class="row__icon ic-car"><svg class="icon"><use href="#i-truck"/></svg></span><span class="row__text"><b>51-5030</b><span>รถเก็บขน</span></span><span class="tag">ยังไม่คืน</span></div>
+            <div class="row"><span class="row__icon ic-eq"><svg class="icon"><use href="#i-box"/></svg></span><span class="row__text"><b>เครื่องชั่ง SC-0142</b><span>อุปกรณ์</span></span><span class="tag">ยังไม่คืน</span></div>
+            <div class="row"><span class="row__icon ic-eq"><svg class="icon"><use href="#i-box"/></svg></span><span class="row__text"><b>เครื่องพิมพ์ PR-0087</b><span>อุปกรณ์</span></span><span class="tag">ยังไม่คืน</span></div>
+            <div class="row"><span class="row__icon ic-eq"><svg class="icon"><use href="#i-box"/></svg></span><span class="row__text"><b>อินเวอร์เตอร์ IV-0033</b><span>อุปกรณ์</span></span><span class="tag">ยังไม่คืน</span></div>
+            <div class="row"><span class="row__icon ic-eq"><svg class="icon"><use href="#i-box"/></svg></span><span class="row__text"><b>เครื่องชั่ง SC-0150 สำรองสำหรับรอบบ่าย</b><span>อุปกรณ์</span></span><span class="tag">ยังไม่คืน</span></div>
+          </div>
+          <div class="done-line" data-states="ready"><svg class="icon icon--sm"><use href="#i-check"/></svg>คืนครบแล้ว</div>
+          <button class="btn btn--secondary" type="button" data-states="pending many confirm busy"><svg class="icon"><use href="#i-scan"/></svg>สแกนคืนรถ / อุปกรณ์</button>
+        </section>
+
+        <section class="group group--emp" aria-labelledby="g-emp">
+          <h2 id="g-emp">พนักงานที่ยังไม่ออกงาน
+            <span class="count" data-states="pending confirm busy">1</span>
+            <span class="count" data-states="many">3</span>
+          </h2>
+          <p class="group__hint" data-states="pending many confirm busy">ให้แต่ละคนสแกนบัตรออกงานเองได้ หรือปล่อยให้ระบบเช็คเอาท์ตอนปิดงาน</p>
+          <div class="rows" data-states="pending confirm busy">
+            <div class="row">
+              <span class="row__icon ic-emp">นค</span>
+              <span class="row__text"><b>นายคนขับ คนที่หนึ่ง</b><span>พนักงานขับรถ</span></span>
+              <span class="tag">ยังไม่ออกงาน</span>
+            </div>
+          </div>
+          <div class="rows" data-states="many">
+            <div class="row"><span class="row__icon ic-emp">นค</span><span class="row__text"><b>นายคนขับ คนที่หนึ่ง</b><span>พนักงานขับรถ</span></span><span class="tag">ยังไม่ออกงาน</span></div>
+            <div class="row"><span class="row__icon ic-emp">สม</span><span class="row__text"><b>นายสมชาย ใจดี</b><span>พนักงานเก็บขน</span></span><span class="tag">ยังไม่ออกงาน</span></div>
+            <div class="row"><span class="row__icon ic-emp">วพ</span><span class="row__text"><b>นางสาววิภาพร แก้วประเสริฐวงศ์</b><span>พนักงานเก็บขน</span></span><span class="tag">ยังไม่ออกงาน</span></div>
+          </div>
+          <div class="done-line" data-states="ready"><svg class="icon icon--sm"><use href="#i-check"/></svg>ออกงานครบแล้ว</div>
+          <button class="btn btn--secondary" type="button" data-states="pending many confirm busy"><svg class="icon"><use href="#i-id-card"/></svg>สแกนบัตรออกงาน</button>
+        </section>
+      </div>
+    </main>
+
+    <!-- แผ่นยืนยัน: แสดงเฉพาะเมื่อยังมีรายการค้าง -->
+    <div class="scrim" data-states="confirm">
+      <div class="confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="s-title">
+        <div class="confirm-sheet__grip" aria-hidden="true"></div>
+        <h2 id="s-title">ปิดงานวันนี้เลยไหม</h2>
+        <p>ระบบจะเช็คเอาท์รายการเหล่านี้ให้</p>
+        <ul>
+          <li><span>รถ</span>51-5030</li>
+          <li><span>พนักงาน</span>นายคนขับ คนที่หนึ่ง</li>
+        </ul>
+        <p class="note"><svg class="icon icon--sm"><use href="#i-pin"/></svg>บันทึกพิกัดตอนนี้เป็นจุดปิดงาน</p>
+        <div class="confirm-sheet__actions">
+          <button class="btn btn--success" type="button">ปิดงาน</button>
+          <button class="btn btn--secondary" type="button">ยังไม่ปิด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>อ่านก่อนรีวิว</h2>
+  <p>สถานการณ์ "ยังค้าง" ใช้ข้อมูลเดียวกับภาพหน้าจอจริง (รถ 51-5030 และพนักงาน 1 คน) เปลี่ยนสถานการณ์และขนาดจอจากแถบด้านบน</p>
+
+  <h2>สิ่งที่เปลี่ยน</h2>
+  <table>
+    <thead><tr><th>เดิม</th><th>ใหม่</th><th>เหตุผล</th></tr></thead>
+    <tbody>
+      <tr><td>การ์ดโปรไฟล์ใหญ่</td><td>แถวทักทายแบบหน้าแรก</td><td>ปุ่มปิดงานขึ้นมาอยู่ในจอแรกโดยไม่ต้องเลื่อน</td></tr>
+      <tr><td>ปุ่มแดง "จบวัน - เช็คเอาท์ทั้งหมด" ด้านล่าง + คำอธิบาย</td><td>ปุ่มเขียว "ปิดงานวันนี้" ในการ์ดแรก</td><td>สีเดียวกับการ์ดปิดงานบนหน้าแรก; แดงสื่อว่าอันตราย/ผิดพลาด</td></tr>
+      <tr><td>ปุ่ม gradient ส้ม "สแกนอุปกรณ์คืน" เด่นสุดในหน้า</td><td>ปุ่มรองพื้นขาวใต้รายการ</td><td>เป็นทางเลือก ไม่ใช่ขั้นบังคับ</td></tr>
+      <tr><td>การ์ด "รายการค้างเช็คเอาท์" + ข้อความซ้ำในการ์ดอุปกรณ์</td><td>ตัวเลข 2 ช่องในการ์ดแรก บอกครั้งเดียว</td><td>ลดข้อความซ้ำ 3 จุดเหลือ 1</td></tr>
+      <tr><td>ตาราง 3 คอลัมน์ เลื่อนแนวนอน ตัว 11 px</td><td>แถวรายการแบบเมนูหน้าแรก ไอคอนตามประเภท ตัว 15 px</td><td>อ่านง่ายบนมือถือ ไม่ต้องเลื่อนข้าง</td></tr>
+      <tr><td>โหลดไม่ได้ → บอก "ไม่มีรายการค้าง พร้อมจบวันได้"</td><td>บอกว่าโหลดไม่ได้ + โหลดอีกครั้ง</td><td>ไม่ให้ข้อมูลผิด</td></tr>
+      <tr><td>กดแล้วปิดทันที</td><td>ถ้ายังมีค้าง แสดงแผ่นยืนยันว่าจะเช็คเอาท์อะไร</td><td>กันกดพลาด; ถ้าคืนครบแล้วปิดได้ทันที</td></tr>
+      <tr><td>หัวแอป "ปิดงาน / คืนอุปกรณ์"</td><td>"ปิดงาน"</td><td>ตรงกับชื่อเมนูใหม่บนหน้าแรก</td></tr>
+    </tbody>
+  </table>
+
+  <h2>ข้อมูลที่ใช้ (ไม่มีตัวเลขที่ API ไม่มี)</h2>
+  <table>
+    <thead><tr><th>ส่วนในจอ</th><th>API / ฟิลด์</th></tr></thead>
+    <tbody>
+      <tr><td>ตัวเลขในการ์ด, รายการรถและอุปกรณ์</td><td><code>POST api/checkin/end-day-status</code> → <code>pending_equipment_count</code>, <code>pending_equipment[]</code> (<code>checkin_type</code>, <code>name</code>)</td></tr>
+      <tr><td>รายการพนักงาน</td><td>เดียวกัน → <code>pending_employees[]</code> + <code>api/checkin/today-list</code> + รายการเริ่มงานที่เก็บในเครื่อง (เหมือนเดิม)</td></tr>
+      <tr><td>บรรทัดรองของพนักงาน (ตำแหน่ง)</td><td>แสดงเฉพาะเมื่อ API ส่งมา ถ้าไม่มีจะแสดงแค่ชื่อ</td></tr>
+      <tr><td>ปุ่มสแกน / ปิดงาน</td><td><code>api/checkin/checkout</code>, <code>api/checkin/end-day</code> (เหมือนเดิม)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>หลังสแกนหรือปิดงาน</h2>
+  <p>สแกนคืนสำเร็จ: แถวนั้นหายจากรายการ ตัวเลขลดลง แจ้งสั้น ๆ ที่ด้านล่างจอแทนกล่องให้กดตกลง · ปิดงานสำเร็จ: กลับหน้าแรกพร้อมแจ้ง "ปิดงานแล้ว" · ผิดพลาด (GPS ปิด, เชื่อมต่อไม่ได้, สแกนไม่ผ่าน): ยังเป็นกล่องแจ้งเตือนเหมือนเดิม</p>
+</div>
+
+<script>
+  // พฤติกรรมของ mockup เท่านั้น
+  (() => {
+    const body = document.body;
+    const apply = () => {
+      const state = body.dataset.state;
+      document.querySelectorAll('[data-states]').forEach((el) => {
+        el.hidden = !el.dataset.states.split(' ').includes(state);
+      });
+      document.querySelectorAll('[data-set-state]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setState === state)));
+      document.querySelectorAll('[data-set-width]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setWidth === body.dataset.width)));
+    };
+    document.querySelectorAll('[data-set-state]').forEach((b) => b.addEventListener('click', () => { body.dataset.state = b.dataset.setState; apply(); }));
+    document.querySelectorAll('[data-set-width]').forEach((b) => b.addEventListener('click', () => { body.dataset.width = b.dataset.setWidth; apply(); }));
+    apply();
+  })();
+</script>
+</body>
+</html>

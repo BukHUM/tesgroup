@@ -10,15 +10,21 @@ class HomeGreetingRow extends StatelessWidget {
   const HomeGreetingRow({
     super.key,
     required this.userinfo,
-    required this.clock,
     required this.showProfile,
     required this.showClock,
+    this.clock,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppTheme.screenPaddingH,
+    ),
   });
 
   final dynamic userinfo;
-  final HomeServerClock clock;
+
+  /// ต้องส่งมาเมื่อ [showClock] เป็น true
+  final HomeServerClock? clock;
   final bool showProfile;
   final bool showClock;
+  final EdgeInsetsGeometry padding;
 
   String _gv(String key) {
     final u = userinfo;
@@ -54,10 +60,11 @@ class HomeGreetingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!showProfile && !showClock) return const SizedBox.shrink();
+    final serverClock = showClock ? clock : null;
+    if (!showProfile && serverClock == null) return const SizedBox.shrink();
     final subtitle = _subtitle;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
+      padding: padding,
       child: Row(
         children: [
           if (showProfile) ...[
@@ -110,11 +117,11 @@ class HomeGreetingRow extends StatelessWidget {
             ),
           ] else
             const Spacer(),
-          if (showClock)
+          if (serverClock != null)
             ValueListenableBuilder<DateTime>(
-              valueListenable: clock.notifier,
+              valueListenable: serverClock.notifier,
               builder: (context, value, _) {
-                final waiting = clock.hasError;
+                final waiting = serverClock.hasError;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

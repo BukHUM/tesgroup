@@ -4,15 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/endofday/end_of_day_ui.dart';
+import 'package:flutterapp/home/home_greeting_row.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
-import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/widgets/employee_profile_card.dart';
-import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
 /// End of day: optional equipment return scans + auto checkout on finish.
@@ -27,11 +25,9 @@ class EndOfDayPage extends StatefulWidget {
 
 class _EndOfDayPageState extends State<EndOfDayPage> {
   bool _submitting = false;
+  bool _finishing = false;
   bool _loadingStatus = true;
-  bool _requireEquipmentReturn = false;
-  bool _canEndDay = true;
-  int _pendingEquipment = 0;
-  int _pendingEmployees = 0;
+  bool _statusLoadFailed = false;
   List<Map<String, dynamic>> _pendingEquipmentRows = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _pendingEmployeeRows = <Map<String, dynamic>>[];
 
@@ -44,11 +40,13 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
   Future<void> _bootstrap() async {
     await MobileConfigService.instance.loadCached();
     if (!mounted) return;
-    setState(() {
-      _requireEquipmentReturn =
-          MobileAppPolicy.requireEquipmentReturnBeforeEndDay();
-    });
     await _refreshStatus();
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   List<Map<String, dynamic>> _parseRowList(dynamic raw) {
@@ -77,7 +75,6 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
         _pendingEmployeeRows,
       )..add(row);
     }
-    _pendingEmployees = _pendingEmployeeRows.length;
   }
 
   Future<void> _loadEmployeeRowsFromLocalSession() async {
@@ -154,6 +151,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
 
   Future<void> _refreshStatus() async {
     setState(() => _loadingStatus = true);
+    var loaded = false;
     try {
       final sv = Services();
       sv.apiUrl = 'api/checkin/end-day-status';
@@ -163,14 +161,8 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
       if (res is Map && res['statusCode'].toString() == '200') {
         final body = json.decode(res['body'].toString());
         if (body is Map && body['fnsuccess']?.toString() == 'true') {
+          loaded = true;
           setState(() {
-            _requireEquipmentReturn =
-                body['require_equipment_return_scan'] == true;
-            _canEndDay = body['can_end_day'] == true;
-            _pendingEquipment =
-                int.tryParse('${body['pending_equipment_count'] ?? 0}') ?? 0;
-            _pendingEmployees =
-                int.tryParse('${body['pending_employee_count'] ?? 0}') ?? 0;
             _pendingEquipmentRows = _parseRowList(body['pending_equipment']);
             _pendingEmployeeRows = _parseRowList(body['pending_employees']);
           });
@@ -179,7 +171,12 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
       await _loadEmployeeRowsFromTodayList();
       await _loadEmployeeRowsFromLocalSession();
     } finally {
-      if (mounted) setState(() => _loadingStatus = false);
+      if (mounted) {
+        setState(() {
+          _loadingStatus = false;
+          _statusLoadFailed = !loaded;
+        });
+      }
     }
   }
 
@@ -235,7 +232,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
         return;
       }
 
-      await Services().alertOK(context, 'บันทึกคืนอุปกรณ์แล้ว', 'สแกน QR: $code');
+      _toast('คืนแล้ว: $code');
       await _refreshStatus();
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -289,18 +286,10 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
           userKey: MobileCacheUserKey.fromUserinfo(widget.userinfo),
         );
         if (!mounted) return;
-        await Services().alertOK(
-          context,
-          'เช็คเอาท์ครบทีมแล้ว',
-          'ล้างรายการเริ่มงานแล้ว — กด «จบวัน - เช็คเอาท์ทั้งหมด» เมื่อพร้อมปิดงาน',
-        );
+        _toast('พนักงานออกงานครบทั้งทีมแล้ว — กดปิดงานเมื่อพร้อม');
       } else if (pending > 0) {
         if (!mounted) return;
-        await Services().alertOK(
-          context,
-          'บันทึกเช็คเอาท์แล้ว',
-          'ยังเหลือพนักงานอีก $pending คน (หรือกดจบวันเพื่อเช็คเอาท์อัตโนมัติ)',
-        );
+        _toast('ออกงานแล้ว — ยังเหลือพนักงานอีก $pending คน');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -308,6 +297,18 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
   }
 
   Future<void> _finishDay() async {
+    if (_submitting) return;
+    final hasPending =
+        _pendingEquipmentRows.isNotEmpty || _pendingEmployeeRows.isNotEmpty;
+    if (!_statusLoadFailed && hasPending) {
+      final ok = await showEndOfDayConfirmSheet(
+        context,
+        equipment: _pendingEquipmentRows,
+        employees: _pendingEmployeeRows,
+      );
+      if (!ok || !mounted) return;
+    }
+
     final gps = await _currentGpsPayload();
     if (gps == null) {
       await Services().alertOK(
@@ -318,7 +319,10 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
       return;
     }
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _finishing = true;
+    });
     try {
       final sv = Services();
       sv.apiUrl = 'api/checkin/end-day';
@@ -344,149 +348,140 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
       );
 
       if (!mounted) return;
-      await Services().alertOK(
-        context,
-        'จบวันแล้ว',
+      _toast(
         count > 0
-            ? 'เช็คเอาท์พนักงานและอุปกรณ์ $count รายการแล้ว — สแกนบัตรเข้างานใหม่เพื่อเริ่มเที่ยวถัดไป'
-            : 'ปิดงานเรียบร้อยแล้ว — สแกนบัตรเข้างานใหม่เพื่อเริ่มเที่ยวถัดไป',
+            ? 'ปิดงานแล้ว เช็คเอาท์ให้ $count รายการ — เริ่มเที่ยวใหม่ได้ด้วยการสแกนบัตรเข้างาน'
+            : 'ปิดงานแล้ว — เริ่มเที่ยวใหม่ได้ด้วยการสแกนบัตรเข้างาน',
       );
-
-      if (!mounted) return;
       Navigator.of(context).pop(true);
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _finishing = false;
+        });
+      }
     }
+  }
+
+  Widget _statusCard() {
+    return EndOfDayStatusCard(
+      loading: _loadingStatus && !_finishing,
+      loadFailed: _statusLoadFailed,
+      pendingEquipment: _pendingEquipmentRows.length,
+      pendingEmployees: _pendingEmployeeRows.length,
+      busy: _finishing,
+      onEndDay: _finishDay,
+      onRetry: _refreshStatus,
+    );
+  }
+
+  Widget _equipmentGroup() {
+    return EndOfDayPendingGroup(
+      title: 'รถและอุปกรณ์ที่ยังไม่คืน',
+      accent: AppMenuColor.transferHaul.foreground,
+      hint: 'จะสแกนคืนทีละชิ้นก่อนก็ได้ ไม่บังคับ',
+      doneLabel: 'คืนครบแล้ว',
+      scanLabel: 'สแกนคืนรถ / อุปกรณ์',
+      scanIcon: Icons.qr_code_scanner_rounded,
+      onScan: _submitting ? null : _scanEquipmentReturn,
+      children: [
+        for (final row in _pendingEquipmentRows) EndOfDayEquipmentRow(row: row),
+      ],
+    );
+  }
+
+  Widget _employeeGroup() {
+    return EndOfDayPendingGroup(
+      title: 'พนักงานที่ยังไม่ออกงาน',
+      accent: AppMenuColor.endOfDay.foreground,
+      hint: 'ให้แต่ละคนสแกนบัตรออกงานเองได้ หรือปล่อยให้ระบบเช็คเอาท์ตอนปิดงาน',
+      doneLabel: 'ออกงานครบแล้ว',
+      scanLabel: 'สแกนบัตรออกงาน',
+      scanIcon: Icons.badge_outlined,
+      onScan: _submitting ? null : _scanClockOut,
+      children: [
+        for (final row in _pendingEmployeeRows) EndOfDayEmployeeRow(row: row),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final endDayEnabled = !_submitting;
-    const equipmentSubtitle =
-        'สแกนคืนทีละรายการได้ หรือกดจบวันเพื่อคืนอุปกรณ์/รถทั้งหมดอัตโนมัติ';
+    final showLists = !_loadingStatus && !_statusLoadFailed;
 
     return TesScreenScaffold(
-      title: 'ปิดงาน / คืนอุปกรณ์',
+      title: 'ปิดงาน',
       onRefresh: _bootstrap,
       body: Column(
         children: <Widget>[
-          if (_submitting || _loadingStatus)
+          if (_submitting && !_finishing)
             const LinearProgressIndicator(minHeight: 2),
           Expanded(
-            child: SingleChildScrollView(
-              physics: tesRefreshScrollPhysics,
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.screenPaddingH,
-                AppTheme.gapLg,
-                AppTheme.screenPaddingH,
-                AppTheme.gapMd,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 1000;
+                final twoColumnLists = constraints.maxWidth >= 700;
+                final lists = twoColumnLists
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _equipmentGroup()),
+                          const SizedBox(width: AppTheme.gapXl),
+                          Expanded(child: _employeeGroup()),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _equipmentGroup(),
+                          const SizedBox(height: AppTheme.gapXl),
+                          _employeeGroup(),
+                        ],
+                      );
+
+                return SingleChildScrollView(
+                  physics: tesRefreshScrollPhysics,
+                  padding: EdgeInsets.fromLTRB(
+                    AppTheme.screenPaddingH,
+                    AppTheme.gapLg,
+                    AppTheme.screenPaddingH,
+                    AppTheme.gapXl + MediaQuery.paddingOf(context).bottom,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      if (_loadingStatus)
-                        const InlineLoadingBanner(
-                          message: 'กำลังโหลดรายการค้างเช็คเอาท์…',
-                        ),
                       if (widget.userinfo != null) ...[
-                        EmployeeProfileCard(
+                        HomeGreetingRow(
                           userinfo: widget.userinfo,
-                          outerPadding: EdgeInsets.zero,
+                          showProfile: true,
+                          showClock: false,
+                          padding: EdgeInsets.zero,
                         ),
-                        const SizedBox(height: AppTheme.gapMd),
+                        const SizedBox(height: AppTheme.gapLg),
                       ],
-                      if (!_loadingStatus) ...[
-                        EndOfDayStatusSummary(
-                          pendingEquipment: _pendingEquipment,
-                          pendingEmployees: _pendingEmployees,
-                          requireEquipmentReturn: _requireEquipmentReturn,
-                          canEndDay: _canEndDay,
-                        ),
-                        const SizedBox(height: AppTheme.gapMd),
+                      if (wide)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(width: 400, child: _statusCard()),
+                            if (showLists) ...[
+                              const SizedBox(width: AppTheme.gapXl),
+                              Expanded(child: lists),
+                            ],
+                          ],
+                        )
+                      else ...[
+                        _statusCard(),
+                        if (showLists) ...[
+                          const SizedBox(height: AppTheme.gapXl),
+                          lists,
+                        ],
                       ],
-                      EndOfDaySectionCard(
-                        title: 'คืนอุปกรณ์ / รถ',
-                        titleColor: AppTheme.primary700,
-                        subtitle: equipmentSubtitle,
-                        children: <Widget>[
-                          const SizedBox(height: AppTheme.gapMd),
-                          EndOfDayPendingEquipmentTable(
-                            rows: _pendingEquipmentRows,
-                          ),
-                          const SizedBox(height: AppTheme.gapMd),
-                          TesGradientActionButton(
-                            label: 'สแกนอุปกรณ์คืน',
-                            onPressed: _submitting ? () {} : _scanEquipmentReturn,
-                            enabled: !_submitting,
-                            gradientColors: AppGradients.homeMenuCheckIn,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppTheme.gapMd),
-                      EndOfDaySectionCard(
-                        title: 'ออกงาน (บัตรพนักงาน)',
-                        titleColor: AppTheme.gray700,
-                        subtitle:
-                            'ไม่บังคับ — จบวันจะเช็คเอาท์พนักงานที่ค้างให้อัตโนมัติ',
-                        children: <Widget>[
-                          const SizedBox(height: AppTheme.gapMd),
-                          EndOfDayPendingEmployeesTable(
-                            rows: _pendingEmployeeRows,
-                          ),
-                          const SizedBox(height: AppTheme.gapMd),
-                          TesGradientActionButton(
-                            label: 'สแกนบัตรออกงาน',
-                            onPressed: _submitting ? () {} : _scanClockOut,
-                            enabled: !_submitting,
-                            gradientColors: AppGradients.checkout,
-                          ),
-                        ],
-                      ),
                     ],
                   ),
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.screenPaddingH,
-                AppTheme.gapSm,
-                AppTheme.screenPaddingH,
-                AppTheme.gapLg,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text(
-                        'เช็คเอาท์ทุกรายการที่เช็คอินตอนเริ่มงาน พร้อมบันทึกพิกัดปัจจุบัน',
-                        textAlign: TextAlign.center,
-                        style: AppTheme.prompt(
-                          fontSize: 13,
-                          color: AppTheme.gray700,
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.gapSm),
-                      TesGradientActionButton(
-                        label: 'จบวัน - เช็คเอาท์ทั้งหมด',
-                        onPressed: endDayEnabled ? _finishDay : () {},
-                        enabled: endDayEnabled,
-                        gradientColors: AppGradients.damage,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ],
